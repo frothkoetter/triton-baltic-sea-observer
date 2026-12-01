@@ -101,6 +101,36 @@ class Settings:
         default_factory=lambda: os.environ.get("NBA_SAP_CAPABILITY_MAP_PATH") or None
     )
 
+    env_provider: str = field(
+        default_factory=lambda: os.environ.get("NBA_ENV_PROVIDER", "stub").strip().lower()
+    )
+    env_fixture_fallback: bool = field(
+        default_factory=lambda: _env_bool("NBA_ENV_FIXTURE_FALLBACK", True)
+    )
+    cmems_product: str = field(
+        default_factory=lambda: os.environ.get(
+            "NBA_CMEMS_PRODUCT", "BALTICSEA_ANALYSISFORECAST_PHY_003_006"
+        )
+    )
+    cmems_api_url: str = field(
+        default_factory=lambda: os.environ.get("NBA_CMEMS_API_URL", "").strip()
+    )
+    dwd_icon_base_url: str = field(
+        default_factory=lambda: os.environ.get("NBA_DWD_ICON_BASE_URL", "").strip()
+    )
+    dwd_icon_model: str = field(
+        default_factory=lambda: os.environ.get("NBA_DWD_ICON_MODEL", "icon-eu")
+    )
+    env_http_timeout_s: float = field(
+        default_factory=lambda: float(os.environ.get("NBA_ENV_HTTP_TIMEOUT_S", "8"))
+    )
+    use_bundeswehr_cost_rates: bool = field(
+        default_factory=lambda: _env_bool("NBA_USE_BUNDESWEHR_COST_RATES", True)
+    )
+    apply_operational_restrictions: bool = field(
+        default_factory=lambda: _env_bool("NBA_OPERATIONAL_RESTRICTIONS", True)
+    )
+
     def __post_init__(self) -> None:
         raw = os.environ.get("NBA_LAGEBILD_ARTIFACTS_DIR")
         if raw:

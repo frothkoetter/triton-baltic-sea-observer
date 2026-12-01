@@ -15,6 +15,13 @@ class EnvironmentContext:
     seastate: int = 0
     turbidity_high: bool = False
     water_depth_m: float = 20.0
+    halocline_depth_m: float = 70.0
+    surface_salinity_psu: float = 7.0
+    deep_salinity_psu: float = 10.5
+    significant_wave_height_m: float = 0.0
+    visibility_m: float = 10000.0
+    alb_effective_penetration_m: float = 15.0
+    wind_speed_10m_ms: float = 0.0
 
     @classmethod
     def from_alert_payload(cls, payload: dict[str, Any]) -> EnvironmentContext:
@@ -24,6 +31,17 @@ class EnvironmentContext:
             seastate=int(payload.get("seastate", 0)),
             turbidity_high=bool(payload.get("turbidity_high", False)),
             water_depth_m=float(payload.get("water_depth_m", 20)),
+            halocline_depth_m=float(payload.get("halocline_depth_m", 70)),
+            surface_salinity_psu=float(payload.get("surface_salinity_psu", 7.0)),
+            deep_salinity_psu=float(payload.get("deep_salinity_psu", 10.5)),
+            significant_wave_height_m=float(
+                payload.get("significant_wave_height_m", 0)
+            ),
+            visibility_m=float(payload.get("visibility_m", 10000)),
+            alb_effective_penetration_m=float(
+                payload.get("alb_effective_penetration_m", 15.0)
+            ),
+            wind_speed_10m_ms=float(payload.get("wind_speed_10m_ms", 0)),
         )
 
 
@@ -66,19 +84,38 @@ def evaluate_gates(coa: CoaTemplate, env: EnvironmentContext) -> tuple[bool, lis
     reasons: list[str] = []
     if coa.requires_optical_eo and (env.night or env.cloud_cover_pct > 15):
         reasons.append("EO blocked: night or cloud cover > 15%")
-    if coa.requires_alb_lidar and (env.turbidity_high or env.water_depth_m > 15):
-        reasons.append("ALB blocked: turbidity or depth > 15m")
+    if getattr(coa, "requires_optical_sat", False) and (
+        env.night or env.cloud_cover_pct > 15
+    ):
+        reasons.append("Optical satellite tasking blocked (DWD ICON cloud/night)")
+    if coa.requires_alb_lidar and (
+        env.turbidity_high
+        or env.water_depth_m > 15
+        or env.alb_effective_penetration_m < env.water_depth_m
+    ):
+        reasons.append(
+            "ALB blocked: turbidity, depth > 15m, or penetration "
+            f"< {env.water_depth_m:.0f}m"
+        )
     if coa.passive_only and env.seastate >= 4:
         reasons.append("Passive track hold weak at seastate >= 4")
+    if coa.requires_heavy_surface and env.wind_speed_10m_ms > 18:
+        reasons.append("Heavy surface sortie limited above 18 m/s wind (ICON 10m)")
     return (len(reasons) == 0, reasons)
 
 
-def score_coa(coa: CoaTemplate, env: EnvironmentContext) -> CoaScore:
+def score_coa(
+    coa: CoaTemplate,
+    env: EnvironmentContext,
+    *,
+    cost_index_override: float | None = None,
+) -> CoaScore:
     passed, reasons = evaluate_gates(coa, env)
     latenz = _latenz_score(coa.first_contact_hours)
     entdeckung = coa.discovery_score
     eskalation = 1.0 - coa.escalation_risk
-    kosten = 1.0 - coa.cost_index
+    idx = cost_index_override if cost_index_override is not None else coa.cost_index
+    kosten = 1.0 - idx
     if not passed:
         total = 0.0
     else:
@@ -95,8 +132,19 @@ def score_coa(coa: CoaTemplate, env: EnvironmentContext) -> CoaScore:
     )
 
 
-def rank_coas(env: EnvironmentContext) -> list[CoaScore]:
-    scored = [score_coa(c, env) for c in COA_CATALOG]
+def rank_coas(
+    env: EnvironmentContext,
+    *,
+    cost_indices: dict[str, float] | None = None,
+) -> list[CoaScore]:
+    scored = [
+        score_coa(
+            c,
+            env,
+            cost_index_override=(cost_indices or {}).get(c.coa_id),
+        )
+        for c in COA_CATALOG
+    ]
     eligible = [s for s in scored if s.gates_passed]
     eligible.sort(key=lambda s: s.score_total, reverse=True)
     failed = [s for s in scored if not s.gates_passed]

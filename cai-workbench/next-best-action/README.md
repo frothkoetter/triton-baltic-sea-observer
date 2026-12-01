@@ -26,6 +26,22 @@ Fixtures: `data/sap_readiness_sample.json`, `data/sap_capability_map.json`. Trin
 
 **Wichtig:** Logs mit `Cell In[…]`, `ipykernel_launcher.py`, oder `-f …kernel….json` ⇒ Job startet den **Jupyter-Kernel**, nicht ein Batch-Skript. Preferred: **`bash run-from-session.sh`**. Wenn CML nur „Python file“ erlaubt: `python3 entry.py` — nicht Notebook-Zellen. (Ab `main`: Jupyter-`-f`-Args werden ignoriert.)
 
+## Physics gate (CMEMS + DWD ICON)
+
+Deterministic **Umwelt-Gate** vor der COA-Matrix: `src/env_provider.py` (product `BALTICSEA_ANALYSISFORECAST_PHY_003_006`), `physics_gates.py`, Halokline/AN/SSQ-955 in `env_gates.py`, Satelliten-Tasking in `satellite_tasking.py`, Betriebskostensätze in `data/bundeswehr_cost_rates.json`, UNCLOS/MC-362-Sperren in `operational_restrictions.py` + `rules_playbook.json`.
+
+| Env | Bedeutung |
+|-----|-----------|
+| `NBA_ENV_PROVIDER=stub` | Nur `alert.payload` (Legacy) |
+| `fixture` | `data/env_fixtures/greifswald_adlergrund.json` für Adlergrund |
+| `cmems+icon` / `live` | HTTP-Gateways (`NBA_CMEMS_API_URL`, `NBA_DWD_ICON_BASE_URL`) mit Fixture-Fallback |
+
+```bash
+export NBA_ENV_PROVIDER=fixture
+python3 run_nba.py --demo-greifswald --phase 1
+# audit.json → physics_gates.environment_provenance, acoustic_halocline, satellite_tasking
+```
+
 ## Quickstart
 
 CML: `CDSW_WORKING_DIRECTORY` may be empty — use script path or `/home/cdsw`:

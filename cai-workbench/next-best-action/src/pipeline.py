@@ -16,7 +16,13 @@ from .alert_rules import next_alert
 from .alert_types import NbaAlert
 from .config import Settings
 from .maritime_incident_state import MaritimeIncidentState
-from .env_gates import evaluate_sensor_gates
+from .cost_rates import all_coa_cost_indices, estimate_coa_cost
+from .env_provider import resolve_environment
+from .operational_restrictions import (
+    evaluate_operational_restrictions,
+    merge_operational_blocks_into_scores,
+)
+from .physics_gates import PhysicsGateBundle, evaluate_physics_gates
 from .materialize import materialize_bundle
 from .persistence import (
     insert_coa_scores,
@@ -41,6 +47,7 @@ class PipelineResult:
     artifact_dir: Path
     simulations: list | None = None
     sensor_gates: dict[str, Any] | None = None
+    physics_gates: dict[str, Any] | None = None
     agent_state: MaritimeIncidentState | None = None
 
 
@@ -55,6 +62,7 @@ def _write_artifacts(
     best: str | None,
     simulations: list | None,
     sensor_gates: dict | None,
+    physics_gates: dict | None = None,
     materialized: list | None = None,
     mcp_audit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -63,7 +71,7 @@ def _write_artifacts(
         "phase": phase,
         "alert": alert.to_dict(),
         "snapshot_bundle": bundle.to_dict(),
-        "environment": {
+        "environment": physics_gates.get("environment") if physics_gates else {
             "cloud_cover_pct": env.cloud_cover_pct,
             "night": env.night,
             "seastate": env.seastate,
@@ -71,6 +79,7 @@ def _write_artifacts(
             "water_depth_m": env.water_depth_m,
         },
         "sensor_gates": sensor_gates,
+        "physics_gates": physics_gates,
         "coa_scores": [s.to_dict() for s in ranked],
         "best_coa_id": best,
     }
@@ -147,9 +156,34 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
     if settings.materialize_facts:
         mat_results = materialize_bundle(bundle, settings)
         materialized_dicts = [m.to_dict() for m in mat_results]
-    env = EnvironmentContext.from_alert_payload(alert.payload)
-    gates = evaluate_sensor_gates(env)
-    ranked = rank_coas(env)
+    payload = dict(alert.payload or {})
+    env_dict, env_prov = resolve_environment(
+        payload,
+        alert.latitude,
+        alert.longitude,
+        alert.created_at,
+        settings,
+    )
+    env = EnvironmentContext.from_alert_payload(env_dict)
+    physics: PhysicsGateBundle = evaluate_physics_gates(env, env_dict, env_prov)
+    gates_dict = physics.sensor_gates
+    cost_indices = all_coa_cost_indices() if settings.use_bundeswehr_cost_rates else None
+    ranked = rank_coas(env, cost_indices=cost_indices)
+    if settings.apply_operational_restrictions:
+        op = evaluate_operational_restrictions(
+            alert,
+            ranked,
+            optical_sat_tasked=not physics.satellite_tasking.optical_eo_feasible,
+        )
+        ranked = merge_operational_blocks_into_scores(ranked, op)
+        physics_dict = physics.to_dict()
+        physics_dict["operational_restrictions"] = op.to_dict()
+    else:
+        physics_dict = physics.to_dict()
+    if cost_indices and settings.use_bundeswehr_cost_rates:
+        physics_dict["bundeswehr_cost_estimates"] = [
+            estimate_coa_cost(c).to_dict() for c in ("A", "B", "C", "D")
+        ]
     mission_readiness_section: dict[str, Any] | None = None
     readiness_ctx = fetch_mission_readiness(settings)
     if readiness_ctx is not None:
@@ -176,7 +210,8 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
         ranked=ranked,
         best=best,
         simulations=simulations,
-        sensor_gates=gates.to_dict(),
+        sensor_gates=gates_dict,
+        physics_gates=physics_dict,
         materialized=materialized_dicts or None,
         mcp_audit=mcp_audit,
     )
@@ -197,7 +232,7 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
             ranked=ranked,
             best_coa_id=best,
             artifact_dir=out_dir,
-            sensor_gates=gates.to_dict(),
+            sensor_gates=gates_dict,
         )
         audit["playbook_best_coa_id"] = agent_state.playbook_best_coa_id
         audit["agent_narrative_preview"] = (agent_state.agent_narrative or "")[:400]
@@ -213,7 +248,7 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
             env=env,
             ranked=ranked,
             best_coa_id=best,
-            sensor_gates=gates.to_dict(),
+            sensor_gates=gates_dict,
             simulations=simulations,
             agent_state=agent_state,
             ticks=settings.sim_ticks,
@@ -318,6 +353,7 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
         best_coa_id=best,
         artifact_dir=out_dir,
         simulations=simulations,
-        sensor_gates=gates.to_dict(),
+        sensor_gates=gates_dict,
+        physics_gates=physics_dict,
         agent_state=agent_state,
     )

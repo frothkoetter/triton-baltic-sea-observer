@@ -16,6 +16,7 @@ class CoaTemplate:
     requires_optical_eo: bool = False
     requires_alb_lidar: bool = False
     requires_heavy_surface: bool = False
+    requires_optical_sat: bool = False
     passive_only: bool = False
 
 
@@ -36,6 +37,7 @@ COA_CATALOG: tuple[CoaTemplate, ...] = (
         escalation_risk=0.30,
         cost_index=0.70,
         requires_optical_eo=True,
+        requires_optical_sat=True,
         requires_heavy_surface=True,
     ),
     CoaTemplate(
