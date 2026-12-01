@@ -469,6 +469,22 @@ Empfehlung Showcase: **A** (Audit klarer); Demo-Video: **B**.
 | 3.4 | CloudEvent-Stub `triton.nba.mission.started` für SAP/C2SIM |
 | 3.5 | E2E-Test: Approve → Activate → Trino buoy + marine within 10 min |
 
+### Phase 4 — Wetter (nach Merge PR #240)
+
+**Blocker:** [PR #240](https://github.com/frothkoetter/triton-baltic-sea-observer/pull/240) (`env_provider`, `physics_gates`, `weather_maps`) muss in `main` liegen.
+
+| # | Aufgabe | Ort |
+| :-- | :---- | :---- |
+| 4.1 | `attach_environment_snapshot()` bei `build_mission_order` | `mission_dispatch.py` → `resolve_environment` + `evaluate_physics_gates` |
+| 4.2 | Env in `nba_mission_orders.parameters_json.environment` + Event `WEATHER_SNAPSHOT` | Trino + UI Mission Control |
+| 4.3 | Activate-Gate: `passive_buoy_ok` / `seastate` vor QUEUED→ACTIVE | UI + `mission_parallel.validate_*` |
+| 4.4 | NiFi-Attribute `mission.seastate`, `mission.wave_height_m` | `MissionOrderExecutor` / `MissionBundleSplit` |
+| 4.5 | `mission_marine_nba`: SOG-Faktor aus `significant_wave_height_m` | `mission_marine_nba.py` |
+| 4.6 | `BojenSensorSimulator`: Seegang in Payload-Confidence | MISSION_PLAYBOOK branch |
+| 4.7 | Tests: Fixture Greifswald + Mission parallel (COA D blockiert bei Seegang 4) | `test_mission_dispatch_weather.py` |
+
+Referenz: `docs/TRITON_CMEMS_BALTIC_MAPPING.md` (ab PR #240), `sim_adapter._discovery_step` (Seegang ≥ 4).
+
 ## 11. Tests
 
 | Ebene | Ort | Fokus |
