@@ -1,7 +1,8 @@
 # Implementierungsplan: BSI-Lagebericht & CERT-Bund-Advisories in Triton
 
 Stand: Dezember 2026 · Repository: **Triton Baltic Sea Observer**  
-Verwandte Pläne: [UC2 NBA](../cai-workbench/next-best-action/IMPLEMENTIERUNGSPLAN.md) · [UC1 Lagebild](../cai-workbench/situation-awareness/README.md) · [Ontologie & Business Rules](./ONTOLOGY_BUSINESS_RULES.md) · [Agent Semantica KG](./AGENT_SEMANTICA_KG.md) · [NATO UI](../triton-ui/docs/UI_OVERVIEW.md)
+Verwandte Pläne: [UC2 NBA](../cai-workbench/next-best-action/IMPLEMENTIERUNGSPLAN.md) · [UC1 Lagebild](../cai-workbench/situation-awareness/README.md) · [Ontologie & Business Rules](./ONTOLOGY_BUSINESS_RULES.md) · [Agent Semantica KG](./AGENT_SEMANTICA_KG.md) · [NATO UI](../triton-ui/docs/UI_OVERVIEW.md)  
+Live-Feed-Probe (Feldmapping): [BSI_FEED_PROBE_2026-12-01.md](./BSI_FEED_PROBE_2026-12-01.md)
 
 ---
 
