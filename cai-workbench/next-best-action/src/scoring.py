@@ -22,6 +22,7 @@ class EnvironmentContext:
     visibility_m: float = 10000.0
     alb_effective_penetration_m: float = 15.0
     wind_speed_10m_ms: float = 0.0
+    sea_ice_concentration: float = 0.0
     theater_cloud_mean_pct: float | None = None
     theater_wind_10m_p90_ms: float | None = None
 
@@ -44,6 +45,7 @@ class EnvironmentContext:
                 payload.get("alb_effective_penetration_m", 15.0)
             ),
             wind_speed_10m_ms=float(payload.get("wind_speed_10m_ms", 0)),
+            sea_ice_concentration=float(payload.get("sea_ice_concentration", 0)),
             theater_cloud_mean_pct=(
                 float(payload["theater_cloud_mean_pct"])
                 if payload.get("theater_cloud_mean_pct") is not None
@@ -111,6 +113,12 @@ def evaluate_gates(coa: CoaTemplate, env: EnvironmentContext) -> tuple[bool, lis
         )
     if coa.passive_only and env.seastate >= 4:
         reasons.append("Passive track hold weak at seastate >= 4")
+    if env.sea_ice_concentration >= 0.15 and (
+        coa.passive_only or coa.requires_alb_lidar or coa.requires_heavy_surface
+    ):
+        reasons.append(
+            f"Sea ice concentration {env.sea_ice_concentration:.0%} blocks surface/subsurface COA"
+        )
     wind_limit = env.wind_speed_10m_ms
     if env.theater_wind_10m_p90_ms is not None:
         wind_limit = max(wind_limit, env.theater_wind_10m_p90_ms)

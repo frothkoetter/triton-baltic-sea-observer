@@ -1,8 +1,36 @@
 {
   "product_id": "BALTICSEA_ANALYSISFORECAST_PHY_003_006",
+  "products": {
+    "phy": "BALTICSEA_ANALYSISFORECAST_PHY_003_006",
+    "wav": "BALTICSEA_ANALYSISFORECAST_WAV_003_010",
+    "bgc": "BALTICSEA_ANALYSISFORECAST_BGC_003_007"
+  },
   "dwd_model": "icon-eu",
   "valid_time": "2026-11-15T22:00:00Z",
   "grid_point": {"lat": 54.55, "lon": 14.10},
+  "phy": {
+    "deptho": 18.0,
+    "bottomT": 4.2,
+    "uo": 0.12,
+    "vo": -0.05,
+    "siconc": 0.0,
+    "profile": [
+      {"depth_m": 0.5, "so": 7.8, "thetao": 11.0},
+      {"depth_m": 5.0, "so": 8.0, "thetao": 10.2},
+      {"depth_m": 12.0, "so": 8.4, "thetao": 9.1},
+      {"depth_m": 17.5, "so": 8.6, "thetao": 8.5}
+    ]
+  },
+  "wav": {
+    "VHM0": 2.1,
+    "VTPK": 6.8,
+    "VMDR": 245
+  },
+  "bgc": {
+    "chl": 2.4,
+    "kd": 0.38,
+    "zsd": 2.9
+  },
   "cmems": {
     "significant_wave_height_m": 2.1,
     "mean_wave_period_s": 6.8,

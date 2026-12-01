@@ -12,6 +12,15 @@ from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from .cmems_baltic import (
+    PRODUCT_BGC,
+    PRODUCT_PHY,
+    PRODUCT_WAV,
+    alb_penetration_from_optics,
+    cmems_subset_url,
+    normalize_cmems_bundle,
+    turbidity_flag,
+)
 from .config import Settings
 
 _LOG = logging.getLogger(__name__)
@@ -77,16 +86,16 @@ def _is_night(lat: float, lon: float, when: datetime) -> bool:
     return local_hour < (dawn - 1.5) or local_hour > (dusk + 1.5)
 
 
-def _turbidity_high(chlorophyll_mg_m3: float | None, salinity_delta: float) -> bool:
-    if chlorophyll_mg_m3 is not None and chlorophyll_mg_m3 >= 1.8:
-        return True
-    return salinity_delta > 4.0 and chlorophyll_mg_m3 is not None and chlorophyll_mg_m3 >= 1.2
-
-
-def _alb_penetration_m(visibility_surface_m: float, turbidity_high: bool) -> float:
-    if turbidity_high:
-        return min(3.5, max(1.5, visibility_surface_m / 1200.0))
-    return min(15.0, max(5.0, visibility_surface_m / 400.0))
+def _turbidity_high(
+    chlorophyll_mg_m3: float | None,
+    salinity_delta: float,
+    kd_490: float | None = None,
+) -> bool:
+    return turbidity_flag(
+        chlorophyll_mg_m3=chlorophyll_mg_m3,
+        kd_490=kd_490,
+        salinity_delta=salinity_delta,
+    )
 
 
 def _http_json(url: str, timeout_s: float, headers: dict[str, str] | None = None) -> dict[str, Any] | None:
@@ -129,15 +138,31 @@ def _fetch_cmems_stub_api(
     when: datetime,
     timeout_s: float,
     product: str,
+    *,
+    radius_km: float = 85.0,
+    use_triple: bool = True,
 ) -> dict[str, Any] | None:
-    """Optional JSON gateway in front of CMEMS subset (env-configured)."""
+    """JSON gateway: prefer /subset/baltic (phy+wav+bgc), legacy /subset?product=."""
     if not api_url:
         return None
     base = api_url.rstrip("/")
     iso = when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if use_triple:
+        url = cmems_subset_url(base, lat, lon, iso, radius_km)
+        data = _http_json(url, timeout_s)
+        if data:
+            return data
     url = f"{base}/subset?product={product}&lat={lat:.4f}&lon={lon:.4f}&time={iso}"
-    data = _http_json(url, timeout_s)
-    return data
+    return _http_json(url, timeout_s)
+
+
+def _fixture_cmems_bundle(fix: dict[str, Any]) -> dict[str, Any]:
+    if fix.get("phy") or fix.get("wav") or fix.get("bgc"):
+        return normalize_cmems_bundle(fix)
+    legacy = fix.get("cmems")
+    if legacy:
+        return normalize_cmems_bundle({"cmems": legacy, "products": fix.get("products")})
+    return {}
 
 
 def _merge_env_dict(
@@ -152,17 +177,31 @@ def _merge_env_dict(
 ) -> dict[str, Any]:
     out = dict(payload)
     if cmems:
-        out["halocline_depth_m"] = float(cmems.get("halocline_depth_m", 70.0))
-        out["thermocline_depth_m"] = float(cmems.get("thermocline_depth_m", 30.0))
-        out["surface_salinity_psu"] = float(cmems.get("surface_salinity_psu", 7.0))
-        out["deep_salinity_psu"] = float(cmems.get("deep_salinity_psu", 10.5))
-        swh = float(cmems.get("significant_wave_height_m", out.get("significant_wave_height_m", 0)))
-        out["significant_wave_height_m"] = swh
-        depth = float(cmems.get("bathymetry_depth_m", out.get("water_depth_m", 20)))
-        out["water_depth_m"] = depth
-        chl = cmems.get("chlorophyll_mg_m3")
-        if chl is not None:
-            out["chlorophyll_mg_m3"] = float(chl)
+        for key in (
+            "halocline_depth_m",
+            "thermocline_depth_m",
+            "surface_salinity_psu",
+            "deep_salinity_psu",
+            "significant_wave_height_m",
+            "mean_wave_period_s",
+            "water_depth_m",
+            "chlorophyll_mg_m3",
+            "kd_490_m_inv",
+            "secchi_depth_m",
+            "bottom_temperature_c",
+            "current_u_ms",
+            "current_v_ms",
+            "sea_ice_concentration",
+            "sea_ice_thickness_m",
+            "shallow_homogeneous_column",
+            "halocline_in_column",
+            "salinity_column_delta_psu",
+            "sound_speed_surface_ms",
+            "cmems_products",
+        ):
+            if key in cmems and cmems[key] is not None:
+                out[key] = cmems[key]
+        swh = float(out.get("significant_wave_height_m", 0))
         if "seastate" not in payload or payload.get("env_override_seastate") is not True:
             out["seastate"] = _seastate_from_wave_height(swh)
     if icon:
@@ -183,8 +222,13 @@ def _merge_env_dict(
     )
     chl_val = out.get("chlorophyll_mg_m3")
     chl_f = float(chl_val) if chl_val is not None else None
+    kd_val = out.get("kd_490_m_inv")
+    kd_f = float(kd_val) if kd_val is not None else None
     if "turbidity_high" not in payload or not payload.get("env_lock_turbidity"):
-        out["turbidity_high"] = _turbidity_high(chl_f, sal_delta)
+        if cmems and "turbidity_high" in cmems:
+            out["turbidity_high"] = bool(cmems.get("turbidity_high"))
+        else:
+            out["turbidity_high"] = _turbidity_high(chl_f, sal_delta, kd_f)
     if icon or derived:
         if "night" not in payload or not payload.get("env_lock_night"):
             if derived and "night" in derived:
@@ -192,9 +236,16 @@ def _merge_env_dict(
             else:
                 out["night"] = _is_night(lat, lon, when)
     vis = float(out.get("visibility_m", 10000))
-    out["alb_effective_penetration_m"] = _alb_penetration_m(
-        vis, bool(out.get("turbidity_high"))
-    )
+    zsd = out.get("secchi_depth_m")
+    zsd_f = float(zsd) if zsd is not None else None
+    if not payload.get("env_lock_alb_penetration"):
+        out["alb_effective_penetration_m"] = alb_penetration_from_optics(
+            kd_490=kd_f,
+            secchi_m=zsd_f,
+            chlorophyll_mg_m3=chl_f,
+            visibility_m=vis,
+            turbidity_high=bool(out.get("turbidity_high")),
+        )
     return out
 
 
@@ -227,10 +278,13 @@ def resolve_environment(
     ):
         fix = _load_greifswald_fixture()
         if abs(lat - 54.55) < 0.3 and abs(lon - 14.10) < 0.3:
-            cmems = fix.get("cmems")
+            cmems = _fixture_cmems_bundle(fix)
             icon = fix.get("dwd_icon")
             derived = fix.get("derived")
-            prov.cmems_product = fix.get("product_id", CMEMS_PRODUCT)
+            prov.cmems_product = fix.get("product_id", PRODUCT_PHY)
+            prov.notes.append(
+                f"CMEMS bundle: {PRODUCT_PHY} + {PRODUCT_WAV} + {PRODUCT_BGC}"
+            )
             prov.dwd_model = fix.get("dwd_model", "icon-eu")
             prov.valid_time = fix.get("valid_time")
             prov.fallback_used = mode != "fixture"
@@ -249,13 +303,14 @@ def resolve_environment(
             when,
             settings.env_http_timeout_s,
             prov.cmems_product,
+            radius_km=settings.weather_map_radius_km,
         )
         if live:
-            cmems = live.get("cmems") or live
+            cmems = normalize_cmems_bundle(live)
             prov.valid_time = live.get("valid_time")
         elif settings.env_fixture_fallback and not cmems:
             fix = _load_greifswald_fixture()
-            cmems = fix.get("cmems")
+            cmems = _fixture_cmems_bundle(fix)
             icon = icon or fix.get("dwd_icon")
             derived = derived or fix.get("derived")
             prov.fallback_used = True
@@ -299,16 +354,26 @@ def acoustic_layer_assessment(env_dict: dict[str, Any]) -> dict[str, Any]:
     surface_s = float(env_dict.get("surface_salinity_psu", 7.0))
     deep_s = float(env_dict.get("deep_salinity_psu", 10.5))
     ss = int(env_dict.get("seastate", 0))
-    # Shallow Adlergrund: column is above halocline — treat as single mixed layer
-    column_below_halocline = depth >= halo - 5
-    recommend_above = not column_below_halocline or surface_s < 8.0
-    recommend_below = column_below_halocline and (deep_s - surface_s) >= 2.0
+    sal_delta = deep_s - surface_s
+    shallow_homogeneous = bool(env_dict.get("shallow_homogeneous_column"))
+    halocline_in_column = env_dict.get("halocline_in_column", depth >= halo - 5)
+    column_below_halocline = bool(halocline_in_column) and depth >= halo - 5
+    if shallow_homogeneous or sal_delta < 1.5:
+        acoustic_contrast = "low"
+        column_below_halocline = False
+    else:
+        acoustic_contrast = "high" if sal_delta >= 3 else "moderate"
+    recommend_above = not shallow_homogeneous
+    recommend_below = column_below_halocline and sal_delta >= 2.0
+    ice = float(env_dict.get("sea_ice_concentration", 0) or 0)
     return {
         "halocline_depth_m": halo,
         "water_column_reaches_halocline": column_below_halocline,
-        "salinity_gradient_psu": round(deep_s - surface_s, 2),
+        "shallow_homogeneous_column": shallow_homogeneous,
+        "salinity_gradient_psu": round(sal_delta, 2),
         "deploy_passive_above_halocline": recommend_above,
         "deploy_passive_below_halocline": recommend_below and depth > 25,
-        "an_ssq_955_feasible": ss <= 5,
-        "acoustic_contrast": "high" if (deep_s - surface_s) >= 3 else "moderate",
+        "an_ssq_955_feasible": ss <= 5 and ice < 0.1,
+        "sea_ice_blocks_passive": ice >= 0.15,
+        "acoustic_contrast": acoustic_contrast,
     }

@@ -27,7 +27,8 @@ class SensorGateResult:
 
 def evaluate_sensor_gates(env: EnvironmentContext) -> SensorGateResult:
     msgs: list[str] = []
-    buoy_ok = env.seastate <= 5
+    ice = float(getattr(env, "sea_ice_concentration", 0) or 0)
+    buoy_ok = env.seastate <= 5 and ice < 0.15
     if not buoy_ok:
         msgs.append("AN/SSQ-955 limited above seastate 5")
     alb_ok = not env.turbidity_high and env.water_depth_m <= 15.0
