@@ -7,4 +7,4 @@ Static text files for retrieval-augmented agent prompts (`lage-analyst`, `coa-ad
 | `doc/NATO_operations.txt` | Maritime operations reference notes |
 | `meldungen/` | Sample airspace / exercise bulletins |
 
-**Planned:** BSI-Lagebericht chunks under `bsi/` — see [`docs/IMPLEMENTIERUNGSPLAN_BSI_CYBER_HYBRID.md`](../docs/IMPLEMENTIERUNGSPLAN_BSI_CYBER_HYBRID.md) (Phase 1).
+BSI/CERT-Integration ist **nicht** über dieses Verzeichnis vorgesehen — siehe [`docs/IMPLEMENTIERUNGSPLAN_BSI_CYBER_HYBRID.md`](../docs/IMPLEMENTIERUNGSPLAN_BSI_CYBER_HYBRID.md) (Iceberg Advisories + UC1/UC2/Ontologie/NiFi).
