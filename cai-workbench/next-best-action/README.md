@@ -59,6 +59,12 @@ python3 run_nba.py --demo-greifswald --phase 1
 # audit.json → physics_gates.environment_provenance, acoustic_halocline, satellite_tasking
 ```
 
+**E2E (COA A–D + Blue/Red-Simulation, offline):**
+
+```bash
+python3 -m unittest tests.test_nba_e2e_coa_red_blue -v
+```
+
 ## Quickstart
 
 CML: `CDSW_WORKING_DIRECTORY` may be empty — use script path or `/home/cdsw`:
