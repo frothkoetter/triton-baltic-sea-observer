@@ -9,7 +9,7 @@ Stand: Abgleich mit NBA Physics-Gate (`env_provider`, `cmems_baltic.py`).
 | Physik 3D | `BALTICSEA_ANALYSISFORECAST_PHY_003_006` | `cmems_mod_bal_phy_anfc_PT1H-i` |
 | Bathymetrie | (static Teil von PHY) | `cmems_mod_bal_phy_anfc_static` → `deptho` |
 | Seegang | `BALTICSEA_ANALYSISFORECAST_WAV_003_010` | `cmems_mod_bal_wav_anfc_PT1H-i` → `VHM0`, `VTPK`, `VMDR` |
-| BGC / Optik | `BALTICSEA_ANALYSISFORECAST_BGC_003_007` | `cmems_mod_bal_bgc_anfc_PT1H-i` → `chl`, `kd`, `zsd` |
+| BGC / Optik | `BALTICSEA_ANALYSISFORECAST_BGC_003_007` | bevorzugt `cmems_mod_bal_bgc_anfc_PT1H-i`; falls Katalog nur täglich: `cmems_mod_bal_bgc_anfc_P1D-m` → `chl`, `kd`, `zsd` |
 
 **Wichtig:** Signifikante Wellenhöhe und Chlorophyll liegen **nicht** in PHY_003_006 — WAV und BGC sind Pflicht für Seegangs- und ALB-Gates.
 

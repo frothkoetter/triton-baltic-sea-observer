@@ -13,6 +13,8 @@ DATASET_PHY_HOURLY = "cmems_mod_bal_phy_anfc_PT1H-i"
 DATASET_PHY_STATIC = "cmems_mod_bal_phy_anfc_static"
 DATASET_WAV_HOURLY = "cmems_mod_bal_wav_anfc_PT1H-i"
 DATASET_BGC_HOURLY = "cmems_mod_bal_bgc_anfc_PT1H-i"
+# Hourly BGC dataset id may be absent in catalogue; daily mean is used for live probes.
+DATASET_BGC_DAILY = "cmems_mod_bal_bgc_anfc_P1D-m"
 
 MIN_COLUMN_SALINITY_DELTA_PSU = 1.5
 SHALLOW_DEPTH_GATE_M = 15.0

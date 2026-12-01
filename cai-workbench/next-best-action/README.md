@@ -30,6 +30,17 @@ Fixtures: `data/sap_readiness_sample.json`, `data/sap_capability_map.json`. Trin
 
 PHY + WAV + BGC für vollständige Ozean-Gates: siehe [`docs/TRITON_CMEMS_BALTIC_MAPPING.md`](./docs/TRITON_CMEMS_BALTIC_MAPPING.md) und `src/cmems_baltic.py`. Gateway: `GET …/subset/baltic?products=phy,wav,bgc`.
 
+**Live-Test (optional, nicht in CI):**
+
+```bash
+pip install -r requirements-cmems-live.txt
+export COPERNICUSMARINE_SERVICE_USERNAME='…'
+export COPERNICUSMARINE_SERVICE_PASSWORD='…'
+python3 -m unittest tests.test_cmems_live -v
+```
+
+Ohne Env-Variablen werden die Live-Tests übersprungen (`src/cmems_live_probe.py`).
+
 ## Physics gate (CMEMS + DWD ICON)
 
 Deterministic **Umwelt-Gate** vor der COA-Matrix: `src/env_provider.py` (product `BALTICSEA_ANALYSISFORECAST_PHY_003_006`), `physics_gates.py`, Halokline/AN/SSQ-955 in `env_gates.py`, Satelliten-Tasking in `satellite_tasking.py`, Betriebskostensätze in `data/bundeswehr_cost_rates.json`, UNCLOS/MC-362-Sperren in `operational_restrictions.py` + `rules_playbook.json`.
