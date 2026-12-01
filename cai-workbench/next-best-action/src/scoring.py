@@ -22,6 +22,8 @@ class EnvironmentContext:
     visibility_m: float = 10000.0
     alb_effective_penetration_m: float = 15.0
     wind_speed_10m_ms: float = 0.0
+    theater_cloud_mean_pct: float | None = None
+    theater_wind_10m_p90_ms: float | None = None
 
     @classmethod
     def from_alert_payload(cls, payload: dict[str, Any]) -> EnvironmentContext:
@@ -42,6 +44,16 @@ class EnvironmentContext:
                 payload.get("alb_effective_penetration_m", 15.0)
             ),
             wind_speed_10m_ms=float(payload.get("wind_speed_10m_ms", 0)),
+            theater_cloud_mean_pct=(
+                float(payload["theater_cloud_mean_pct"])
+                if payload.get("theater_cloud_mean_pct") is not None
+                else None
+            ),
+            theater_wind_10m_p90_ms=(
+                float(payload["theater_wind_10m_p90_ms"])
+                if payload.get("theater_wind_10m_p90_ms") is not None
+                else None
+            ),
         )
 
 
@@ -99,8 +111,22 @@ def evaluate_gates(coa: CoaTemplate, env: EnvironmentContext) -> tuple[bool, lis
         )
     if coa.passive_only and env.seastate >= 4:
         reasons.append("Passive track hold weak at seastate >= 4")
-    if coa.requires_heavy_surface and env.wind_speed_10m_ms > 18:
-        reasons.append("Heavy surface sortie limited above 18 m/s wind (ICON 10m)")
+    wind_limit = env.wind_speed_10m_ms
+    if env.theater_wind_10m_p90_ms is not None:
+        wind_limit = max(wind_limit, env.theater_wind_10m_p90_ms)
+    if coa.requires_heavy_surface and wind_limit > 18:
+        reasons.append(
+            f"Heavy surface sortie limited above 18 m/s wind (map/icon {wind_limit:.1f} m/s)"
+        )
+    if (
+        getattr(coa, "requires_optical_sat", False)
+        and env.theater_cloud_mean_pct is not None
+        and env.theater_cloud_mean_pct >= 70
+        and env.cloud_cover_pct <= 15
+    ):
+        reasons.append(
+            f"Optical sat blocked: theater mean cloud {env.theater_cloud_mean_pct:.0f}%"
+        )
     return (len(reasons) == 0, reasons)
 
 

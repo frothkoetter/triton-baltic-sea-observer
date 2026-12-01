@@ -49,6 +49,7 @@ import {
   loadGovernanceBundle,
   loadPlaybook,
   loadSemanticaRecord,
+  loadWeatherMap,
 } from "./nba-artifacts.js";
 import { fetchLidarPointsFromS3, s3Configured, s3ConfigHint } from "./lidar.js";
 import {
@@ -281,6 +282,14 @@ app.get("/api/nba/incidents/:flowUuid/semantica-record", (req, res) => {
 app.get("/api/nba/rules-playbook", (_req, res) => {
   const { source, playbook } = loadPlaybook();
   res.json({ ok: true, source, playbook });
+});
+
+app.get("/api/nba/incidents/:flowUuid/weather-map", (req, res) => {
+  try {
+    res.json(loadWeatherMap(req.params.flowUuid));
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String(err.message || err) });
+  }
 });
 
 app.get("/api/nba/incidents/:flowUuid/decision-record", async (req, res) => {

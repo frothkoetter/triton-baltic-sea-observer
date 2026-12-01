@@ -40,6 +40,7 @@ class TestEnvPhysicsGates(unittest.TestCase):
         result = run_phase1(settings)
         self.assertEqual(result.best_coa_id, "A")
         self.assertIsNotNone(result.physics_gates)
+        self.assertIn("weather_map", result.physics_gates)
         sat = result.physics_gates["satellite_tasking"]
         self.assertFalse(sat["optical_eo_feasible"])
         self.assertTrue(sat["xband_sar_feasible"])

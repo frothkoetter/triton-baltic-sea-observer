@@ -130,6 +130,15 @@ class Settings:
     apply_operational_restrictions: bool = field(
         default_factory=lambda: _env_bool("NBA_OPERATIONAL_RESTRICTIONS", True)
     )
+    weather_map_enabled: bool = field(
+        default_factory=lambda: _env_bool("NBA_WEATHER_MAP_ENABLED", True)
+    )
+    weather_map_radius_km: float = field(
+        default_factory=lambda: float(os.environ.get("NBA_WEATHER_MAP_RADIUS_KM", "85"))
+    )
+    weather_map_fixture_fallback: bool = field(
+        default_factory=lambda: _env_bool("NBA_WEATHER_MAP_FIXTURE_FALLBACK", True)
+    )
 
     def __post_init__(self) -> None:
         raw = os.environ.get("NBA_LAGEBILD_ARTIFACTS_DIR")

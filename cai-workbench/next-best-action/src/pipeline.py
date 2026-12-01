@@ -23,6 +23,8 @@ from .operational_restrictions import (
     merge_operational_blocks_into_scores,
 )
 from .physics_gates import PhysicsGateBundle, evaluate_physics_gates
+from .weather_maps import merge_map_into_env, resolve_weather_map
+from .weather_scoring import apply_weather_map_scoring, env_from_theater_summary
 from .materialize import materialize_bundle
 from .persistence import (
     insert_coa_scores,
@@ -164,11 +166,23 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
         alert.created_at,
         settings,
     )
+    weather_map = resolve_weather_map(
+        alert.latitude,
+        alert.longitude,
+        alert.created_at,
+        settings,
+    )
+    if weather_map is not None:
+        env_dict = merge_map_into_env(env_dict, weather_map.incident_sample)
+        env_dict["theater_cloud_mean_pct"] = weather_map.theater.cloud_cover_mean_pct
+        env_dict["theater_wind_10m_p90_ms"] = weather_map.theater.wind_speed_10m_p90_ms
     env = EnvironmentContext.from_alert_payload(env_dict)
     physics: PhysicsGateBundle = evaluate_physics_gates(env, env_dict, env_prov)
     gates_dict = physics.sensor_gates
     cost_indices = all_coa_cost_indices() if settings.use_bundeswehr_cost_rates else None
     ranked = rank_coas(env, cost_indices=cost_indices)
+    weather_score_audit: dict[str, Any] = {}
+    ranked, weather_score_audit = apply_weather_map_scoring(ranked, env, weather_map)
     if settings.apply_operational_restrictions:
         op = evaluate_operational_restrictions(
             alert,
@@ -180,6 +194,13 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
         physics_dict["operational_restrictions"] = op.to_dict()
     else:
         physics_dict = physics.to_dict()
+    if weather_map is not None:
+        physics_dict["weather_map"] = weather_map.to_dict()
+        physics_dict["weather_scoring"] = weather_score_audit
+        if weather_map.theater:
+            physics_dict["theater_weather"] = env_from_theater_summary(
+                weather_map.theater, env
+            )
     if cost_indices and settings.use_bundeswehr_cost_rates:
         physics_dict["bundeswehr_cost_estimates"] = [
             estimate_coa_cost(c).to_dict() for c in ("A", "B", "C", "D")
@@ -200,6 +221,12 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
 
     best = next((s.coa.coa_id for s in ranked if s.gates_passed), None)
     out_dir = settings.artifacts_dir / alert.flow_uuid
+    if weather_map is not None:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "weather_map.json").write_text(
+            json.dumps(weather_map.to_dict(), indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
 
     audit = _write_artifacts(
         out_dir,

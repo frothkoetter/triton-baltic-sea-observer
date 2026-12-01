@@ -529,6 +529,42 @@ a {
   overflow: auto;
 }
 
+.nba-weather-map {
+  margin: 12px 0 16px;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+}
+
+.nba-weather-map h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.nba-weather-summary {
+  margin-bottom: 10px;
+}
+
+.nba-weather-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 360px;
+}
+
+.nba-weather-row {
+  display: flex;
+  gap: 2px;
+}
+
+.nba-weather-cell {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+
 .nba-grounding-bar,
 .nba-rule-chips {
   display: flex;
