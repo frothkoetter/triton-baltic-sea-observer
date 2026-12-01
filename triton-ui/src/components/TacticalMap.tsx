@@ -8,8 +8,10 @@ import {
 } from "../lib/ostsee-infra-map";
 import { wktToPolygonRings, type LatLng } from "../lib/wkt-geo";
 import { BasemapTileLayer } from "./BasemapTileLayer";
+import { DwdIconWeatherOverlay } from "./DwdIconWeatherOverlay";
 import { GpsJammerGeohashLayer } from "./GpsJammerGeohashLayer";
 import { MapInvalidateSize } from "./MapInvalidateSize";
+import type { WeatherMapData } from "../lib/nba-weather-map";
 
 export type ObservationArea = {
   area_id: string;
@@ -97,6 +99,8 @@ type Props = {
   showSanctions: boolean;
   showAreas: boolean;
   showInfrastructure: boolean;
+  weatherMap?: WeatherMapData | null;
+  showWeatherMap?: boolean;
 };
 
 export function TacticalMap({
@@ -115,6 +119,8 @@ export function TacticalMap({
   showSanctions,
   showAreas,
   showInfrastructure,
+  weatherMap = null,
+  showWeatherMap = false,
 }: Props) {
   const center: [number, number] = [55.5, 17.5];
 
@@ -131,11 +137,24 @@ export function TacticalMap({
     return buildOstseeInfraMapLines(infrastruktur, pipelines);
   }, [infrastruktur, pipelines, showInfrastructure]);
 
+  const wxSummary = weatherMap?.theater_summary;
+
   return (
     <div className="map-wrap">
+      {showWeatherMap && wxSummary ? (
+        <div className="map-weather-legend" role="status">
+          DWD ICON · Ø Wolken {wxSummary.cloud_cover_mean_pct?.toFixed(0) ?? "—"}% · Wind p90{" "}
+          {wxSummary.wind_speed_10m_p90_ms?.toFixed(1) ?? "—"} m/s
+          {weatherMap?.valid_time ? (
+            <span className="mono"> · {weatherMap.valid_time}</span>
+          ) : null}
+        </div>
+      ) : null}
       <MapContainer center={center} zoom={6} style={{ height: "100%", width: "100%" }}>
         <BasemapTileLayer />
         <MapInvalidateSize />
+
+        {showWeatherMap ? <DwdIconWeatherOverlay map={weatherMap} /> : null}
 
         {showAreas &&
           areaPolygons.map((a) => {

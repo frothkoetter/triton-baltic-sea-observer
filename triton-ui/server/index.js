@@ -51,6 +51,7 @@ import {
   loadSemanticaRecord,
   loadWeatherMap,
 } from "./nba-artifacts.js";
+import { loadCurrentWeatherMap } from "./nba-weather.js";
 import { fetchLidarPointsFromS3, s3Configured, s3ConfigHint } from "./lidar.js";
 import {
   fetchDasSegmentPreview,
@@ -282,6 +283,20 @@ app.get("/api/nba/incidents/:flowUuid/semantica-record", (req, res) => {
 app.get("/api/nba/rules-playbook", (_req, res) => {
   const { source, playbook } = loadPlaybook();
   res.json({ ok: true, source, playbook });
+});
+
+app.get("/api/nba/weather-map/current", async (req, res) => {
+  try {
+    const lat = Number(req.query.lat ?? 55.0);
+    const lon = Number(req.query.lon ?? 17.0);
+    const data = await loadCurrentWeatherMap(
+      Number.isFinite(lat) ? lat : 55.0,
+      Number.isFinite(lon) ? lon : 17.0
+    );
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String(err.message || err) });
+  }
 });
 
 app.get("/api/nba/incidents/:flowUuid/weather-map", (req, res) => {

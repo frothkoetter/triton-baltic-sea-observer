@@ -36,7 +36,7 @@ Deterministic **Umwelt-Gate** vor der COA-Matrix: `src/env_provider.py` (product
 | `fixture` | `data/env_fixtures/greifswald_adlergrund.json` für Adlergrund |
 | `cmems+icon` / `live` | HTTP-Gateways (`NBA_CMEMS_API_URL`, `NBA_DWD_ICON_BASE_URL`) mit Fixture-Fallback |
 
-**Wetterkarten:** `NBA_WEATHER_MAP_ENABLED=1` lädt ICON-Raster (`/v1/dwd-icon/map` oder Fixture `baltic_weather_map_adlergrund.json`), merged Punktwerte in `EnvironmentContext`, Theater-Aggregate in `evaluate_gates` + `weather_scoring.py`. Artefakt `weather_map.json`; UI: NBA HITL-Panel + `GET /api/nba/incidents/:id/weather-map`.
+**Wetterkarten:** `NBA_WEATHER_MAP_ENABLED=1` lädt ICON-Raster · **Lagebild**-Leaflet-Layer „DWD ICON Wetter“ via `GET /api/nba/weather-map/current` (`/v1/dwd-icon/map` oder Fixture `baltic_weather_map_adlergrund.json`), merged Punktwerte in `EnvironmentContext`, Theater-Aggregate in `evaluate_gates` + `weather_scoring.py`. Artefakt `weather_map.json`; UI: NBA HITL-Panel + `GET /api/nba/incidents/:id/weather-map`.
 
 ```bash
 export NBA_ENV_PROVIDER=fixture

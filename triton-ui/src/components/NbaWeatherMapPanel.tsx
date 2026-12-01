@@ -1,37 +1,14 @@
 import { useEffect, useState } from "react";
+import {
+  cloudColor,
+  cloudCoverPct,
+  type WeatherMapCell,
+  type WeatherMapData,
+} from "../lib/nba-weather-map";
 
-export type WeatherMapCell = {
-  lat: number;
-  lon: number;
-  cloud_cover_total_pct?: number;
-  wind_speed_10m_ms?: number;
-  visibility_m?: number;
-};
-
-export type WeatherMapPayload = {
-  source?: string;
-  valid_time?: string;
-  bbox?: { south: number; north: number; west: number; east: number };
-  layers?: string[];
-  cells?: WeatherMapCell[];
-  theater_summary?: {
-    cloud_cover_mean_pct?: number;
-    cloud_cover_max_pct?: number;
-    wind_speed_10m_p90_ms?: number;
-    optical_blocked_fraction?: number;
-  };
-  incident_sample?: WeatherMapCell;
+type WeatherMapPayload = WeatherMapData & {
   weather_scoring?: { applied?: boolean; adjustments?: { coa_id: string; notes: string[] }[] };
-  fallback_used?: boolean;
 };
-
-function cloudColor(pct: number): string {
-  const t = Math.min(100, Math.max(0, pct)) / 100;
-  const r = Math.round(40 + t * 120);
-  const g = Math.round(90 + t * 60);
-  const b = Math.round(140 - t * 40);
-  return `rgb(${r},${g},${b})`;
-}
 
 export function NbaWeatherMapPanel({ flowUuid }: { flowUuid: string }) {
   const [data, setData] = useState<WeatherMapPayload | null>(null);
@@ -98,20 +75,25 @@ export function NbaWeatherMapPanel({ flowUuid }: { flowUuid: string }) {
           <div key={lat} className="nba-weather-row">
             {lons.map((lon) => {
               const cell = cells.find((c) => c.lat === lat && c.lon === lon);
-              const cc = cell?.cloud_cover_total_pct ?? 0;
+              const cc = cell ? cloudCoverPct(cell) : 0;
               return (
                 <span
                   key={`${lat}-${lon}`}
                   className="nba-weather-cell"
                   style={{ background: cloudColor(cc) }}
-                  title={`${lat.toFixed(2)}°N ${lon.toFixed(2)}°E · Wolken ${cc}% · Wind ${cell?.wind_speed_10m_ms ?? "—"} m/s`}
+                  title={cellTooltip(cell, lat, lon, cc)}
                 />
               );
             })}
           </div>
         ))}
       </div>
-      <p className="nba-hint">Farbcodierung: Gesamtbewölkung ICON · fließt in COA-Gates und weather_scoring ein.</p>
+      <p className="nba-hint">Farbcodierung: Gesamtbewölkung ICON · auch als Layer im Lagebild aktivierbar.</p>
     </section>
   );
+}
+
+function cellTooltip(cell: WeatherMapCell | undefined, lat: number, lon: number, cc: number): string {
+  if (!cell) return `${lat.toFixed(2)}°N ${lon.toFixed(2)}°E`;
+  return `${lat.toFixed(2)}°N ${lon.toFixed(2)}°E · Wolken ${cc}% · Wind ${cell.wind_speed_10m_ms ?? "—"} m/s`;
 }
