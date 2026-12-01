@@ -294,20 +294,40 @@ def resolve_environment(
             merged = _merge_env_dict(payload, lat, lon, when, cmems=None, icon=None, derived=None)
             return merged, prov
 
-    if mode in ("cmems", "cmems+icon", "cmems_icon", "live"):
+    if mode in ("cmems", "cmems+icon", "cmems_icon", "live", "cmems-direct"):
         prov.cmems_product = settings.cmems_product or CMEMS_PRODUCT
-        live = _fetch_cmems_stub_api(
-            settings.cmems_api_url,
-            lat,
-            lon,
-            when,
-            settings.env_http_timeout_s,
-            prov.cmems_product,
-            radius_km=settings.weather_map_radius_km,
+        raw_live: dict[str, Any] | None = None
+        if mode != "cmems-direct" and settings.cmems_api_url:
+            raw_live = _fetch_cmems_stub_api(
+                settings.cmems_api_url,
+                lat,
+                lon,
+                when,
+                settings.env_http_timeout_s,
+                prov.cmems_product,
+                radius_km=settings.weather_map_radius_km,
+            )
+        use_direct = (
+            mode == "cmems-direct"
+            or settings.cmems_direct
+            or (not settings.cmems_api_url and mode in ("cmems", "live"))
         )
-        if live:
-            cmems = normalize_cmems_bundle(live)
-            prov.valid_time = live.get("valid_time")
+        if raw_live is None and use_direct:
+            from .cmems_live_probe import fetch_baltic_point_bundle, live_credentials_configured
+
+            if live_credentials_configured():
+                try:
+                    raw_live = fetch_baltic_point_bundle(lat, lon)
+                    prov.notes.append(
+                        "CMEMS Copernicus Marine direct (PHY+WAV+static+BGC P1D-m)"
+                    )
+                except Exception as exc:
+                    _LOG.warning("CMEMS direct subset failed: %s", exc)
+                    prov.notes.append(f"CMEMS direct failed: {type(exc).__name__}")
+        if raw_live:
+            cmems = normalize_cmems_bundle(raw_live)
+            prov.valid_time = raw_live.get("valid_time")
+            prov.fallback_used = False
         elif settings.env_fixture_fallback and not cmems:
             fix = _load_greifswald_fixture()
             cmems = _fixture_cmems_bundle(fix)

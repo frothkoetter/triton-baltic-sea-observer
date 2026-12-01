@@ -115,6 +115,9 @@ class Settings:
     cmems_api_url: str = field(
         default_factory=lambda: os.environ.get("NBA_CMEMS_API_URL", "").strip()
     )
+    cmems_direct: bool = field(
+        default_factory=lambda: _env_bool("NBA_CMEMS_DIRECT", False)
+    )
     dwd_icon_base_url: str = field(
         default_factory=lambda: os.environ.get("NBA_DWD_ICON_BASE_URL", "").strip()
     )
