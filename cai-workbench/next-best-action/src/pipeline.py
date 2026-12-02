@@ -10,6 +10,7 @@ from typing import Any
 from .agent_flow import run_agent_flow
 from .cdp_access_context import write_access_context
 from .crewai_persist import run_orchestrator_with_persist
+from .fmn_sse_manifest import export_fmn_sse_manifest
 from .governance_export import export_governance_bundle
 from .hitl_artifacts import finalize_hitl_artifacts
 from .alert_rules import next_alert
@@ -280,6 +281,26 @@ def _run_pipeline(settings: Settings) -> PipelineResult:
         audit["semantica_record"] = {
             "schema": semantica_payload["schema"],
             "exported_at": semantica_payload["exported_at"],
+        }
+        (out_dir / "audit.json").write_text(
+            json.dumps(audit, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+
+    if settings.fmn_mode not in ("", "off") and simulations is not None:
+        sim_dicts = [s.to_dict() for s in simulations]
+        fmn_path = export_fmn_sse_manifest(
+            out_dir,
+            flow_uuid=alert.flow_uuid,
+            bundle=bundle,
+            coa_outcomes=sim_dicts,
+            fmn_mode=settings.fmn_mode,
+        )
+        audit["fmn_sse_manifest"] = {
+            "path": fmn_path.name,
+            "fmn_mode": settings.fmn_mode,
+            "exercise_state_id": json.loads(
+                fmn_path.read_text(encoding="utf-8")
+            ).get("exerciseStateId"),
         }
         (out_dir / "audit.json").write_text(
             json.dumps(audit, indent=2, ensure_ascii=False), encoding="utf-8"

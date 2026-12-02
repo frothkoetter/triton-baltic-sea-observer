@@ -1,7 +1,7 @@
 # Implementierungsplan: C2SIM-Server und Triton-Integration (SISO-STD-019-2020)
 
 Stand: November 2026 · Repository: **Triton Baltic Sea Observer**  
-Verwandte Pläne: [NBA UC2](../cai-workbench/next-best-action/IMPLEMENTIERUNGSPLAN.md) · [Mission Planning SAP](./IMPLEMENTIERUNGSPLAN_MISSION_SAP.md) · [NATO UI](../triton-ui/docs/UI_OVERVIEW.md) · [NiFi Simulatoren](../nifi-processors/upload/README.md)
+Verwandte Pläne: [NBA UC2](../cai-workbench/next-best-action/IMPLEMENTIERUNGSPLAN.md) · [FMN Spiral 6 M&S](./IMPLEMENTIERUNGSPLAN_FMN_SPIRAL6_MS.md) · [Mission Planning SAP](./IMPLEMENTIERUNGSPLAN_MISSION_SAP.md) · [NATO UI](../triton-ui/docs/UI_OVERVIEW.md) · [NiFi Simulatoren](../nifi-processors/upload/README.md)
 
 ---
 

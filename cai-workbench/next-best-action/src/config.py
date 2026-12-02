@@ -100,6 +100,9 @@ class Settings:
     sap_capability_map_path: str | None = field(
         default_factory=lambda: os.environ.get("NBA_SAP_CAPABILITY_MAP_PATH") or None
     )
+    fmn_mode: str = field(
+        default_factory=lambda: os.environ.get("NBA_FMN_MODE", "off").strip().lower()
+    )
 
     def __post_init__(self) -> None:
         raw = os.environ.get("NBA_LAGEBILD_ARTIFACTS_DIR")
