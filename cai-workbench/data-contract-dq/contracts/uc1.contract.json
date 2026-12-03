@@ -1,0 +1,34 @@
+{
+  "contract_id": "triton-dp-lagebild-uc1",
+  "version": "1.0.0",
+  "profile": "uc1",
+  "data_product": "dp-lagebild-unified",
+  "schema_objects": [
+    {
+      "name": "lagebild",
+      "physical_name": "iceberg.defense.lagebild"
+    },
+    {
+      "name": "vessel_outliers",
+      "physical_name": "iceberg.defense.vessel_outliers"
+    }
+  ],
+  "quality": [
+    {
+      "name": "lagebild_has_rows",
+      "rule_type": "row_count",
+      "table": "lagebild",
+      "threshold": 1,
+      "severity": "critical"
+    },
+    {
+      "name": "outliers_fresh_24h",
+      "rule_type": "timeliness",
+      "table": "vessel_outliers",
+      "element": "Event_Timestamp",
+      "threshold": "24",
+      "unit": "h",
+      "severity": "major"
+    }
+  ]
+}

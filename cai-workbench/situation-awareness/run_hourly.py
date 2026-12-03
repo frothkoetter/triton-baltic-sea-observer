@@ -116,6 +116,14 @@ def main() -> int:
     settings = Settings()
     settings.artifacts_dir = (_ROOT / settings.artifacts_dir).resolve()
 
+    from dq_gate_hook import require_uc1_contract
+
+    try:
+        require_uc1_contract()
+    except Exception as exc:
+        print(f"UC1 data-contract gate: {exc}", file=sys.stderr)
+        return 3
+
     try:
         result = run_pipeline(settings, skip_llm=skip_llm)
     except Exception as exc:

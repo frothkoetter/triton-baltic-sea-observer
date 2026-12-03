@@ -1,0 +1,41 @@
+{
+  "contract_id": "triton-dp-nba-uc2",
+  "version": "1.0.0",
+  "profile": "uc2",
+  "data_product": "dp-nba-incidents",
+  "schema_objects": [
+    {
+      "name": "nba_incidents",
+      "physical_name": "iceberg.defense.nba_incidents"
+    },
+    {
+      "name": "ais_events_ice",
+      "physical_name": "iceberg.defense.ais_events_ice"
+    }
+  ],
+  "quality": [
+    {
+      "name": "ais_mmsi_not_null",
+      "rule_type": "completeness",
+      "table": "ais_events_ice",
+      "element": "mmsi",
+      "severity": "critical"
+    },
+    {
+      "name": "nba_flow_uuid_unique",
+      "rule_type": "uniqueness",
+      "table": "nba_incidents",
+      "element": "flow_uuid",
+      "severity": "critical"
+    },
+    {
+      "name": "ais_fresh_3h",
+      "rule_type": "timeliness",
+      "table": "ais_events_ice",
+      "element": "event_timestamp",
+      "threshold": "3",
+      "unit": "h",
+      "severity": "major"
+    }
+  ]
+}
