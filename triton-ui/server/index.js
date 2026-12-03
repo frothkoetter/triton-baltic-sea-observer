@@ -88,6 +88,7 @@ import {
   shouldUseSampleData,
 } from "./data-mode.js";
 import { runTrino, trinoConfigured, trinoEnvDiagnostics } from "./trino-client.js";
+import { getDataQualitySummary } from "./dq-score.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, "..", ".env.local") });
@@ -246,7 +247,12 @@ app.get("/api/health", async (req, res) => {
       configured: trinoConfigured(),
       ...trinoEnvDiagnostics(),
     },
+    dataQuality: getDataQualitySummary(),
   });
+});
+
+app.get("/api/data-quality", (_req, res) => {
+  res.json({ ok: true, ...getDataQualitySummary() });
 });
 
 app.get("/api/nba/incidents", async (_req, res) => {

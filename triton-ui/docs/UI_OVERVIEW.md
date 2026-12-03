@@ -1,6 +1,6 @@
 # Triton NATO UI — data & main views
 
-The app is a single-page application (`#hash` routes) backed by **Express** (`server/index.js`) and warehouse bridges (**Trino** preferred, **Impala** fallback, **embedded sample** when offline). Status bar: **DATA FEED OK** vs **SAMPLE DATA** (`GET /api/health`).
+The app is a single-page application (`#hash` routes) backed by **Express** (`server/index.js`) and warehouse bridges (**Trino** preferred, **Impala** fallback, **embedded sample** when offline). Status bar: **DATA FEED OK** vs **SAMPLE DATA** (`GET /api/health`), plus **Data Quality** score from CML contract artifacts (`GET /api/data-quality`).
 
 ![Main views overview](./images/ui-main-views-overview.svg)
 
@@ -44,6 +44,7 @@ Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Overr
 
 | KPI | Warehouse | Meaning |
 |-----|-----------|---------|
+| Data Quality | `GET /api/data-quality` | UC1/UC2 contract score (%); CML `data-contract-dq/artifacts/latest_*.json` or demo bundle |
 | Flotte | `german_navy_fleet` | Registered DE naval units (count) |
 | Personal | `german_navy_fleet` | Sum of crew strengths |
 | Surveillance | `marine_surveillance_reports` | STANAG situation reports (SITREP, POSREP, **SOCINT/INTREP**, …) + `marine_messages` view |

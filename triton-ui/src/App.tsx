@@ -13,6 +13,8 @@ import { DasCablePage } from "./pages/DasCable";
 import { SitrepPage } from "./pages/Sitrep";
 import { SocmintPage } from "./pages/Socmint";
 import { introAlreadySeen, TritonIntroSplash } from "./components/TritonIntroSplash";
+import { DataQualityScore } from "./components/DataQualityScore";
+import type { DataQualitySummary } from "./lib/dq-score";
 
 type Zone = "lagebild" | "analysen" | "lidar" | "das" | "socmint" | "sitrep" | "agents" | "nba";
 
@@ -57,6 +59,7 @@ type Health = {
   trinoConfigured?: boolean;
   impala: { lastError?: string | null; engine?: string | null };
   nba?: { trinoLive?: boolean; lastError?: string | null };
+  dataQuality?: DataQualitySummary;
 };
 
 function isLiveFeed(source: string | undefined) {
@@ -263,6 +266,7 @@ export default function App() {
         {health?.impala?.lastError && !isLiveFeed(health?.dataSource) && (
           <span title={health.impala.lastError}>Warehouse: offline</span>
         )}
+        <DataQualityScore summary={health?.dataQuality ?? null} compact />
         <span className="mono" title="UI build — if missing, run bash cdsw-build.sh">
           Build {TRITON_UI_BUILD}
         </span>

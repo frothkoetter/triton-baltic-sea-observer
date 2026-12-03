@@ -18,6 +18,8 @@ import {
   type LagebildFilters,
 } from "../lib/lagebild-filters";
 import { LAGEBILD_KPI_DEFS } from "../lib/lagebild-kpis";
+import type { DataQualitySummary } from "../lib/dq-score";
+import { dqScoreClass } from "../lib/dq-score";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/fleet-labels";
 import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
 
@@ -107,6 +109,7 @@ export function LagebildPage({ filters }: Props) {
   const [ostseeInfra, setOstseeInfra] = useState<OstseeInfraRow[]>([]);
   const [ostseePipelines, setOstseePipelines] = useState<OstseePipelineRow[]>([]);
   const [kpis, setKpis] = useState<Kpis | null>(null);
+  const [dq, setDq] = useState<DataQualitySummary | null>(null);
   const [source, setSource] = useState("…");
   const [trackSource, setTrackSource] = useState("…");
   const [outliers, setOutliers] = useState<OutlierRow[]>([]);
@@ -175,7 +178,7 @@ export function LagebildPage({ filters }: Props) {
 
   useEffect(() => {
     void (async () => {
-      const [aisRes, areaRes, infraRes, outlierRes, fleetRes, kpiRes, nbaRes] = await Promise.all([
+      const [aisRes, areaRes, infraRes, outlierRes, fleetRes, kpiRes, nbaRes, dqRes] = await Promise.all([
         fetchJson<{ rows?: AisRow[]; source?: string }>("/api/ais"),
         fetchJson<{ rows?: ObservationArea[]; source?: string }>("/api/observation-areas"),
         fetchJson<{
@@ -191,7 +194,9 @@ export function LagebildPage({ filters }: Props) {
         }>("/api/fleet-positions"),
         fetchJson<Kpis & { ok: boolean }>("/api/kpis"),
         fetchJson<{ rows?: NbaIncident[]; source?: string }>("/api/nba/incidents"),
+        fetchJson<DataQualitySummary & { ok?: boolean }>("/api/data-quality"),
       ]);
+      setDq(dqRes);
       setNbaIncidents(nbaRes.rows ?? []);
       setNbaSource(nbaRes.source ?? "…");
       setAis(aisRes.rows ?? []);
@@ -327,6 +332,23 @@ export function LagebildPage({ filters }: Props) {
             </div>
           );
         })}
+        <div
+          className="kpi kpi-dq"
+          title={
+            dq?.profiles?.uc1?.contract_id
+              ? `Data contract ${dq.profiles.uc1.contract_id} · CML DQ (${dq.source ?? "—"})`
+              : "Data-Contract Quality Score (UC1/UC2)"
+          }
+        >
+          <div className={`kpi-value ${dqScoreClass(dq?.overallScore)}`}>
+            {dq?.overallScore != null ? `${Math.round(dq.overallScore)}%` : "—"}
+          </div>
+          <div className="kpi-label">Data Quality</div>
+          <div className="kpi-hint">
+            UC1 {dq?.profiles?.uc1?.score != null ? `${dq.profiles.uc1.score}%` : "—"} · UC2{" "}
+            {dq?.profiles?.uc2?.score != null ? `${dq.profiles.uc2.score}%` : "—"}
+          </div>
+        </div>
       </div>
       {kpis?.source ? (
         <p className="kpi-source-line mono" title="Datenquelle der KPI-Abfragen">

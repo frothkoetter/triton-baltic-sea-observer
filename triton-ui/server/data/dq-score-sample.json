@@ -1,0 +1,30 @@
+{
+  "schema": "triton-dq-score/1",
+  "source": "bundled-demo",
+  "overallScore": 88,
+  "passed": true,
+  "profiles": {
+    "uc1": {
+      "contract_id": "triton-dp-lagebild-uc1",
+      "version": "1.0.0",
+      "score": 92,
+      "passed": true,
+      "checksPassed": 2,
+      "checksTotal": 2,
+      "criticalFailure": false,
+      "finished_at": "2026-12-03T10:58:00+00:00",
+      "engine": "trino"
+    },
+    "uc2": {
+      "contract_id": "triton-dp-nba-uc2",
+      "version": "1.0.0",
+      "score": 83,
+      "passed": true,
+      "checksPassed": 2,
+      "checksTotal": 3,
+      "criticalFailure": false,
+      "finished_at": "2026-12-03T11:04:00+00:00",
+      "engine": "trino"
+    }
+  }
+}
