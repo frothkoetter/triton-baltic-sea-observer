@@ -164,10 +164,32 @@
     },
     {
       "id": "gq_fishing_kiel",
-      "prompts": ["fishing", "FishingVessel", "Kiel", "vicinity", "nahe", "Fischerei"],
+      "prompts": ["fishing", "FishingVessel", "vicinity", "Fischerei", "fischereifahrzeug"],
       "classes": ["MaritimePlatform", "AISTrackReport", "PortFacility"],
       "kg_query_id": "ttyd_fishing_near_kiel",
       "description_de": "Fischereifahrzeuge in der Nähe von Kiel (AIS, nicht ships.lat)"
+    },
+    {
+      "id": "gq_civilian_near_harbour",
+      "prompts": [
+        "zivil",
+        "civilian",
+        "merchant",
+        "anzahl",
+        "count",
+        "wie viele",
+        "schiffe",
+        "hafen",
+        "nahe",
+        "km",
+        "kilometer",
+        "Kiel",
+        "Rostock",
+        "Gdańsk"
+      ],
+      "classes": ["MaritimePlatform", "AISTrackReport", "PortFacility"],
+      "kg_query_id": null,
+      "description_de": "Zivile Schiffe im konfigurierbaren Radius um einen Ostsee-Hafen (dynamisches Ontologie-SQL)"
     },
     {
       "id": "gq_mda_prior",

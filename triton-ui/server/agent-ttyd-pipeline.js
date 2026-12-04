@@ -3,7 +3,7 @@
  */
 
 import {
-  resolveGoldenExample,
+  resolveOntologyIntent,
   buildMappingPlan,
   kgTablesForClasses,
   compareKgVsPlan,
@@ -11,9 +11,11 @@ import {
 import { getKgSqlQuery } from "./agent-kg.js";
 import { semanticMappingForClasses, validateSqlMapping } from "./agent-ontology-schema.js";
 import { buildTtydGraphViz, searchSemanticaGraph, semanticaGroundingForClasses } from "./agent-semantica-mcp.js";
+import { tryComposeDynamicSql } from "./agent-ttyd-compose-sql.js";
+import { validateReadOnlySql } from "./sql-validator.js";
 
 function agentMapper(text, example) {
-  const resolved = example ? { ok: true, example, score: 99 } : resolveGoldenExample(text);
+  const resolved = example ? { ok: true, example, score: 99, source: "injected" } : resolveOntologyIntent(text);
   if (!resolved.ok) {
     return {
       agent: "ontology_mapper",
@@ -23,7 +25,13 @@ function agentMapper(text, example) {
     };
   }
   const ex = resolved.example;
-  const mappingPlan = buildMappingPlan(ex);
+  const mappingPlan = buildMappingPlan(ex, { text, slots: resolved.slots });
+  const modeLabel =
+    resolved.source === "golden_example"
+      ? `Golden Example „${ex.id}“`
+      : `Ontologie-Klassen (${resolved.source})`;
+  const joinHint =
+    mappingPlan.joins?.length ? ` · Joins: ${mappingPlan.joins.map((j) => j.id).join(", ")}` : "";
   return {
     agent: "ontology_mapper",
     ok: true,
@@ -33,25 +41,66 @@ function agentMapper(text, example) {
     mapping_plan: mappingPlan,
     warehouse: mappingPlan.warehouse,
     kg_query_id: ex.kg_query_id,
-    reasoning_de: `Frage → Golden Example „${ex.id}“; Tabellen: ${[...mappingPlan.tables, ...mappingPlan.views].join(", ")}`,
+    intent_source: resolved.source,
+    reasoning_de: `Frage → ${modeLabel}; Tabellen/Views: ${[...mappingPlan.tables, ...mappingPlan.views].join(", ")}${joinHint}`,
   };
 }
 
-async function agentAnalytic(mapperOut, queryWarehouse) {
+async function agentAnalytic(mapperOut, queryWarehouse, userText) {
   if (!mapperOut.ok) return { agent: "sql_executor", ok: false, error: "mapper failed" };
-  const resolved = getKgSqlQuery(mapperOut.kg_query_id);
-  if (!resolved.ok) {
-    return { agent: "sql_executor", ok: false, error: resolved.error };
+
+  const preferAllowlisted =
+    mapperOut.intent_source === "golden_example" && Boolean(mapperOut.kg_query_id);
+
+  const dynamic = preferAllowlisted
+    ? { ok: false, error: "skipped for golden kg_query_id" }
+    : tryComposeDynamicSql({
+        text: userText,
+        mappingPlan: mapperOut.mapping_plan,
+        classIds: mapperOut.kdm_classes,
+      });
+
+  let sql = null;
+  let query_id = mapperOut.kg_query_id;
+  let label = null;
+  let execution_mode = "allowlisted";
+
+  if (!preferAllowlisted && dynamic.ok && validateReadOnlySql(dynamic.sql).ok) {
+    sql = dynamic.sql;
+    query_id = dynamic.template_id;
+    label = `Dynamic · ${dynamic.template_id}`;
+    execution_mode = "dynamic_ontology_sql";
+  } else if (mapperOut.kg_query_id) {
+    const resolved = getKgSqlQuery(mapperOut.kg_query_id);
+    if (!resolved.ok) {
+      return {
+        agent: "sql_executor",
+        ok: false,
+        error: resolved.error,
+        dynamic_attempt: dynamic.ok ? null : dynamic.error,
+      };
+    }
+    sql = resolved.sql;
+    label = resolved.query.label;
+  } else {
+    return {
+      agent: "sql_executor",
+      ok: false,
+      error: dynamic.error || "No allowlisted query and dynamic SQL did not match",
+      dynamic_attempt: dynamic.error ?? null,
+    };
   }
+
   const started = Date.now();
-  const sqlResult = await queryWarehouse(resolved.sql);
+  const sqlResult = await queryWarehouse(sql);
   return {
     agent: "sql_executor",
     ok: sqlResult.ok,
     elapsed_ms: Date.now() - started,
-    query_id: mapperOut.kg_query_id,
-    label: resolved.query.label,
-    sql: resolved.sql,
+    query_id,
+    label,
+    sql,
+    execution_mode,
     source: sqlResult.source,
     columns: sqlResult.columns,
     row_count: sqlResult.rows?.length ?? 0,
@@ -82,7 +131,9 @@ function agentSynthesizer(text, mapperOut, analyticOut, kgCompare) {
   let md = `## Talk to your Data\n\n**Frage:** ${text}\n\n`;
   md += `**Ontologie:** ${mapperOut.kdm_classes?.join(", ")}\n\n`;
   if (analyticOut.ok) {
-    md += `**Evidence:** ${rows} Zeilen (${src}), Query \`${mapperOut.kg_query_id}\`.\n\n`;
+    const qRef = analyticOut.query_id ?? mapperOut.kg_query_id ?? "—";
+    const mode = analyticOut.execution_mode === "dynamic_ontology_sql" ? "dynamisches Ontologie-SQL" : "allowlisted";
+    md += `**Evidence:** ${rows} Zeilen (${src}), ${mode}, \`${qRef}\`.\n\n`;
     if (analyticOut.rows?.length) {
       md += "| Zeile (JSON) |\n|---|\n";
       for (const row of analyticOut.rows.slice(0, 8)) {
@@ -141,7 +192,7 @@ export async function runTtydAsk({ text, queryWarehouse }) {
       })
     : null;
   const graph_search = searchSemanticaGraph(trimmed, { limit: 6 });
-  const analytic = await agentAnalytic(mapper, queryWarehouse);
+  const analytic = await agentAnalytic(mapper, queryWarehouse, trimmed);
   const sql_validation =
     mapper.ok && analytic.sql
       ? validateSqlMapping(analytic.sql, mapper.mapping_plan)

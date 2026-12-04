@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Build Semantica ContextGraph JSON for Triton defense (no ML deps)."""
+"""Build Semantica ContextGraph JSON for Triton defense (KDM + R2RML + NATO rules)."""
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -11,13 +12,99 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 KDM = REPO / "cai-workbench/next-best-action/data/kdm_defense_classes.json"
 MAPPING = REPO / "cai-workbench/next-best-action/data/baltic_trino_mapping.json"
+BALTIC_ONTOLOGY = REPO / "cai-workbench/next-best-action/data/baltic_ontology.json"
+BALTIC_RULES = REPO / "cai-workbench/next-best-action/data/baltic_business_rules.json"
+R2RML = Path(__file__).resolve().parent / "defense_r2rml_db_mapping.yaml"
+RULES_YAML = Path(__file__).resolve().parent / "defense_business_rules.yaml"
 OUT = Path(__file__).resolve().parent / "data" / "triton_defense_graph.json"
 NS = "https://w3id.org/triton/baltic-sea-observer/defense#"
+
+
+def _parse_yaml_tables(text: str) -> dict[str, str]:
+    tables: dict[str, str] = {}
+    section = None
+    for line in text.split("\n"):
+        if line.startswith("tables:"):
+            section = "tables"
+            continue
+        if line.startswith("views:"):
+            section = "views"
+            continue
+        if section in ("tables", "views") and line.startswith("  ") and not line.startswith("   "):
+            m = re.match(r"\s{2}([a-z_][a-z0-9_]*):\s*(\S+)", line)
+            if m:
+                tables[m[1]] = m[2]
+        if section and line and not line.startswith(" "):
+            section = None
+    return tables
+
+
+def _parse_yaml_fk(text: str) -> list[dict]:
+    fks: list[dict] = []
+    section = None
+    block: dict | None = None
+    for line in text.split("\n"):
+        if line.startswith("foreign_keys:"):
+            section = "fk"
+            continue
+        if section != "fk":
+            continue
+        if line.startswith("  - "):
+            if block:
+                fks.append(block)
+            block = {}
+            continue
+        m = re.match(r"\s{4}(\w+):\s*(.+)$", line)
+        if m and block is not None:
+            block[m[1]] = m[2].strip()
+        if line and not line.startswith(" ") and not line.startswith("foreign_keys"):
+            if block:
+                fks.append(block)
+            block = None
+            section = None
+    if block:
+        fks.append(block)
+    return fks
+
+
+def _parse_join_blocks(text: str) -> dict[str, dict]:
+    joins: dict[str, dict] = {}
+    section = None
+    key: str | None = None
+    block: dict | None = None
+    for line in text.split("\n"):
+        if line.startswith("object_property_joins:"):
+            section = "joins"
+            continue
+        if section != "joins":
+            continue
+        top = re.match(r"\s{2}([A-Za-z0-9_]+):\s*$", line)
+        if top:
+            if key and block:
+                joins[key] = block
+            key = top.group(1)
+            block = {}
+            continue
+        m = re.match(r"\s{4}(\w+):\s*(.+)$", line)
+        if m and block is not None:
+            block[m[1]] = m[2].strip().strip('"')
+        if line and not line.startswith(" ") and not line.startswith("object_property_joins"):
+            if key and block:
+                joins[key] = block
+            section = None
+    if key and block:
+        joins[key] = block
+    return joins
 
 
 def main() -> int:
     kdm = json.loads(KDM.read_text(encoding="utf-8"))
     mapping = json.loads(MAPPING.read_text(encoding="utf-8"))
+    baltic_onto = json.loads(BALTIC_ONTOLOGY.read_text(encoding="utf-8")) if BALTIC_ONTOLOGY.exists() else {}
+    baltic_rules = json.loads(BALTIC_RULES.read_text(encoding="utf-8")) if BALTIC_RULES.exists() else {}
+    r2rml_text = R2RML.read_text(encoding="utf-8") if R2RML.exists() else ""
+    rules_text = RULES_YAML.read_text(encoding="utf-8") if RULES_YAML.exists() else ""
+
     nodes: list[dict] = []
     edges: list[dict] = []
 
@@ -28,13 +115,32 @@ def main() -> int:
             "type": "Ontology",
             "properties": {
                 "uri": onto_id,
-                "content": "Triton Baltic defense KDM ontology",
+                "content": "Triton Baltic defense NATO-aligned KDM ontology",
                 "source": "triton_build",
             },
         }
     )
 
     tables_seen: set[str] = set()
+
+    def ensure_table(t: str, source: str) -> str:
+        tables_seen.add(t)
+        table_uri = f"urn:triton:defense:table:{t}"
+        if not any(n["id"] == table_uri for n in nodes):
+            nodes.append(
+                {
+                    "id": table_uri,
+                    "type": "DatabaseTable",
+                    "properties": {
+                        "table_name": t,
+                        "schema": "defense",
+                        "content": t,
+                        "source": source,
+                    },
+                }
+            )
+        return table_uri
+
     for cls in kdm.get("classes", []):
         cid = cls["class_id"]
         uri = f"{NS}{cid}"
@@ -63,21 +169,7 @@ def main() -> int:
         for key in ("primary_table", "primary_view"):
             t = cls.get(key)
             if t:
-                tables_seen.add(t)
-                table_uri = f"urn:triton:defense:table:{t}"
-                if not any(n["id"] == table_uri for n in nodes):
-                    nodes.append(
-                        {
-                            "id": table_uri,
-                            "type": "DatabaseTable",
-                            "properties": {
-                                "table_name": t,
-                                "schema": "defense",
-                                "content": t,
-                                "source": "kdm_defense_classes",
-                            },
-                        }
-                    )
+                table_uri = ensure_table(t, "kdm_defense_classes")
                 edges.append(
                     {
                         "id": f"mapsTo:{cid}:{t}",
@@ -87,6 +179,45 @@ def main() -> int:
                         "properties": {"role": key},
                     }
                 )
+        for t in cls.get("primary_tables") or []:
+            table_uri = ensure_table(t, "kdm_defense_classes")
+            edges.append(
+                {
+                    "id": f"mapsTo:{cid}:{t}:multi",
+                    "source_id": uri,
+                    "target_id": table_uri,
+                    "type": "mapsToPhysicalTable",
+                    "properties": {"role": "primary_tables"},
+                }
+            )
+
+    r2rml_map = _parse_yaml_tables(r2rml_text)
+    for table, class_id in r2rml_map.items():
+        class_uri = f"{NS}{class_id}"
+        if not any(n["id"] == class_uri for n in nodes):
+            nodes.append(
+                {
+                    "id": class_uri,
+                    "type": "OntologyClass",
+                    "properties": {
+                        "uri": class_uri,
+                        "label": class_id,
+                        "content": class_id,
+                        "ontology_uri": onto_id,
+                        "source": "defense_r2rml_db_mapping",
+                    },
+                }
+            )
+        table_uri = ensure_table(table, "defense_r2rml_db_mapping")
+        edges.append(
+            {
+                "id": f"r2rml:{class_id}:{table}",
+                "source_id": class_uri,
+                "target_id": table_uri,
+                "type": "mapsToPhysicalTable",
+                "properties": {"role": "r2rml"},
+            }
+        )
 
     for ent in mapping.get("semantic_entities", []):
         euri = ent.get("iri") or f"triton:{ent['entity_id']}"
@@ -104,21 +235,7 @@ def main() -> int:
         )
         for t in ent.get("tables", []):
             table = t["table"]
-            tables_seen.add(table)
-            table_uri = f"urn:triton:defense:table:{table}"
-            if not any(n["id"] == table_uri for n in nodes):
-                nodes.append(
-                    {
-                        "id": table_uri,
-                        "type": "DatabaseTable",
-                        "properties": {
-                            "table_name": table,
-                            "schema": "defense",
-                            "content": table,
-                            "source": "baltic_trino_mapping",
-                        },
-                    }
-                )
+            table_uri = ensure_table(table, "baltic_trino_mapping")
             edges.append(
                 {
                     "id": f"semantic:{ent['entity_id']}:{table}",
@@ -126,6 +243,102 @@ def main() -> int:
                     "target_id": table_uri,
                     "type": "evidenceIn",
                     "properties": {"role": t.get("role")},
+                }
+            )
+
+    for alert_key, alert in (baltic_onto.get("alert_types") or {}).items():
+        iri = alert.get("iri") or f"triton:alert:{alert_key}"
+        nodes.append(
+            {
+                "id": iri,
+                "type": "AlertConcept",
+                "properties": {
+                    "uri": iri,
+                    "label": alert.get("label") or alert_key,
+                    "content": alert_key,
+                    "source": "baltic_ontology",
+                },
+            }
+        )
+        edges.append(
+            {
+                "id": f"alertDefinedIn:{alert_key}",
+                "source_id": iri,
+                "target_id": onto_id,
+                "type": "definedIn",
+                "properties": {},
+            }
+        )
+
+    for rule in baltic_rules.get("business_rules") or []:
+        rid = rule.get("rule_id") or "BR-UNKNOWN"
+        rule_uri = f"urn:triton:defense:rule:{rid}"
+        nodes.append(
+            {
+                "id": rule_uri,
+                "type": "BusinessRule",
+                "properties": {
+                    "uri": rule_uri,
+                    "label": rule.get("title") or rid,
+                    "content": rule.get("paraphrase", "")[:240],
+                    "source": "baltic_business_rules.json",
+                },
+            }
+        )
+        for tid in rule.get("ontology_alert_types") or []:
+            alert = (baltic_onto.get("alert_types") or {}).get(tid)
+            if alert:
+                edges.append(
+                    {
+                        "id": f"ruleApplies:{rid}:{tid}",
+                        "source_id": rule_uri,
+                        "target_id": alert.get("iri") or f"triton:alert:{tid}",
+                        "type": "appliesToAlert",
+                        "properties": {},
+                    }
+                )
+        for table in (rule.get("trino_bindings") or {}).get("tables") or []:
+            table_uri = ensure_table(table, "baltic_business_rules")
+            edges.append(
+                {
+                    "id": f"ruleBinds:{rid}:{table}",
+                    "source_id": rule_uri,
+                    "target_id": table_uri,
+                    "type": "bindsTable",
+                    "properties": {},
+                }
+            )
+
+    for fk in _parse_yaml_fk(r2rml_text):
+        st, tt = fk.get("source_table"), fk.get("target_table")
+        if st and tt:
+            edges.append(
+                {
+                    "id": f"fk:{st}:{tt}",
+                    "source_id": ensure_table(st, "foreign_key"),
+                    "target_id": ensure_table(tt, "foreign_key"),
+                    "type": fk.get("edge_type") or "foreignKey",
+                    "properties": {
+                        "source_column": fk.get("source_column"),
+                        "target_column": fk.get("target_column"),
+                    },
+                }
+            )
+
+    for join_id, jb in _parse_join_blocks(rules_text).items():
+        fc, tc = jb.get("from_class"), jb.get("to_class")
+        if fc and tc:
+            edges.append(
+                {
+                    "id": f"objProp:{join_id}",
+                    "source_id": f"{NS}{fc}",
+                    "target_id": f"{NS}{tc}",
+                    "type": "objectPropertyJoin",
+                    "properties": {
+                        "join_id": join_id,
+                        "from_table": jb.get("from_table"),
+                        "to_table": jb.get("to_table"),
+                    },
                 }
             )
 

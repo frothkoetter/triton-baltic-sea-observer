@@ -21,7 +21,7 @@ NATO UI tab **#agents** (Agenten) binds conversational agents to a **lightweight
 | GET | `/api/agents/ttyd` | KDM golden examples + TTYD SQL ids |
 | POST | `/api/agents/ttyd/resolve` | Natural language → mapping plan (MVP) |
 | POST | `/api/agents/ttyd/e2e` | KG compare + live Trino SQL for one golden example |
-| POST | `/api/agents/ttyd/ask` | **3-Agent-Pipeline** (Mapper → SQL → Synthesizer) v2 + column validation |
+| POST | `/api/agents/ttyd/ask` | **3-Agent-Pipeline** (Mapper → SQL → Synthesizer) v2 + column validation; **dynamisches Ontologie-SQL** wenn kein `kg_query_id` oder Ontologie-Intent |
 | GET | `/api/agents/ontology-map` | Semantic entities + column registry (ontology → table.columns) |
 | GET | `/api/agents/semantica/graph-summary` | [Semantica MCP](https://github.com/frothkoetter/semantica) `get_graph_summary` |
 | GET | `/api/agents/semantica/business-rules` | `get_business_rules` (JOINs, `sql_agent_hints`) |

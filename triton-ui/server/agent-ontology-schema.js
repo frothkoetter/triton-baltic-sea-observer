@@ -89,6 +89,12 @@ export function validateSqlMapping(sql, mappingPlan) {
     ...(mappingPlan?.tables || []),
     ...(mappingPlan?.views || []),
   ]);
+  for (const j of mappingPlan?.joins || []) {
+    if (j.from?.includes("/")) allowedTables.add(j.from.split("/").pop());
+    else if (j.from && !j.from.includes(" ")) allowedTables.add(j.from);
+    if (j.to?.includes("/")) allowedTables.add(j.to.split("/").pop());
+    else if (j.to && !j.to.includes(" ")) allowedTables.add(j.to);
+  }
   const warnings = [];
   const refs = [];
 
