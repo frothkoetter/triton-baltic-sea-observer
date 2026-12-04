@@ -57,10 +57,12 @@ Swagger: `https://<CML_HOST>/api/v2/swagger.html` · Python client: `pip3 instal
 
 Manifest: [`triton-model-deployments.json`](triton-model-deployments.json) — maps to:
 
-| CML model name | Entry file | Function |
-|----------------|------------|----------|
-| `classify_vessel` | `cai-workbench/lidar-vessel-classifier/classify.py` | `classify` |
-| `predict_das_object` | `cai-workbench/das-cable-classifier/predict.py` | `predict` |
+| CML model name | **Model root directory** (required) | Entry file | Function |
+|----------------|-------------------------------------|------------|----------|
+| `classify_vessel` | `cai-workbench/lidar-vessel-classifier` | `classify.py` | `classify` |
+| `predict_das_object` | `cai-workbench/das-cable-classifier` | `predict.py` | `predict` |
+
+**Model root directory** is required in the UI and in the API (`model_root_dir`): it must be the classifier folder (contains `src/`, `model.pkl`, `requirements.txt`), **not** `/home/cdsw` repo root. Wrong root → missing `joblib` / `model.pkl` at runtime. **Build script:** same folder’s `cdsw-build.sh`.
 
 ```bash
 export CML_HOST='https://your-workbench.cloudera.site'

@@ -87,10 +87,10 @@ Ergebnis: `model.pkl`, `bundled/model.pkl`, `artifacts/training_meta.json`.
 
 | Feld | Wert |
 |------|------|
-| Projektordner | Repo-Root oder `cai-workbench/das-cable-classifier` |
+| **Model root directory** | **`cai-workbench/das-cable-classifier`** (erforderlich — nicht Repo-`/home/cdsw`) |
 | Entry | **`predict.py`** (Datei — **kein** Notebook) |
 | Input function | **`predict`** |
-| Build | `bash cdsw-build.sh` |
+| **Build script** | `cai-workbench/das-cable-classifier/cdsw-build.sh` |
 
 **Nach `git pull` mit neuem `bundled/model.pkl`:**
 

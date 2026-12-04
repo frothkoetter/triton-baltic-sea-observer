@@ -1,5 +1,5 @@
 {
-  "comment": "CML Model API v2 — paths relative to /home/cdsw (triton project)",
+  "comment": "CML Model API v2 — paths relative to /home/cdsw. Each model REQUIRES model_root_dir + build_script_path (not repo root).",
   "defaults": {
     "cpu": 1,
     "memory": 2,
