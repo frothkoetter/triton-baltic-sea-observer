@@ -24,6 +24,7 @@ def http_json(
     body: dict[str, Any] | None = None,
     *,
     ca_cert: str | None = None,
+    timeout: int = 120,
 ) -> Any:
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(
@@ -40,7 +41,7 @@ def http_json(
     if ca_cert:
         ctx.load_verify_locations(ca_cert)
     try:
-        with urllib.request.urlopen(req, context=ctx, timeout=120) as resp:
+        with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8")
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as exc:
