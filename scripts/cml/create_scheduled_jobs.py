@@ -8,7 +8,8 @@ Manifest: scripts/cml/triton-scheduled-jobs.json (aligned with CML_UC_JOBS_SETUP
 Prerequisites:
   - Project env (TRINO_*, LAGEBILD_*, NBA_*) via set_project_environment.py
   - Per-job env in manifest overrides project env (TRINO_JOB, DQ_PROFILE, …)
-  - ML Runtime projects: pass --runtime-identifier (omit kernel on those jobs)
+  - ML Runtime projects: pass --runtime-identifier, set CML_RUNTIME_IDENTIFIER,
+    or let the script auto-pick a Python Workbench runtime (--list-runtimes to inspect)
 
 Usage:
   export CML_HOST='https://ml-xxxx.cloudera.site'
@@ -35,7 +36,16 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
-from cml_v2_common import http_json, resolve_project_id, strip_host
+from cml_v2_common import (
+    fetch_project,
+    http_json,
+    list_runtimes,
+    project_uses_ml_runtime,
+    resolve_job_runtime_identifier,
+    resolve_project_id,
+    runtime_image_identifier,
+    strip_host,
+)
 
 
 def _list_jobs(base: str, token: str, project_id: str, *, ca_cert: str | None) -> list[dict]:
@@ -127,6 +137,24 @@ def _update_job(
     raise RuntimeError(f"PATCH/PUT failed for job {job_id}")
 
 
+def _print_runtimes(base: str, token: str, *, ca_cert: str | None) -> None:
+    runtimes = list_runtimes(base, token, ca_cert=ca_cert)
+    if not runtimes:
+        print("No runtimes returned from GET /api/v2/runtimes")
+        return
+    print(f"{'imageIdentifier':<72} kernel")
+    print("-" * 96)
+    for rt in runtimes:
+        rid = runtime_image_identifier(rt) or "?"
+        kernel = rt.get("kernel") or "?"
+        edition = rt.get("edition") or ""
+        editor = rt.get("editor") or ""
+        label = kernel
+        if edition or editor:
+            label = f"{kernel} ({edition}, {editor})".strip()
+        print(f"{rid:<72} {label}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cml-host", default=os.environ.get("CML_HOST", ""))
@@ -142,6 +170,16 @@ def main() -> int:
         "--runtime-identifier",
         default=os.environ.get("CML_RUNTIME_IDENTIFIER", ""),
         help="ML Runtime image id (required for Runtime projects; do not set kernel)",
+    )
+    parser.add_argument(
+        "--list-runtimes",
+        action="store_true",
+        help="Print GET /api/v2/runtimes and exit (pick imageIdentifier for --runtime-identifier)",
+    )
+    parser.add_argument(
+        "--no-auto-runtime",
+        action="store_true",
+        help="Do not auto-pick a Python runtime on ML Runtime projects",
     )
     parser.add_argument(
         "--upsert",
@@ -177,15 +215,50 @@ def main() -> int:
     pid, pname = resolve_project_id(
         base, token, project_id=args.project_id, project_name=args.project, ca_cert=ca
     )
+
+    if args.list_runtimes:
+        print(f"Project: {pname} ({pid})")
+        _print_runtimes(base, token, ca_cert=ca)
+        return 0
+
+    project = fetch_project(base, token, pid, ca_cert=ca)
     print(f"Project: {pname} ({pid})")
     print(f"Manifest: {args.manifest} ({len(specs)} jobs)")
 
     existing_by_name: dict[str, dict] = {}
-    if args.upsert:
-        for j in _list_jobs(base, token, pid, ca_cert=ca):
+    existing_list: list[dict] = []
+    if args.upsert or project_uses_ml_runtime(project):
+        existing_list = _list_jobs(base, token, pid, ca_cert=ca)
+        for j in existing_list:
             n = j.get("name")
             if n:
                 existing_by_name[str(n)] = j
+
+    if project_uses_ml_runtime(project) and not runtime:
+        if args.no_auto_runtime:
+            print(
+                "ML Runtime project requires runtimeIdentifier. "
+                "Pass --runtime-identifier, set CML_RUNTIME_IDENTIFIER, or omit --no-auto-runtime.",
+                file=sys.stderr,
+            )
+            return 2
+        runtime = resolve_job_runtime_identifier(
+            base,
+            token,
+            explicit=None,
+            manifest_defaults=defaults,
+            existing_jobs=existing_list,
+            ca_cert=ca,
+        )
+        if runtime:
+            print(f"ML Runtime project: auto-selected runtimeIdentifier={runtime}")
+        else:
+            print(
+                "ML Runtime project requires runtimeIdentifier. "
+                "Run with --list-runtimes or pass --runtime-identifier / CML_RUNTIME_IDENTIFIER.",
+                file=sys.stderr,
+            )
+            return 2
 
     for spec in specs:
         body = _job_body(spec, defaults, runtime_identifier=runtime)

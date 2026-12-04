@@ -125,3 +125,106 @@ def resolve_project_id(
 def env_for_api(env: dict[str, str]) -> str:
     """Job/project environment maps are JSON strings in API v2."""
     return json.dumps(env, ensure_ascii=False)
+
+
+def fetch_project(
+    base: str,
+    token: str,
+    project_id: str,
+    *,
+    ca_cert: str | None,
+) -> dict[str, Any]:
+    payload = http_json("GET", f"{base}/api/v2/projects/{project_id}", token, ca_cert=ca_cert)
+    return payload if isinstance(payload, dict) else {}
+
+
+def project_uses_ml_runtime(project: dict[str, Any]) -> bool:
+    engine = (
+        project.get("defaultProjectEngineType")
+        or project.get("default_project_engine_type")
+        or ""
+    )
+    return str(engine).strip().lower() in {"ml_runtime", "mlruntime", "runtime"}
+
+
+def list_runtimes(
+    base: str,
+    token: str,
+    *,
+    search_filter: dict[str, str] | None = None,
+    ca_cert: str | None,
+) -> list[dict[str, Any]]:
+    runtimes: list[dict[str, Any]] = []
+    page_token: str | None = None
+    while True:
+        params: dict[str, str] = {"pageSize": "50"}
+        if search_filter:
+            params["searchFilter"] = json.dumps(search_filter, ensure_ascii=False)
+        if page_token:
+            params["pageToken"] = page_token
+        url = f"{base}/api/v2/runtimes?{urllib.parse.urlencode(params)}"
+        payload = http_json("GET", url, token, ca_cert=ca_cert)
+        batch = payload.get("runtimes") if isinstance(payload, dict) else None
+        if batch:
+            runtimes.extend(batch)
+        page_token = payload.get("nextPageToken") or payload.get("next_page_token")
+        if not page_token:
+            break
+    return runtimes
+
+
+def runtime_image_identifier(runtime: dict[str, Any]) -> str | None:
+    for key in ("imageIdentifier", "image_identifier"):
+        val = runtime.get(key)
+        if val:
+            return str(val)
+    return None
+
+
+def pick_python_runtime_identifier(
+    base: str,
+    token: str,
+    *,
+    ca_cert: str | None,
+) -> str | None:
+    """Pick a Workbench Standard Python runtime (newest minor first)."""
+    search_candidates: list[dict[str, str]] = [
+        {"kernel": "Python 3.12", "edition": "Standard", "editor": "Workbench"},
+        {"kernel": "Python 3.11", "edition": "Standard", "editor": "Workbench"},
+        {"kernel": "Python 3.10", "edition": "Standard", "editor": "Workbench"},
+    ]
+    for search_filter in search_candidates:
+        for rt in list_runtimes(base, token, search_filter=search_filter, ca_cert=ca_cert):
+            rid = runtime_image_identifier(rt)
+            if rid:
+                return rid
+    for rt in list_runtimes(base, token, ca_cert=ca_cert):
+        kernel = str(rt.get("kernel") or "").lower()
+        if "python" not in kernel:
+            continue
+        rid = runtime_image_identifier(rt)
+        if rid:
+            return rid
+    return None
+
+
+def resolve_job_runtime_identifier(
+    base: str,
+    token: str,
+    *,
+    explicit: str | None,
+    manifest_defaults: dict[str, Any],
+    existing_jobs: list[dict[str, Any]],
+    ca_cert: str | None,
+) -> str | None:
+    if explicit:
+        return explicit
+    for key in ("runtime_identifier", "runtimeIdentifier"):
+        val = manifest_defaults.get(key)
+        if val:
+            return str(val)
+    for job in existing_jobs:
+        rid = job.get("runtimeIdentifier") or job.get("runtime_identifier")
+        if rid:
+            return str(rid)
+    return pick_python_runtime_identifier(base, token, ca_cert=ca_cert)
