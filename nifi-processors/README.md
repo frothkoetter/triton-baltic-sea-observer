@@ -10,6 +10,8 @@ Layout:
 
 See **`upload/README.md`** for the file list and roles.
 
+**Migration Python → Java NAR:** phased implementation plan in [`docs/IMPLEMENTIERUNGSPLAN_JAVA_NAR.md`](docs/IMPLEMENTIERUNGSPLAN_JAVA_NAR.md).
+
 ## Local setup
 
 ```bash
