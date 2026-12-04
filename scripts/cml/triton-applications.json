@@ -1,0 +1,25 @@
+{
+  "comment": "Cloudera AI Applications API v2 — script paths relative to /home/cdsw project root",
+  "defaults": {
+    "cpu": 2,
+    "memory": 4,
+    "nvidia_gpus": 0,
+    "status_poll_seconds": 15,
+    "status_timeout_seconds": 3600
+  },
+  "applications": [
+    {
+      "name": "triton-ui",
+      "subdomain": "triton-ui",
+      "description": "NATO Baltic Sea Observer UI (React + Express, triton-ui/entry.py)",
+      "script": "triton-ui/entry.py",
+      "environment": {
+        "CDSW_APP_POLLING_ENDPOINT": "/healthz",
+        "LAGEBILD_DATA_ENGINE": "auto",
+        "TRITON_FORCE_SAMPLE_DATA": "false",
+        "S3_PREFER_CML_CONNECTION": "auto",
+        "LIDAR_USE_CML_S3": "auto"
+      }
+    }
+  ]
+}
