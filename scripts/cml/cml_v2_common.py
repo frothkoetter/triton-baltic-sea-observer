@@ -138,13 +138,27 @@ def fetch_project(
     return payload if isinstance(payload, dict) else {}
 
 
+def project_engine_type(project: dict[str, Any]) -> str | None:
+    for key in ("defaultProjectEngineType", "default_project_engine_type"):
+        val = project.get(key)
+        if val is not None and str(val).strip():
+            return str(val).strip().lower()
+    return None
+
+
 def project_uses_ml_runtime(project: dict[str, Any]) -> bool:
-    engine = (
-        project.get("defaultProjectEngineType")
-        or project.get("default_project_engine_type")
-        or ""
-    )
-    return str(engine).strip().lower() in {"ml_runtime", "mlruntime", "runtime"}
+    """True when jobs must use runtimeIdentifier instead of kernel."""
+    eng = project_engine_type(project)
+    if eng == "legacy_engine":
+        return False
+    if eng in {"ml_runtime", "mlruntime", "runtime"}:
+        return True
+    # Unset inherits site default (ml_runtime on current Cloudera AI workbenches).
+    return True
+
+
+def runtime_required_error(exc: BaseException) -> bool:
+    return "runtime ID must be specified" in str(exc)
 
 
 def list_runtimes(
