@@ -62,7 +62,7 @@ Manifest: [`triton-model-deployments.json`](triton-model-deployments.json) — m
 | `classify_vessel` | `cai-workbench/lidar-vessel-classifier` | `classify.py` | `classify` |
 | `predict_das_object` | `cai-workbench/das-cable-classifier` | `predict.py` | `predict` |
 
-**Model root directory** is required in the UI and in the API (`model_root_dir`): it must be the classifier folder (contains `src/`, `model.pkl`, `requirements.txt`), **not** `/home/cdsw` repo root. Wrong root → missing `joblib` / `model.pkl` at runtime. **Build script:** same folder’s `cdsw-build.sh`.
+**Model root directory** is required in the UI and in the API (`model_root_dir`): it must be the classifier folder (contains `src/`, `model.pkl`, `requirements.txt`), **not** `/home/cdsw` repo root. **Entry file** and **build script** in the manifest are **relative to model root** (e.g. `classify.py`, `cdsw-build.sh`) — the API joins them under `model_root_dir`; do not repeat the folder prefix or you get `…/lidar-vessel-classifier/lidar-vessel-classifier/classify.py`.
 
 ```bash
 export CML_HOST='https://your-workbench.cloudera.site'
