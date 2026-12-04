@@ -22,24 +22,24 @@ import argparse
 import json
 import os
 import re
-import ssl
 import sys
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Any
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from cml_v2_common import (
+    env_for_api,
+    http_json,
+    resolve_project_id,
+    strip_host,
+)
 
 _SECRET_KEY = re.compile(
     r"(PASSWORD|SECRET|API_KEY|TOKEN|PRIVATE|ACCESS_KEY)", re.IGNORECASE
 )
-
-
-def _strip_host(host: str) -> str:
-    host = host.strip().rstrip("/")
-    if not host.startswith("http"):
-        host = "https://" + host
-    return host
 
 
 def _parse_dotenv(path: Path) -> dict[str, str]:
@@ -68,114 +68,6 @@ def _mask(key: str, value: str) -> str:
     return value
 
 
-def _http_json(
-    method: str,
-    url: str,
-    token: str,
-    body: dict[str, Any] | None = None,
-    *,
-    ca_cert: str | None = None,
-) -> Any:
-    data = json.dumps(body).encode("utf-8") if body is not None else None
-    req = urllib.request.Request(
-        url,
-        data=data,
-        method=method,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-    )
-    ctx = ssl.create_default_context()
-    if ca_cert:
-        ctx.load_verify_locations(ca_cert)
-    try:
-        with urllib.request.urlopen(req, context=ctx, timeout=120) as resp:
-            raw = resp.read().decode("utf-8")
-            return json.loads(raw) if raw else None
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"{method} {url} → HTTP {exc.code}: {detail}") from exc
-
-
-def _project_search_filter(name: str) -> str:
-    """CML API v2 requires searchFilter as escaped JSON, not a plain string."""
-    return json.dumps({"name": name})
-
-
-def _list_projects(
-    base: str,
-    token: str,
-    *,
-    search_filter_json: str | None = None,
-    ca_cert: str | None,
-) -> list[dict]:
-    projects: list[dict] = []
-    page_token: str | None = None
-    while True:
-        params: dict[str, str] = {"pageSize": "50"}
-        if search_filter_json:
-            params["searchFilter"] = search_filter_json
-        if page_token:
-            params["pageToken"] = page_token
-        url = f"{base}/api/v2/projects?{urllib.parse.urlencode(params)}"
-        payload = _http_json("GET", url, token, ca_cert=ca_cert)
-        batch = payload.get("projects") if isinstance(payload, dict) else None
-        if batch:
-            projects.extend(batch)
-        page_token = payload.get("nextPageToken") or payload.get("next_page_token")
-        if not page_token:
-            break
-    return projects
-
-
-def _resolve_project_id(
-    base: str,
-    token: str,
-    *,
-    project_id: str | None,
-    project_name: str | None,
-    ca_cert: str | None,
-) -> tuple[str, str]:
-    if project_id:
-        p = _http_json("GET", f"{base}/api/v2/projects/{project_id}", token, ca_cert=ca_cert)
-        name = p.get("name") or project_id
-        return project_id, str(name)
-
-    if not project_name:
-        raise SystemExit("Provide --project-id or --project")
-
-    want = project_name.lower()
-    hits = _list_projects(
-        base,
-        token,
-        search_filter_json=_project_search_filter(project_name),
-        ca_cert=ca_cert,
-    )
-    exact = [p for p in hits if (p.get("name") or "").lower() == want]
-    if len(exact) == 1:
-        return str(exact[0]["id"]), str(exact[0]["name"])
-    if len(exact) > 1:
-        raise SystemExit(f"Multiple projects named {project_name!r}")
-
-    if len(exact) == 0 and hits:
-        # API name filter may be prefix/exact-only; narrow client-side.
-        exact = [p for p in hits if (p.get("name") or "").lower() == want]
-
-    if not exact:
-        # Full scan (no searchFilter) — expensive but reliable.
-        all_proj = _list_projects(base, token, search_filter_json=None, ca_cert=ca_cert)
-        exact = [p for p in all_proj if (p.get("name") or "").lower() == want]
-
-    if len(exact) == 1:
-        return str(exact[0]["id"]), str(exact[0]["name"])
-    if not exact:
-        raise SystemExit(f"No project named {project_name!r}. Use --project-id from the UI.")
-    names = ", ".join(sorted({p.get("name", "?") for p in exact}))
-    raise SystemExit(f"Ambiguous name {project_name!r}: {names}. Use --project-id.")
-
-
 def _merge_env(existing: dict[str, str] | None, updates: dict[str, str]) -> dict[str, str]:
     merged = dict(existing or {})
     merged.update(updates)
@@ -201,11 +93,6 @@ def _parse_env_field(raw: Any) -> dict[str, str]:
     return {}
 
 
-def _env_for_api(env: dict[str, str]) -> str:
-    """REST update expects environment as JSON-encoded string (Go string field)."""
-    return json.dumps(env, ensure_ascii=False)
-
-
 def _patch_via_rest(
     base: str,
     token: str,
@@ -218,17 +105,17 @@ def _patch_via_rest(
     if replace:
         env = merged
     else:
-        current = _http_json(
+        current = http_json(
             "GET", f"{base}/api/v2/projects/{project_id}", token, ca_cert=ca_cert
         )
         raw = current.get("environment") if isinstance(current, dict) else None
         env = _merge_env(_parse_env_field(raw), merged)
-    body = {"environment": _env_for_api(env)}
+    body = {"environment": env_for_api(env)}
 
     # API accepts PATCH or PUT with partial Project body (see CML_AMP_APIv2).
     for method in ("PATCH", "PUT"):
         try:
-            _http_json(
+            http_json(
                 method,
                 f"{base}/api/v2/projects/{project_id}",
                 token,
@@ -263,7 +150,7 @@ def _patch_via_cmlapi(
     else:
         proj = client.get_project(project_id=project_id)
         env = _merge_env(_parse_env_field(getattr(proj, "environment", None)), merged)
-    body = cmlapi.Project(environment=_env_for_api(env))
+    body = cmlapi.Project(environment=env_for_api(env))
     client.update_project(body, project_id)
 
 
@@ -299,7 +186,7 @@ def main() -> int:
         print(f"Missing env file: {args.env_file}", file=sys.stderr)
         return 2
 
-    base = _strip_host(args.cml_host)
+    base = strip_host(args.cml_host)
     token = args.api_key.strip()
     updates = _parse_dotenv(args.env_file.resolve())
     if not updates:
@@ -307,7 +194,7 @@ def main() -> int:
         return 2
 
     ca = args.ca_cert.strip() or None
-    pid, pname = _resolve_project_id(
+    pid, pname = resolve_project_id(
         base, token, project_id=args.project_id, project_name=args.project, ca_cert=ca
     )
 

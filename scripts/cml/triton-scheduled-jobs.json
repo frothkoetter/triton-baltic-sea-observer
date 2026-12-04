@@ -1,0 +1,56 @@
+{
+  "comment": "Mirrors cai-workbench/CML_UC_JOBS_SETUP.md §3 — paths relative to /home/cdsw",
+  "defaults": {
+    "kernel": "python3",
+    "cpu": 1,
+    "memory": 2,
+    "timeout": 3600
+  },
+  "jobs": [
+    {
+      "name": "triton-trino-outliers",
+      "script": "cai-workbench/trino-jobs/cml_job.py",
+      "schedule": "45 * * * *",
+      "environment": { "TRINO_JOB": "outliers" }
+    },
+    {
+      "name": "triton-trino-socmint-sketch",
+      "script": "cai-workbench/trino-jobs/cml_job.py",
+      "schedule": "50 * * * *",
+      "environment": { "TRINO_JOB": "socmint_sketch" }
+    },
+    {
+      "name": "triton-trino-lagebild-views",
+      "script": "cai-workbench/trino-jobs/cml_job.py",
+      "schedule": "0 3 * * 0",
+      "environment": { "TRINO_JOB": "lagebild_views" }
+    },
+    {
+      "name": "triton-dq-uc1",
+      "script": "cai-workbench/data-contract-dq/cml_job.py",
+      "schedule": "58 * * * *",
+      "environment": { "DQ_PROFILE": "uc1" }
+    },
+    {
+      "name": "triton-uc1-situation-awareness",
+      "script": "cai-workbench/situation-awareness/cml_job.py",
+      "schedule": "0 * * * *",
+      "environment": { "DQ_CONTRACT_GATE": "1" }
+    },
+    {
+      "name": "triton-dq-uc2",
+      "script": "cai-workbench/data-contract-dq/cml_job.py",
+      "schedule": "4 * * * *",
+      "environment": { "DQ_PROFILE": "uc2" }
+    },
+    {
+      "name": "triton-uc2-nba",
+      "script": "cai-workbench/next-best-action/cml_job.py",
+      "schedule": "5 * * * *",
+      "environment": {
+        "DQ_CONTRACT_GATE": "1",
+        "NBA_EXIT_IF_QUIET": "1"
+      }
+    }
+  ]
+}
