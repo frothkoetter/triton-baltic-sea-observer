@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { buildSemanticaKgGraph, getKgSqlQuery, listKgSqlQueries } from "./agent-kg.js";
 import { loadOntologyBundle } from "./agent-ttyd-ontology-config.js";
 import { enrichMappingPlan, parseQuerySlots } from "./agent-ttyd-compose-sql.js";
+import { scoreKdmFromNatoGlossary } from "./agent-ttyd-nato-glossary.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = process.env.TRITON_REPO_ROOT
@@ -97,6 +98,11 @@ export function resolveByOntologyClasses(text) {
     scored.push({ class_id: "PlatformStatusReport", score: 2 });
   }
 
+  const glossaryHit = scoreKdmFromNatoGlossary(text);
+  for (const g of glossaryHit.class_scores || []) {
+    scored.push({ class_id: g.class_id, score: g.score });
+  }
+
   const byClass = new Map();
   for (const s of scored) {
     byClass.set(s.class_id, Math.max(byClass.get(s.class_id) ?? 0, s.score));
@@ -114,11 +120,19 @@ export function resolveByOntologyClasses(text) {
     id: "dynamic_ontology_intent",
     classes: classIds,
     kg_query_id: null,
-    description_de: `Dynamisches Mapping (${classIds.join(", ")})${slots.harbour_name ? ` · Hafen ${slots.harbour_name}` : ""}${slots.unit_search ? ` · Einheit ${slots.unit_search}` : ""}`,
+    description_de: `Dynamisches Mapping (${classIds.join(", ")})${slots.harbour_name ? ` · Hafen ${slots.harbour_name}` : ""}${slots.unit_search ? ` · Einheit ${slots.unit_search}` : ""}${glossaryHit.matched_terms?.[0] ? ` · NATO: ${glossaryHit.matched_terms[0].label}` : ""}`,
     prompts: [],
     dynamic: true,
+    nato_glossary: glossaryHit.matched_terms?.slice(0, 3),
   };
-  return { ok: true, example, score: classIds.length + 3, slots, source: "ontology_class_scoring" };
+  return {
+    ok: true,
+    example,
+    score: classIds.length + 3,
+    slots,
+    source: "ontology_class_scoring",
+    nato_glossary: glossaryHit,
+  };
 }
 
 /** Golden example first, else ontology class scoring for dynamic SQL. */

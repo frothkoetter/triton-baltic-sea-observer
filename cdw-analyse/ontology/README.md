@@ -9,6 +9,7 @@ Ontology, knowledge graph, and business rules for [frothkoetter/semantica](https
 | `data/triton_defense_graph.json` | ContextGraph JSON (KDM classes + Trino tables) |
 | `defense_r2rml_db_mapping.yaml` | Ontology class ↔ `defense.*` table/column map |
 | `defense_business_rules.yaml` | `sql_agent_hints`, JOINs for ontology_mapper / sql_executor |
+| `nato_aap06_glossary.json` | NATO AAP-06 training glossary → `NATOGlossaryTerm` nodes + KDM `mapsToKdmClass` |
 | `build_triton_defense_graph.py` | Regenerate KG after KDM/mapping edits |
 | `semantica_mcp_invoke.py` | CLI for Node bridge → `get_graph_summary` / `get_business_rules` |
 

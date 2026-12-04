@@ -13,6 +13,17 @@ Die Semantica-KG-Seed-Dateien verbinden **öffentlich zugängliche NATO-/UN-Text
 | [`baltic_trino_mapping.json`](../cai-workbench/next-best-action/data/baltic_trino_mapping.json) | Semantische Entitäten → Tabellen & APIs |
 | [`rules_playbook.json`](../cai-workbench/next-best-action/data/rules_playbook.json) | Deterministische NBA-Gates (COA-Flags) |
 
+## NATO AAP-06 Glossar (Standardterminologie)
+
+Showcase-Datei: [`cdw-analyse/ontology/nato_aap06_glossary.json`](../cdw-analyse/ontology/nato_aap06_glossary.json)
+
+- Begriffe und Abkürzungen (C2, ROE, GEOINT, Surveillance, STANAG, …) als **Vokabular-Schicht** im KG (`NATOGlossaryTerm`).
+- Nur Begriffe mit **curated** `kdm_classes` fließen in TTYD-SQL ein; reine Doctrine-Begriffe (z. B. OPCON, HNS) liefern **kein** freies SQL.
+- API: `GET /api/agents/nato-glossary` · Mapper: `scoreKdmFromNatoGlossary()` in `agent-ttyd-nato-glossary.js`.
+- Nach Änderungen: `python3 cdw-analyse/ontology/build_triton_defense_graph.py`.
+
+Quelle: Paraphrase gemäß **NATO AAP-06** (Training, nicht operative Policy).
+
 ## Öffentliche NATO-Quellen (Auswahl)
 
 | ID | Dokument | Nutzung im Showcase |
