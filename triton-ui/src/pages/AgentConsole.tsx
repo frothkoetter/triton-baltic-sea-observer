@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchJson } from "../api";
+import { SpeechInputButton } from "../components/SpeechInputButton";
 
 type AgentApp = {
   app_id: string;
@@ -287,8 +288,14 @@ export function AgentConsolePage() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={3}
-            placeholder="Frage an den Agenten…"
+            placeholder="Frage an den Agenten… (🎤 Diktat)"
             disabled={busy}
+          />
+          <SpeechInputButton
+            disabled={busy}
+            getBaseText={() => draft}
+            setText={setDraft}
+            onError={setError}
           />
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void send()}>
             Senden

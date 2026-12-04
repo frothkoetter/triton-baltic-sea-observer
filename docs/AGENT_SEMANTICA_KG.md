@@ -29,7 +29,7 @@ NATO UI tab **#agents** (Agenten) binds conversational agents to a **lightweight
 
 Bundled ontology: [`cdw-analyse/ontology/README.md`](../cdw-analyse/ontology/README.md) — same env vars as Semantica MCP (`SEMANTICA_KG_PATH`, `SEMANTICA_MAPPING_CONFIG`, `SEMANTICA_BUSINESS_RULES`).
 
-**UI:** Tab **Daten (Semantica)** = Talk to your Data. `ttyd/ask` includes `semantica_mcp` grounding. Crew-Apps unter „Legacy“.
+**UI:** Tab **Daten (Semantica)** = Talk to your Data. `ttyd/ask` includes `semantica_mcp` grounding. Crew-Apps unter „Legacy“. **Spracheingabe:** Mikrofon-Button neben dem Eingabefeld (Web Speech API, `de-DE`; Chrome/Edge).
 
 Same read-only rules as `/api/query` (`sql-validator.js`): no DDL/DML.
 

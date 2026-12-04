@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchJson } from "../api";
+import { SpeechInputButton } from "../components/SpeechInputButton";
 import { TtydResultCharts } from "../components/TtydResultCharts";
 import { AgentConsolePage } from "./AgentConsole";
 
@@ -227,8 +228,9 @@ export function DataSemanticChatPage() {
       <main className="panel dsc-thread">
         {turns.length === 0 ? (
           <p className="text-muted" style={{ padding: 12 }}>
-            Stellen Sie eine Frage in NATO/KDM-Begriffen. Das System mappt auf Tabellen und Spalten
-            (`/api/agents/ontology-map`), führt nur freigegebenes SQL aus und zeigt die Trino-Antwort.
+            Stellen Sie eine Frage in NATO/KDM-Begriffen (Text oder Spracheingabe 🎤). Das System mappt auf
+            Tabellen und Spalten (`/api/agents/ontology-map`), führt nur freigegebenes SQL aus und zeigt die
+            Trino-Antwort.
           </p>
         ) : (
           turns.map((turn, i) => (
@@ -254,11 +256,17 @@ export function DataSemanticChatPage() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={2}
-          placeholder="z. B. fishing vessels near Kiel, GPS jamming NIC, Gdańsk lagebild…"
+          placeholder="z. B. fishing vessels near Kiel, GPS jamming NIC, Gdańsk lagebild… · oder 🎤 diktieren"
           disabled={busy}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void ask(draft);
           }}
+        />
+        <SpeechInputButton
+          disabled={busy}
+          getBaseText={() => draft}
+          setText={setDraft}
+          onError={setError}
         />
         <button type="button" className="btn-primary" disabled={busy} onClick={() => void ask(draft)}>
           {busy ? "…" : "An Trino senden"}

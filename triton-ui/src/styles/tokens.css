@@ -1501,6 +1501,45 @@ body.lagebild-map-fs-active {
   min-height: 56px;
 }
 
+.speech-input-btn {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: inherit;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.speech-input-btn:hover:not(:disabled) {
+  border-color: var(--accent-amber, #ffb020);
+}
+
+.speech-input-btn--active {
+  border-color: #e53935;
+  box-shadow: 0 0 0 2px rgba(229, 57, 53, 0.35);
+  animation: speech-input-pulse 1.2s ease-in-out infinite;
+}
+
+.speech-input-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@keyframes speech-input-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
 .dsc-steps {
   font-size: 12px;
   width: 100%;
