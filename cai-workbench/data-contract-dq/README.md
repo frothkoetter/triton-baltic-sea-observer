@@ -27,6 +27,7 @@ Runs **after** Trino batch (`TRINO_JOB=outliers`) and **before** UC1 (`:00`) / U
 | `DQ_PROFILE` | `all` | `uc1`, `uc2`, or `uc1,uc2` |
 | `DQ_EXECUTION_MODE` | `trino` | `trino`, `spark`, or `both` |
 | `DQ_CONTRACT_GATE` | off | `1` on UC1/UC2 jobs to abort when latest DQ failed |
+| `DQ_CONTRACT_GATE_ALLOW_MISSING` | off | `1` = allow UC run if `latest_*.json` missing (still blocks on fail/stale) |
 | `DQ_GATE_MAX_AGE_MINUTES` | `120` | Stale artifact threshold |
 | `DQ_FAIL_ON_VIOLATION` | `1` | Exit code for CML |
 | `DQ_ARTIFACTS_DIR` | `…/artifacts` | `latest_uc1.json`, `latest_uc2.json` |
@@ -53,3 +54,5 @@ python3 -m unittest tests.test_contract_sql -v
 ## UC1 / UC2 gates
 
 When `DQ_CONTRACT_GATE=1` on the situation-awareness or next-best-action job, the pipeline reads `artifacts/latest_uc1.json` / `latest_uc2.json` before running.
+
+**Order:** schedule **DQ jobs** (`:58` UC1, `:04` UC2) *before* enabling the gate on UC1 (`:00`) / UC2 (`:05`). On first deploy, either run DQ once in a Session or set `DQ_CONTRACT_GATE_ALLOW_MISSING=1` until artifacts exist.

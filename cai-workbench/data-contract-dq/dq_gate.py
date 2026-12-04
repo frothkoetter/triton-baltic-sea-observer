@@ -31,6 +31,26 @@ def read_latest_report(profile: str) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _gate_allow_missing() -> bool:
+    """Bootstrap: run UC pipelines before first DQ job schedule (still blocks on fail/stale)."""
+    return os.environ.get("DQ_CONTRACT_GATE_ALLOW_MISSING", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
+def _remediation_hint(profile: str) -> str:
+    p = profile.lower()
+    return (
+        f"Fix: (a) CML Session — cd cai-workbench/data-contract-dq && "
+        f"DQ_PROFILE={p} python3 cml_job.py; "
+        f"(b) schedule DQ job cron :58 uc1 / :04 uc2 before UC jobs; "
+        f"(c) unset DQ_CONTRACT_GATE on UC jobs until DQ runs; "
+        f"(d) bootstrap: DQ_CONTRACT_GATE_ALLOW_MISSING=1"
+    )
+
+
 def require_contract_ok(profile: str, *, label: str | None = None) -> None:
     """
     Honor DQ_CONTRACT_GATE=1: block UC1/UC2 when the latest DQ run failed or is stale.
@@ -45,10 +65,18 @@ def require_contract_ok(profile: str, *, label: str | None = None) -> None:
 
     report = read_latest_report(profile)
     tag = label or profile.upper()
+    path = latest_artifact_path(profile)
     if report is None:
+        if _gate_allow_missing():
+            print(
+                f"{tag} data-contract gate: no DQ artifact at {path} "
+                f"(DQ_CONTRACT_GATE_ALLOW_MISSING=1 — continuing)",
+                flush=True,
+            )
+            return
         raise ContractGateError(
-            f"{tag}: no DQ artifact at {latest_artifact_path(profile)} "
-            "(run cai-workbench/data-contract-dq/cml_job.py first)"
+            f"{tag}: no DQ artifact at {path} — run data-contract-dq/cml_job.py first. "
+            + _remediation_hint(profile)
         )
 
     if not report.get("passed"):
