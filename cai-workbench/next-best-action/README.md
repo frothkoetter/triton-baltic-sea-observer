@@ -62,7 +62,7 @@ Deterministic **Umwelt-Gate** vor der COA-Matrix: `src/env_provider.py` (product
 | `cmems+icon` / `live` | HTTP-Gateways (`NBA_CMEMS_API_URL`, `NBA_DWD_ICON_BASE_URL`) mit Fixture-Fallback |
 | `cmems-direct` / `NBA_CMEMS_DIRECT=1` | Live-Ozean via `copernicusmarine` (Env-Credentials), ohne Gateway |
 
-**Wetterkarten:** `NBA_WEATHER_MAP_ENABLED=1` lädt ICON-Raster · **Lagebild**-Leaflet-Layer „DWD ICON Wetter“ via `GET /api/nba/weather-map/current` (Live `/v1/dwd-icon/map` → sonst grobes Theater-Fixture `data/env_fixtures/baltic_weather_map_theater.json`, 1°-Gitter 53.5–61.5°N / 10–30°E). Für Lagebild ohne kleines NBA-Artefakt: `NBA_WEATHER_MAP_SKIP_ARTIFACTS=1`. Fein-Raster Adlergrund: `baltic_weather_map_adlergrund.json` (20 Zellen). merged Punktwerte in `EnvironmentContext`, Theater-Aggregate in `evaluate_gates` + `weather_scoring.py`. Artefakt `weather_map.json`; UI: NBA HITL-Panel + `GET /api/nba/incidents/:id/weather-map`.
+**Wetterkarten:** `NBA_WEATHER_MAP_ENABLED=1` lädt ICON-Raster · **Lagebild**-Layer „DWD ICON Wetter“ via `GET /api/nba/weather-map/current`: Live `/v1/dwd-icon/map` → Standard-Fallback **`baltic_weather_map_theater.json`** (189 Zellen, 1°-Gitter 53.5–61.5°N / 10–30°E). Pro Incident: `weather_map.json` im NBA-Artefakt, sonst dasselbe Theater-Fixture. merged Punktwerte in `EnvironmentContext`, Theater-Aggregate in `evaluate_gates` + `weather_scoring.py`.
 
 ```bash
 export NBA_ENV_PROVIDER=fixture

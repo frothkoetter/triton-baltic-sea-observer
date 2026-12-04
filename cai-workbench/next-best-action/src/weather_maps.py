@@ -17,7 +17,6 @@ _LOG = logging.getLogger(__name__)
 
 _FIXTURE_DIR = Path(__file__).resolve().parent.parent / "data" / "env_fixtures"
 _FIXTURE_MAP_THEATER = _FIXTURE_DIR / "baltic_weather_map_theater.json"
-_FIXTURE_MAP_ADLER = _FIXTURE_DIR / "baltic_weather_map_adlergrund.json"
 
 
 @dataclass
@@ -146,9 +145,8 @@ def _theater_summary(
     )
 
 
-def _load_fixture_map(*, theater: bool = True) -> dict[str, Any]:
-    path = _FIXTURE_MAP_THEATER if theater else _FIXTURE_MAP_ADLER
-    return json.loads(path.read_text(encoding="utf-8"))
+def _load_fixture_map() -> dict[str, Any]:
+    return json.loads(_FIXTURE_MAP_THEATER.read_text(encoding="utf-8"))
 
 
 def _fetch_live_map(
@@ -220,7 +218,7 @@ def resolve_weather_map(
             notes.append("Live ICON map fetch failed.")
 
     if raw is None and settings.weather_map_fixture_fallback:
-        raw = _load_fixture_map(theater=True)
+        raw = _load_fixture_map()
         fallback = True
         notes.append(
             "Baltic theater coarse weather map fixture (1° grid, 53.5–61.5°N / 10–30°E)."
