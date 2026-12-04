@@ -152,7 +152,7 @@
     },
     {
       "id": "gq_outliers",
-      "prompts": ["outlier", "vessel anomaly", "VesselAnomalyEvent"],
+      "prompts": ["outlier", "vessel anomaly", "VesselAnomalyEvent", "Verteilung", "vessel outlier"],
       "classes": ["VesselAnomalyEvent"],
       "kg_query_id": "kg_outliers_by_type",
       "description_de": "Vessel outlier Verteilung"

@@ -13,6 +13,7 @@ import { semanticMappingForClasses, validateSqlMapping } from "./agent-ontology-
 import { buildTtydGraphViz, searchSemanticaGraph, semanticaGroundingForClasses } from "./agent-semantica-mcp.js";
 import { tryComposeDynamicSql } from "./agent-ttyd-compose-sql.js";
 import { validateReadOnlySql } from "./sql-validator.js";
+import { sanitizeForJson } from "./json-safe.js";
 
 function agentMapper(text, example) {
   const resolved = example ? { ok: true, example, score: 99, source: "injected" } : resolveOntologyIntent(text);
@@ -104,7 +105,7 @@ async function agentAnalytic(mapperOut, queryWarehouse, userText) {
     source: sqlResult.source,
     columns: sqlResult.columns,
     row_count: sqlResult.rows?.length ?? 0,
-    rows: (sqlResult.rows ?? []).slice(0, 20),
+    rows: sanitizeForJson((sqlResult.rows ?? []).slice(0, 20)),
     error: sqlResult.error ?? null,
   };
 }
@@ -199,7 +200,7 @@ export async function runTtydAsk({ text, queryWarehouse }) {
       : { ok: false, warnings: ["no sql"] };
   const synthesizer = agentSynthesizer(trimmed, mapper, analytic, kgCompare);
 
-  return {
+  return sanitizeForJson({
     ok: mapper.ok && synthesizer.ok,
     schema: "triton-ttyd-ask/2",
     user_text: trimmed,
@@ -216,5 +217,5 @@ export async function runTtydAsk({ text, queryWarehouse }) {
     kg_compare: kgCompare,
     reply: synthesizer.markdown_de,
     summary_de: synthesizer.summary_de,
-  };
+  });
 }

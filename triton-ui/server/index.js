@@ -634,10 +634,15 @@ app.post("/api/agents/ttyd/e2e", async (req, res) => {
 });
 
 app.post("/api/agents/ttyd/ask", async (req, res) => {
-  const text = req.body?.text;
-  const out = await runTtydAsk({ text, queryWarehouse });
-  const code = out.ok ? 200 : out.error === "text required" ? 400 : 422;
-  res.status(code).json(out);
+  try {
+    const text = req.body?.text;
+    const out = await runTtydAsk({ text, queryWarehouse });
+    const code = out.ok ? 200 : out.error === "text required" ? 400 : 422;
+    res.status(code).json(out);
+  } catch (err) {
+    console.error("[ttyd/ask]", err);
+    res.status(500).json({ ok: false, error: String(err.message || err), schema: "triton-ttyd-ask/2" });
+  }
 });
 
 app.post("/api/agents/chat", async (req, res) => {
