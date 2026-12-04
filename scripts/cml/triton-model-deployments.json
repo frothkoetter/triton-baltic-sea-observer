@@ -1,0 +1,28 @@
+{
+  "comment": "CML Model API v2 — paths relative to /home/cdsw (triton project)",
+  "defaults": {
+    "cpu": 1,
+    "memory": 2,
+    "nvidia_gpus": 0,
+    "build_poll_seconds": 15,
+    "build_timeout_seconds": 3600,
+    "deploy_poll_seconds": 15,
+    "deploy_timeout_seconds": 1800
+  },
+  "models": [
+    {
+      "name": "classify_vessel",
+      "description": "LiDAR vessel-type classifier (classify.py → classify, S3 LAS input)",
+      "file_path": "cai-workbench/lidar-vessel-classifier/classify.py",
+      "function_name": "classify",
+      "comment": "lidar-vessel-classifier bundled model.pkl"
+    },
+    {
+      "name": "predict_das_object",
+      "description": "DAS cable threat classifier (predict.py → predict, 11 classes)",
+      "file_path": "cai-workbench/das-cable-classifier/predict.py",
+      "function_name": "predict",
+      "comment": "das-cable-classifier bundled model.pkl"
+    }
+  ]
+}

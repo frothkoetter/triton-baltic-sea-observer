@@ -53,6 +53,33 @@ python3 scripts/cml/create_scheduled_jobs.py --project your-cml-project --upsert
 
 Swagger: `https://<CML_HOST>/api/v2/swagger.html` · Python client: `pip3 install $CML_HOST/api/v2/python.tar.gz`
 
+## Model deployments via API (`classify_vessel`, `predict_das_object`)
+
+Manifest: [`triton-model-deployments.json`](triton-model-deployments.json) — maps to:
+
+| CML model name | Entry file | Function |
+|----------------|------------|----------|
+| `classify_vessel` | `cai-workbench/lidar-vessel-classifier/classify.py` | `classify` |
+| `predict_das_object` | `cai-workbench/das-cable-classifier/predict.py` | `predict` |
+
+```bash
+export CML_HOST='https://your-workbench.cloudera.site'
+export CML_API_KEY='...'
+
+# Optional: match Project → Runtime (Python 3.13 Standard)
+export CML_RUNTIME_IDENTIFIER='docker.repository.cloudera.com/cloudera/cdsw/ml-runtime-pbj-workbench-python3.13-standard:2026.08.3-b4'
+
+# Ensure model.pkl exists (run once per classifier after git pull)
+bash cai-workbench/lidar-vessel-classifier/cdsw-build.sh
+bash cai-workbench/das-cable-classifier/cdsw-build.sh
+
+python3 scripts/cml/deploy_models.py --project triton --dry-run
+python3 scripts/cml/deploy_models.py --project triton
+python3 scripts/cml/deploy_models.py --project triton --only classify_vessel
+```
+
+API flow: `POST …/models` → `POST …/models/{id}/builds` → `POST …/models/{id}/builds/{build_id}/deployments` (polls until `built` / `deployed`). See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
+
 ## Prerequisites
 
 1. **API key:** Cloudera AI → User Settings → **API Keys** → Create (Audience: **API**).

@@ -1,0 +1,429 @@
+#!/usr/bin/env python3
+"""
+Create Cloudera AI model builds and deployments via API v2.
+
+Flow per model (same as UI): CreateModel (once) → CreateModelBuild → wait →
+CreateModelDeployment → wait.
+
+Manifest: scripts/cml/triton-model-deployments.json
+
+Usage:
+  export CML_HOST='https://ml-xxxx.cloudera.site'
+  export CML_API_KEY='...'
+
+  # Both classify_vessel + predict_das_object (build + deploy)
+  python3 scripts/cml/deploy_models.py --project triton
+
+  # One model
+  python3 scripts/cml/deploy_models.py --project triton --only classify_vessel
+
+  # Pin runtime (ML Runtime projects — same image as Project → Runtime)
+  export CML_RUNTIME_IDENTIFIER='docker.repository.cloudera.com/...python3.13-standard:2026.08.3-b4'
+  python3 scripts/cml/deploy_models.py --project triton
+
+Before first deploy on CML, ensure artifacts exist:
+  cd cai-workbench/lidar-vessel-classifier && bash cdsw-build.sh
+  cd cai-workbench/das-cable-classifier && bash cdsw-build.sh
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from cml_v2_common import (
+    fetch_project,
+    http_json,
+    project_engine_type,
+    project_uses_ml_runtime,
+    resolve_job_runtime_identifier,
+    resolve_project_id,
+    strip_host,
+)
+
+
+def _get_field(obj: dict[str, Any], *keys: str) -> Any:
+    for key in keys:
+        if key in obj and obj[key] is not None:
+            return obj[key]
+    return None
+
+
+def _status(obj: dict[str, Any]) -> str:
+    return str(_get_field(obj, "status", "Status") or "").strip().lower()
+
+
+def _list_models(
+    base: str, token: str, project_id: str, *, ca_cert: str | None
+) -> list[dict[str, Any]]:
+    models: list[dict[str, Any]] = []
+    page_token: str | None = None
+    while True:
+        params: dict[str, str] = {"pageSize": "50"}
+        if page_token:
+            params["pageToken"] = page_token
+        url = f"{base}/api/v2/projects/{project_id}/models?{urllib.parse.urlencode(params)}"
+        payload = http_json("GET", url, token, ca_cert=ca_cert)
+        batch = payload.get("models") if isinstance(payload, dict) else None
+        if batch:
+            models.extend(batch)
+        page_token = payload.get("nextPageToken") or payload.get("next_page_token")
+        if not page_token:
+            break
+    return models
+
+
+def _ensure_model(
+    base: str,
+    token: str,
+    project_id: str,
+    spec: dict[str, Any],
+    existing_by_name: dict[str, dict],
+    *,
+    ca_cert: str | None,
+    dry_run: bool,
+) -> str:
+    name = str(spec["name"])
+    if name in existing_by_name:
+        mid = str(_get_field(existing_by_name[name], "id", "Id"))
+        print(f"  model exists id={mid}")
+        return mid
+    body: dict[str, Any] = {"name": name}
+    desc = spec.get("description")
+    if desc:
+        body["description"] = str(desc)
+    if dry_run:
+        print(f"  dry-run create model {name!r}")
+        return "dry-run-model-id"
+    url = f"{base}/api/v2/projects/{project_id}/models"
+    created = http_json("POST", url, token, body, ca_cert=ca_cert)
+    mid = str(_get_field(created, "id", "Id") or "?")
+    print(f"  created model id={mid}")
+    existing_by_name[name] = created if isinstance(created, dict) else {"id": mid, "name": name}
+    return mid
+
+
+def _build_body(
+    spec: dict[str, Any],
+    defaults: dict[str, Any],
+    *,
+    runtime_identifier: str | None,
+) -> dict[str, Any]:
+    file_path = str(spec["file_path"])
+    function_name = str(spec["function_name"])
+    body: dict[str, Any] = {
+        "filePath": file_path,
+        "file_path": file_path,
+        "functionName": function_name,
+        "function_name": function_name,
+        "comment": str(spec.get("comment") or defaults.get("build_comment") or "deploy_models.py"),
+    }
+    if runtime_identifier:
+        body["runtimeIdentifier"] = runtime_identifier
+        body["runtime_identifier"] = runtime_identifier
+    else:
+        kernel = spec.get("kernel") or defaults.get("kernel") or "python3"
+        body["kernel"] = str(kernel)
+    return body
+
+
+def _create_build(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    body: dict[str, Any],
+    *,
+    ca_cert: str | None,
+) -> dict[str, Any]:
+    url = f"{base}/api/v2/projects/{project_id}/models/{model_id}/builds"
+    return http_json("POST", url, token, body, ca_cert=ca_cert)
+
+
+def _get_build(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    build_id: str,
+    *,
+    ca_cert: str | None,
+) -> dict[str, Any]:
+    url = f"{base}/api/v2/projects/{project_id}/models/{model_id}/builds/{build_id}"
+    payload = http_json("GET", url, token, ca_cert=ca_cert)
+    return payload if isinstance(payload, dict) else {}
+
+
+def _wait_build(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    build_id: str,
+    *,
+    ca_cert: str | None,
+    poll_seconds: int,
+    timeout_seconds: int,
+) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout_seconds
+    ok = {"built", "succeeded"}
+    fail = {"build failed", "failed", "timedout", "timed out"}
+    build = _get_build(base, token, project_id, model_id, build_id, ca_cert=ca_cert)
+    while _status(build) not in ok | fail:
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"model build {build_id} not finished after {timeout_seconds}s")
+        print(f"  build status={_status(build) or '?'} — waiting {poll_seconds}s")
+        time.sleep(poll_seconds)
+        build = _get_build(base, token, project_id, model_id, build_id, ca_cert=ca_cert)
+    if _status(build) in fail:
+        raise RuntimeError(f"model build {build_id} failed: status={_status(build)}")
+    return build
+
+
+def _deployment_body(spec: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
+    body: dict[str, Any] = {}
+    for api_camel, api_snake, key in (
+        ("cpu", "cpu", "cpu"),
+        ("memory", "memory", "memory"),
+        ("nvidiaGpus", "nvidia_gpus", "nvidia_gpus"),
+    ):
+        val = spec.get(key, defaults.get(key))
+        if val is None:
+            continue
+        if key == "nvidia_gpus" and int(val) == 0:
+            continue
+        body[api_camel] = val
+        if api_camel != api_snake:
+            body[api_snake] = val
+    env = {str(k): str(v) for k, v in (spec.get("environment") or {}).items()}
+    if env:
+        body["environment"] = env
+    return body
+
+
+def _create_deployment(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    build_id: str,
+    body: dict[str, Any],
+    *,
+    ca_cert: str | None,
+) -> dict[str, Any]:
+    url = (
+        f"{base}/api/v2/projects/{project_id}/models/{model_id}/builds/{build_id}/deployments"
+    )
+    return http_json("POST", url, token, body or {}, ca_cert=ca_cert)
+
+
+def _get_deployment(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    build_id: str,
+    deployment_id: str,
+    *,
+    ca_cert: str | None,
+) -> dict[str, Any]:
+    url = (
+        f"{base}/api/v2/projects/{project_id}/models/{model_id}/builds/{build_id}"
+        f"/deployments/{deployment_id}"
+    )
+    payload = http_json("GET", url, token, ca_cert=ca_cert)
+    return payload if isinstance(payload, dict) else {}
+
+
+def _wait_deployment(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    build_id: str,
+    deployment_id: str,
+    *,
+    ca_cert: str | None,
+    poll_seconds: int,
+    timeout_seconds: int,
+) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout_seconds
+    ok = {"deployed"}
+    fail = {"failed", "stopped"}
+    dep = _get_deployment(
+        base, token, project_id, model_id, build_id, deployment_id, ca_cert=ca_cert
+    )
+    while _status(dep) not in ok | fail:
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"deployment {deployment_id} not finished after {timeout_seconds}s")
+        print(f"  deploy status={_status(dep) or '?'} — waiting {poll_seconds}s")
+        time.sleep(poll_seconds)
+        dep = _get_deployment(
+            base, token, project_id, model_id, build_id, deployment_id, ca_cert=ca_cert
+        )
+    if _status(dep) != "deployed":
+        raise RuntimeError(f"deployment {deployment_id} failed: status={_status(dep)}")
+    return dep
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cml-host", default=os.environ.get("CML_HOST", ""))
+    parser.add_argument("--api-key", default=os.environ.get("CML_API_KEY", ""))
+    parser.add_argument("--project", help="Project name")
+    parser.add_argument("--project-id", help="Project UUID")
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path(__file__).resolve().parent / "triton-model-deployments.json",
+    )
+    parser.add_argument(
+        "--runtime-identifier",
+        default=os.environ.get("CML_RUNTIME_IDENTIFIER", ""),
+        help="ML Runtime image id for model builds",
+    )
+    parser.add_argument(
+        "--only",
+        action="append",
+        metavar="NAME",
+        help="Deploy only these model names (repeatable)",
+    )
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--skip-wait", action="store_true", help="Do not poll build/deploy status")
+    parser.add_argument("--legacy-engine", action="store_true", help="Use kernel=python3 on builds")
+    parser.add_argument("--ca-cert", default=os.environ.get("CML_CA_CERT", ""))
+    args = parser.parse_args()
+
+    if not args.api_key:
+        print("Set CML_API_KEY or pass --api-key", file=sys.stderr)
+        return 2
+    if not args.cml_host:
+        print("Set CML_HOST or pass --cml-host", file=sys.stderr)
+        return 2
+    if not args.manifest.is_file():
+        print(f"Missing manifest: {args.manifest}", file=sys.stderr)
+        return 2
+
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    defaults = manifest.get("defaults") or {}
+    specs = manifest.get("models") or []
+    if args.only:
+        want = {n.lower() for n in args.only}
+        specs = [s for s in specs if str(s.get("name", "")).lower() in want]
+    if not specs:
+        print("No models to deploy", file=sys.stderr)
+        return 2
+
+    base = strip_host(args.cml_host)
+    token = args.api_key.strip()
+    ca = args.ca_cert.strip() or None
+    runtime = args.runtime_identifier.strip() or None
+
+    pid, pname = resolve_project_id(
+        base, token, project_id=args.project_id, project_name=args.project, ca_cert=ca
+    )
+    project = fetch_project(base, token, pid, ca_cert=ca)
+    print(f"Project: {pname} ({pid})")
+    eng = project_engine_type(project)
+    if eng:
+        print(f"Project engine: {eng}")
+
+    uses_runtime = project_uses_ml_runtime(project) and not args.legacy_engine
+    if uses_runtime and not runtime:
+        runtime = resolve_job_runtime_identifier(
+            base,
+            token,
+            explicit=None,
+            manifest_defaults=defaults,
+            existing_jobs=[],
+            ca_cert=ca,
+        )
+        if runtime:
+            print(f"ML Runtime: using runtimeIdentifier={runtime}")
+        else:
+            print(
+                "Set CML_RUNTIME_IDENTIFIER or pass --runtime-identifier "
+                "(Project → Runtime image).",
+                file=sys.stderr,
+            )
+            return 2
+
+    existing_by_name = {str(m.get("name")): m for m in _list_models(base, token, pid, ca_cert=ca)}
+
+    build_poll = int(defaults.get("build_poll_seconds") or 15)
+    build_timeout = int(defaults.get("build_timeout_seconds") or 3600)
+    deploy_poll = int(defaults.get("deploy_poll_seconds") or 15)
+    deploy_timeout = int(defaults.get("deploy_timeout_seconds") or 1800)
+
+    for spec in specs:
+        name = str(spec["name"])
+        print(f"\n— {name}")
+        print(f"  file={spec['file_path']} function={spec['function_name']}")
+
+        model_id = _ensure_model(
+            base, token, pid, spec, existing_by_name, ca_cert=ca, dry_run=args.dry_run
+        )
+        build_req = _build_body(spec, defaults, runtime_identifier=runtime if uses_runtime else None)
+        if args.dry_run:
+            print(f"  dry-run build {json.dumps(build_req, ensure_ascii=False)}")
+            print(f"  dry-run deploy cpu={defaults.get('cpu')} memory={defaults.get('memory')}")
+            continue
+
+        build = _create_build(base, token, pid, model_id, build_req, ca_cert=ca)
+        build_id = str(_get_field(build, "id", "Id") or "?")
+        print(f"  started build id={build_id} status={_status(build) or '?'}")
+
+        if not args.skip_wait:
+            build = _wait_build(
+                base,
+                token,
+                pid,
+                model_id,
+                build_id,
+                ca_cert=ca,
+                poll_seconds=build_poll,
+                timeout_seconds=build_timeout,
+            )
+            print(f"  build finished status={_status(build)}")
+
+        dep_body = _deployment_body(spec, defaults)
+        dep = _create_deployment(base, token, pid, model_id, build_id, dep_body, ca_cert=ca)
+        dep_id = str(_get_field(dep, "id", "Id") or "?")
+        print(f"  started deployment id={dep_id} status={_status(dep) or '?'}")
+
+        if not args.skip_wait:
+            dep = _wait_deployment(
+                base,
+                token,
+                pid,
+                model_id,
+                build_id,
+                dep_id,
+                ca_cert=ca,
+                poll_seconds=deploy_poll,
+                timeout_seconds=deploy_timeout,
+            )
+            url = _get_field(dep, "url", "modelUrl", "model_url")
+            if url:
+                print(f"  deployed url={url}")
+            else:
+                print(f"  deployed status={_status(dep)}")
+
+    if args.dry_run:
+        print("\nDry run complete.")
+    else:
+        print("\nOK — model build(s) and deployment(s) submitted.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
