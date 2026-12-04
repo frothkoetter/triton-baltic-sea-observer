@@ -47,6 +47,14 @@ export function TtydKnowledgeGraphPanel({ graph, onSelectNode }: Props) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const suppressClickRef = useRef(false);
+  const graphEntities = graph?.entities ?? [];
+  const entities = useMemo(
+    () =>
+      [...graphEntities].sort(
+        (a, b) => bucketIndex(a.type) - bucketIndex(b.type) || a.label.localeCompare(b.label)
+      ),
+    [graphEntities]
+  );
 
   if (!graph?.ok || !graph.entities?.length) {
     return (
@@ -58,13 +66,6 @@ export function TtydKnowledgeGraphPanel({ graph, onSelectNode }: Props) {
     );
   }
 
-  const entities = useMemo(
-    () =>
-      [...graph.entities].sort(
-        (a, b) => bucketIndex(a.type) - bucketIndex(b.type) || a.label.localeCompare(b.label)
-      ),
-    [graph.entities]
-  );
   const highlightedNodes = new Set(graph.highlighted_node_ids ?? []);
   const highlightedEdges = new Set(graph.highlighted_edge_ids ?? []);
   const columns = TYPE_ORDER.map((type) => entities.filter((entity) => entity.type === type));
