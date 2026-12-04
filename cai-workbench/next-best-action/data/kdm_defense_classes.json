@@ -192,6 +192,26 @@
       "description_de": "Zivile Schiffe im konfigurierbaren Radius um einen Ostsee-Hafen (dynamisches Ontologie-SQL)"
     },
     {
+      "id": "gq_naval_unit_position",
+      "prompts": [
+        "fregatte",
+        "Fregatte",
+        "korvette",
+        "FGS",
+        "Bayern",
+        "wo befindet",
+        "befindet sich",
+        "position",
+        "Standort",
+        "german_navy_fleet",
+        "NavalUnit",
+        "deutsche Marine"
+      ],
+      "classes": ["NavalUnit", "AISTrackReport", "PlatformStatusReport"],
+      "kg_query_id": null,
+      "description_de": "Position einer deutschen Marineeinheit (german_navy_fleet + marine_vessel_status / AIS)"
+    },
+    {
       "id": "gq_mda_prior",
       "prompts": ["analyzed before", "mda_sanctions", "MDA", "prior", "zuvor", "nba incident"],
       "classes": ["SituationAwarenessSummary", "SanctionedMaritimePlatform"],

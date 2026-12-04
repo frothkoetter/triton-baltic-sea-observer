@@ -20,6 +20,27 @@ const PATHS = {
   business_rules_yaml: path.join(REPO_ROOT, "cdw-analyse", "ontology", "defense_business_rules.yaml"),
 };
 
+/** Substrings for friendly naval units (german_navy_fleet.name / FGS …). */
+export const GERMAN_NAVAL_UNIT_NAME_HINTS = [
+  "bayern",
+  "sachsen",
+  "hamburg",
+  "hessen",
+  "brandenburg",
+  "schleswig-holstein",
+  "mecklenburg-vorpommern",
+  "baden-wurttemberg",
+  "baden-württemberg",
+  "nordrhein-westfalen",
+  "sachsen-anhalt",
+  "rheinland-pfalz",
+  "braunschweig",
+  "magdeburg",
+  "erfurt",
+  "oldenburg",
+  "ludwigshafen",
+];
+
 export const HARBOUR_NAME_HINTS = [
   { name: "Kiel", aliases: ["kiel", "hafen kiel"] },
   { name: "Gdańsk", aliases: ["gdansk", "gdansk", "danzig", "gdańsk"] },

@@ -4,7 +4,11 @@
 
 import { buildAisLatestSnapshotCte } from "./queries.js";
 import { validateReadOnlySql } from "./sql-validator.js";
-import { HARBOUR_NAME_HINTS, loadOntologyBundle } from "./agent-ttyd-ontology-config.js";
+import {
+  GERMAN_NAVAL_UNIT_NAME_HINTS,
+  HARBOUR_NAME_HINTS,
+  loadOntologyBundle,
+} from "./agent-ttyd-ontology-config.js";
 
 function norm(s) {
   return String(s ?? "")
@@ -13,19 +17,45 @@ function norm(s) {
     .replace(/\p{M}/gu, "");
 }
 
+export function extractNavalUnitSearchTerm(text) {
+  const hay = norm(text);
+  for (const token of GERMAN_NAVAL_UNIT_NAME_HINTS) {
+    if (hay.includes(norm(token))) return token.replace("wurttemberg", "württemberg");
+  }
+  const afterClass = hay.match(/\b(?:fregatte|korvette|zerstorer|zerstörer)\s+(?:der\s+)?([a-z0-9äöüß\-]+)/);
+  if (afterClass?.[1] && afterClass[1].length > 2) return afterClass[1];
+  const afterFgs = hay.match(/\bfgs\s+([a-z0-9äöüß\-]+)/);
+  if (afterFgs?.[1]) return afterFgs[1];
+  return null;
+}
+
 /** Parse harbour, radius, aggregate, vessel segment from NL. */
 export function parseQuerySlots(text, thresholds = {}) {
   const hay = norm(text);
+  const navalContext =
+    /\bfregatte\b|\bkorvette\b|\bfgs\b|\bzerstorer\b|\bzerstörer\b|\beinheit\b/.test(hay) ||
+    /\bmarine\b|\bnaval\b|\bdeutsche\s+marine\b/.test(hay);
+  const unitPositionQuery =
+    /\bwo\b.*\bbefindet\b|\bbefindet\s+sich\b|\bposition\b|\bstandort\b|\bwhere\s+is\b|\blocation\b/.test(
+      hay,
+    ) && (navalContext || extractNavalUnitSearchTerm(text));
+
   const slots = {
     harbour_name: null,
     radius_m: thresholds.proximity_harbour_lagebild_ais_m ?? 30000,
     output: "list",
     vessel_segment: "any",
+    naval_unit_query: navalContext || Boolean(extractNavalUnitSearchTerm(text)),
+    unit_position_query: unitPositionQuery,
+    unit_search: extractNavalUnitSearchTerm(text),
     lagebild: /\blagebild\b|\bsituation\s*picture\b/.test(hay),
     gps_jamming: /\bgps\b|\bjamming\b|\bew\b|\bnic\b/.test(hay),
     area_violation: /\barea\b|\bbornholm\b|\bviolation\b|\beintritt\b|\bverletz/.test(hay),
     sanctioned: /\bsanction\b|\bsanktion/.test(hay),
   };
+
+  const skipHarbour = slots.naval_unit_query || slots.unit_position_query;
+  if (skipHarbour) return slots;
 
   for (const h of HARBOUR_NAME_HINTS) {
     if (hay.includes(norm(h.name)) || h.aliases.some((a) => hay.includes(norm(a)))) {
@@ -72,6 +102,25 @@ export function enrichMappingPlan(basePlan, classIds, slots, bundle) {
   const classSet = new Set(classIds || []);
   const { rulesYaml, r2rml } = bundle;
 
+  if (classSet.has("NavalUnit") || slots.naval_unit_query || slots.unit_search) {
+    tables.add("german_navy_fleet");
+    tables.add("marine_vessel_status");
+    tables.add("ais_events_ice");
+    joins.push({
+      id: "navalUnitLatestStatus",
+      from: "german_navy_fleet",
+      to: "marine_vessel_status",
+      on: "mmsi",
+      source: "queries.js:germanFleetPositions",
+    });
+    joins.push({
+      id: "navalUnitLatestAis",
+      from: "german_navy_fleet",
+      to: "ais_events_ice",
+      on: "mmsi",
+      source: "defense_business_rules position_rule",
+    });
+  }
   if (classSet.has("MaritimePlatform") || classSet.has("AISTrackReport")) {
     tables.add("ships");
     tables.add("ais_events_ice");
@@ -138,6 +187,9 @@ export function enrichMappingPlan(basePlan, classIds, slots, bundle) {
   }
   if (slots.vessel_segment !== "any") {
     filters.push({ key: "vessel_segment", value: slots.vessel_segment });
+  }
+  if (slots.unit_search) {
+    filters.push({ key: "unit_search", value: slots.unit_search });
   }
   if (slots.output === "count") {
     filters.push({ key: "aggregate", value: "count_distinct_mmsi" });
@@ -249,6 +301,109 @@ function composeGpsJammingSql(thresholds) {
   return { ok: true, template_id: "dynamic_gps_jamming_nic", sql: sql.trim() };
 }
 
+function composeNavalUnitPositionSql(slots) {
+  const term = slots.unit_search;
+  if (!term) return { ok: false, error: "unit_search required for naval position" };
+  const lit = term.replace(/'/g, "''");
+  const sql = `
+      WITH fleet AS (
+        SELECT class, name, mmsi, besatzung, jahr_in_dienst
+        FROM (
+          SELECT
+            class,
+            name,
+            mmsi,
+            besatzung,
+            jahr_in_dienst,
+            row_number() OVER (PARTITION BY mmsi ORDER BY name) AS rn
+          FROM defense.german_navy_fleet
+        ) g
+        WHERE g.rn = 1
+          AND lower(g.name) LIKE '%${lit.toLowerCase().replace(/'/g, "''")}%'
+      ),
+      status_ranked AS (
+        SELECT
+          m.mmsi,
+          m.event_timestamp,
+          m.latitude,
+          m.longitude,
+          m.speed,
+          m.course,
+          m.status,
+          m.operational_status,
+          f.name AS unit_name,
+          f.class AS unit_class,
+          'marine_vessel_status' AS position_source,
+          row_number() OVER (
+            PARTITION BY m.mmsi
+            ORDER BY coalesce(
+              try(from_iso8601_timestamp(replace(m.event_timestamp, 'Z', '+00:00'))),
+              try_cast(replace(m.event_timestamp, 'Z', '') AS timestamp)
+            ) DESC
+          ) AS rn
+        FROM defense.marine_vessel_status m
+        INNER JOIN fleet f ON cast(m.mmsi AS varchar) = f.mmsi
+        WHERE m.latitude IS NOT NULL AND m.longitude IS NOT NULL
+      ),
+      ais_ranked AS (
+        SELECT
+          a.mmsi,
+          a.event_timestamp,
+          a.latitude,
+          a.longitude,
+          a.sog AS speed,
+          a.cog AS course,
+          a.status,
+          f.name AS unit_name,
+          f.class AS unit_class,
+          'ais_events_ice' AS position_source,
+          row_number() OVER (
+            PARTITION BY a.mmsi
+            ORDER BY coalesce(
+              try(from_iso8601_timestamp(replace(a.event_timestamp, ' ', 'T'))),
+              try_cast(a.event_timestamp AS timestamp)
+            ) DESC
+          ) AS rn
+        FROM defense.ais_events_ice a
+        INNER JOIN fleet f ON a.mmsi = f.mmsi
+        WHERE a.latitude IS NOT NULL AND a.longitude IS NOT NULL
+      )
+      SELECT
+        unit_name,
+        unit_class,
+        mmsi,
+        latitude,
+        longitude,
+        speed,
+        course,
+        status,
+        operational_status,
+        position_source,
+        event_timestamp
+      FROM status_ranked
+      WHERE rn = 1
+      UNION ALL
+      SELECT
+        unit_name,
+        unit_class,
+        mmsi,
+        latitude,
+        longitude,
+        speed,
+        course,
+        status,
+        NULL AS operational_status,
+        position_source,
+        event_timestamp
+      FROM ais_ranked
+      WHERE rn = 1
+        AND mmsi NOT IN (SELECT mmsi FROM status_ranked WHERE rn = 1)
+      ORDER BY unit_name
+      LIMIT 10
+    `;
+  return { ok: true, template_id: "dynamic_naval_unit_position", sql: sql.trim() };
+}
+
 function composeAisSnapshotSql(slots) {
   const filters = {};
   if (slots.vessel_segment === "fishing") filters.vesselTypes = ["Fishing"];
@@ -280,7 +435,16 @@ export function tryComposeDynamicSql({ text, mappingPlan, classIds, slots: slots
 
   let composed = { ok: false, error: "no template matched" };
 
-  if (hasMaritime && hasPort && slots.harbour_name) {
+  const wantsNavalPosition =
+    slots.unit_search &&
+    (slots.unit_position_query ||
+      slots.naval_unit_query ||
+      classes.includes("NavalUnit") ||
+      (mappingPlan?.tables || []).includes("german_navy_fleet"));
+
+  if (wantsNavalPosition) {
+    composed = composeNavalUnitPositionSql(slots);
+  } else if (hasMaritime && hasPort && slots.harbour_name) {
     composed = composeHarbourProximitySql(slots);
   } else if ((classes.includes("SituationPictureEntry") || slots.lagebild) && slots.harbour_name) {
     composed = composeLagebildHarbourSql(slots, bundle.thresholds);

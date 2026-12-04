@@ -28,6 +28,30 @@ test("tryComposeDynamicSql harbour count", () => {
   assert.match(out.sql, /Kiel/);
 });
 
+test("parseQuerySlots Fregatte Bayern position", () => {
+  const bundle = loadOntologyBundle();
+  const slots = parseQuerySlots("wo befindet sich die Fregatte Bayern", bundle.thresholds);
+  assert.equal(slots.unit_search, "bayern");
+  assert.equal(slots.naval_unit_query, true);
+  assert.equal(slots.unit_position_query, true);
+  assert.equal(slots.harbour_name, null);
+});
+
+test("tryComposeDynamicSql naval unit bayern", () => {
+  const text = "wo befindet sich die Fregatte Bayern";
+  const resolved = resolveOntologyIntent(text);
+  assert.equal(resolved.ok, true);
+  const out = tryComposeDynamicSql({
+    text,
+    mappingPlan: { tables: ["german_navy_fleet", "marine_vessel_status"], kdm_classes: resolved.example.classes },
+    classIds: resolved.example.classes,
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.template_id, "dynamic_naval_unit_position");
+  assert.match(out.sql, /german_navy_fleet/i);
+  assert.match(out.sql, /bayern/i);
+});
+
 test("enrichMappingPlan adds joins and spatial", () => {
   const bundle = loadOntologyBundle();
   const slots = parseQuerySlots("Schiffe nahe Rostock 15 km", bundle.thresholds);

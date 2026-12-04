@@ -22,6 +22,8 @@ const EXTRA_COLUMNS = {
   gps_jammer_events: ["geohash", "ts", "latitude", "longitude", "adsb_nic", "jamming_indicator"],
   area_violation: ["mmsi", "area_id", "transition", "event_timestamp"],
   marine_messages: ["message_dtg", "message_subject", "message_timestamp", "message_latitude", "message_longitude"],
+  marine_vessel_status: ["mmsi", "event_timestamp", "latitude", "longitude", "speed", "course", "status", "operational_status"],
+  german_navy_fleet: ["name", "class", "mmsi", "besatzung", "jahr_in_dienst"],
   observation_areas: ["area_id", "polygon", "country", "area_type"],
 };
 
