@@ -5,7 +5,7 @@ import decisionSample from "./data/nba-decision-record-sample.json" with { type:
 import governanceSample from "./data/nba-governance-bundle-sample.json" with { type: "json" };
 import semanticaSample from "./data/nba-semantica-record-sample.json" with { type: "json" };
 import playbookBundled from "./data/nba-rules-playbook.json" with { type: "json" };
-import weatherMapSample from "./data/nba-weather-map-sample.json" with { type: "json" };
+import { loadTheaterWeatherMap } from "./nba-weather-fixtures.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -110,11 +110,15 @@ export function loadWeatherMap(flowUuid) {
       /* ignore */
     }
   }
-  return {
-    ok: true,
-    source: "sample",
-    map: { ...weatherMapSample, weather_scoring: { applied: true } },
-  };
+  const theater = loadTheaterWeatherMap();
+  if (theater) {
+    return {
+      ok: true,
+      source: "theater-fallback",
+      map: { ...theater, weather_scoring: { applied: false } },
+    };
+  }
+  return { ok: false, source: "missing" };
 }
 
 export function loadCoaMatrixArtifact(flowUuid) {
