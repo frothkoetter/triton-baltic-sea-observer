@@ -89,8 +89,9 @@ def _job_body(
         if val is not None:
             body[api_key] = val
 
+    # Job API expects a map; project PATCH uses a JSON string (see set_project_environment.py).
     if env:
-        body["environment"] = env_for_api(env)
+        body["environment"] = env
 
     args = spec.get("arguments")
     if args:
