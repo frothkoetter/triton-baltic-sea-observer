@@ -14,6 +14,7 @@ Sync **this entire directory** to Cloudera Data Flow / NiFi `python/extensions/`
 | `cable_corridor_registry.py` | EMODnet WKT (Balticconnector, …) |
 | `STANAGSimulator.py` | STANAG / ops messaging (**2.0.0** — HQ ↔ unit ↔ unit) |
 | `stanag_message_engine.py` | Message templates, traffic profiles, NDJSON render |
+| `stanag_confidentiality_label.py` | STANAG 4774-style JSON labels + SPIF demo lookup + 4778 hash binding |
 | `MessengerSimulator.py` | SOCMINT sim — `TwitterMessageGenerator` **3.0.0** (X/Telegram, trust tags) |
 | `socmint_catalog.py` | Ostsee SOCMINT scenarios + simulated verification (stdlib) |
 | `gpsjammer.py` | GPS jamming sim |
@@ -59,6 +60,23 @@ Output **HDF5** (`triton/das-cable/v1`). FlowFile attributes include **`latitude
 | Cable Asset | `BALTICCONNECTOR` (dropdown: 7 corridors + `RANDOM`) |
 | Segment Count | 6 |
 | Output Format | `hdf5` |
+
+## Confidentiality metadata (STANAG 4774 / SPIF / 4778)
+
+Demo library for **Confidentiality Metadata Label Syntax** (not LAS point `classification`):
+
+- SPIF: [`../../governance/spif/triton_baltic_demo.spif.xml`](../../governance/spif/triton_baltic_demo.spif.xml)
+- Plan: [`../../docs/IMPLEMENTIERUNGSPLAN_DATA_LABELLING_STANAG.md`](../../docs/IMPLEMENTIERUNGSPLAN_DATA_LABELLING_STANAG.md)
+- Unit tests: `tests/test_stanag_confidentiality_label.py`
+
+```python
+from stanag_confidentiality_label import build_confidentiality_label_json, label_to_compact_json
+
+label = build_confidentiality_label_json(feed="das_cable_alarm", payload=hdf5_bytes[:4096], binding_mode="detached")
+# FlowFile attribute: conf.label.json = label_to_compact_json(label)
+```
+
+Planned NiFi PG `confidentiality-labelling` sits before PutKafka / PutCDPObjectStore on AIS, LiDAR, DAS, and STANAG legs.
 
 ## STANAG / marine position alignment
 

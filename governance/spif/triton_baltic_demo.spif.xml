@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Triton Baltic Sea Observer — DEMO SPIF fragment (not for operational use).
+  Illustrates classification items and a minimal rule set for NiFi label generation.
+  Full XMLSPIF schema validation is out of scope for the showcase.
+-->
+<spif xmlns="urn:nato:spif:demo:triton-baltic"
+      id="urn:nato:policy:triton-baltic-demo"
+      name="Triton Baltic Demo Security Policy"
+      version="1.0.0">
+  <policyIdentifier>urn:nato:policy:triton-baltic-demo</policyIdentifier>
+  <description>Showcase policy for STANAG 4774-style labels on synthetic maritime feeds.</description>
+
+  <classificationList>
+    <classification id="cls-unclass" name="NATO UNCLASSIFIED" level="0"/>
+    <classification id="cls-restricted" name="NATO RESTRICTED" level="10"/>
+    <classification id="cls-confidential" name="NATO CONFIDENTIAL" level="20"/>
+    <classification id="cls-secret" name="NATO SECRET" level="30"/>
+  </classificationList>
+
+  <releasableToList>
+    <country code="DEU"/>
+    <country code="POL"/>
+    <country code="NLD"/>
+    <country code="DNK"/>
+    <country code="SWE"/>
+  </releasableToList>
+
+  <ruleSet id="feed-defaults">
+    <rule id="rule-ais-civil" feed="ais_civilian" classificationRef="cls-unclass"/>
+    <rule id="rule-ais-naval" feed="ais_naval" classificationRef="cls-restricted"/>
+    <rule id="rule-lidar-ops" feed="lidar_survey" classificationRef="cls-restricted"/>
+    <rule id="rule-lidar-training" feed="lidar_training" classificationRef="cls-unclass"/>
+    <rule id="rule-das-alarm" feed="das_cable_alarm" classificationRef="cls-secret"/>
+    <rule id="rule-stanag-ops" feed="stanag_operational" classificationRef="cls-restricted"/>
+  </ruleSet>
+</spif>
