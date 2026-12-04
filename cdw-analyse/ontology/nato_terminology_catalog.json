@@ -1,0 +1,152 @@
+{
+  "version": "2026-12",
+  "namespace": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#",
+  "usage": "Metadata for NATO terminology sources (NATOTerm, AAP, STANAG, AJP). Training showcase — curated terms only; live NATOTerm corpus is not mirrored in-repo.",
+  "catalogs": [
+    {
+      "id": "NATOTerm",
+      "label": "NATOTerm (NATO Terminology Database)",
+      "definition": "Central public NATO online database of agreed military and non-military terms in English and French (and selected other languages). Includes terms from AAP publications and individual STANAGs.",
+      "operator": "NATO Terminology Office (NTO)",
+      "access": [
+        {
+          "channel": "NATO website (NATOTerm)",
+          "url": "https://www.nato.int/",
+          "note": "Search NATOTerm from NATO public site navigation; no login for unclassified terms.",
+          "login_required": false
+        }
+      ],
+      "related_publications": ["AAP-06", "AAP-15", "AAP-39", "AAP-42", "STANAG-3680", "STANAG-2248", "STANAG-1059", "AJP-01"]
+    },
+    {
+      "id": "NSO_Portal",
+      "label": "NATO Standardization Office (NSO) publications portal",
+      "definition": "Distribution of NATO Unclassified STANAGs (Standardization Agreements) and APs (Allied Publications).",
+      "access": [
+        {
+          "channel": "NSO portal",
+          "url": "https://nso.nato.int/",
+          "login_required": false,
+          "note": "Unclassified STANAG/AP PDFs per NSO policy."
+        }
+      ]
+    }
+  ],
+  "publications": [
+    {
+      "id": "AAP-06",
+      "type": "AAP",
+      "title": "NATO Glossary of Terms and Definitions",
+      "focus": "Core agreed terms (see nato_aap06_glossary.json in this repo).",
+      "implements_stanag": "STANAG-3680",
+      "in_natoterm": true
+    },
+    {
+      "id": "AAP-15",
+      "type": "AAP",
+      "title": "NATO Glossary of Abbreviations Used in NATO Documents and Publications",
+      "focus": "Official index of standardized NATO abbreviations.",
+      "in_natoterm": true
+    },
+    {
+      "id": "AAP-39",
+      "type": "AAP",
+      "title": "NATO Handbook of Land Operations Terminology",
+      "focus": "Land force and land operations vocabulary.",
+      "in_natoterm": true
+    },
+    {
+      "id": "AAP-42",
+      "type": "AAP",
+      "title": "NATO Glossary of Standardization Terms and Definitions",
+      "focus": "Terminology of the NATO standardization process.",
+      "in_natoterm": true
+    },
+    {
+      "id": "STANAG-1059",
+      "type": "STANAG",
+      "title": "Letter Codes for Geographical Entities",
+      "focus": "Standard country/region letter codes (e.g. DEU, USA, POL).",
+      "in_natoterm": true,
+      "kdm_evidence": ["ships.flag", "baltic_sea_harbours.country"]
+    },
+    {
+      "id": "STANAG-3680",
+      "type": "STANAG",
+      "title": "NATO Glossary of Terms and Definitions (AAP-06 baseline agreement)",
+      "focus": "Standardization agreement underlying AAP-06.",
+      "in_natoterm": true
+    },
+    {
+      "id": "STANAG-2248",
+      "type": "STANAG",
+      "title": "NATO Glossary of Land Terms and Definitions",
+      "focus": "Harmonized land warfare terms (complements AAP-39).",
+      "in_natoterm": true
+    },
+    {
+      "id": "AJP-01",
+      "type": "AJP",
+      "title": "Allied Joint Doctrine",
+      "focus": "Fundamental allied joint doctrine; includes embedded lexicon.",
+      "in_natoterm": true,
+      "rulebook_refs": ["NATO:AJP-3.10.2"]
+    }
+  ],
+  "aap15_abbreviations": [
+    { "abbr": "AAP", "expansion": "Allied Administrative Publication", "publication_id": "AAP-15" },
+    { "abbr": "AJP", "expansion": "Allied Joint Publication", "publication_id": "AAP-15" },
+    { "abbr": "AP", "expansion": "Allied Publication", "publication_id": "AAP-15" },
+    { "abbr": "NTO", "expansion": "NATO Terminology Office", "publication_id": "AAP-15" },
+    { "abbr": "NSO", "expansion": "NATO Standardization Office", "publication_id": "AAP-15" },
+    { "abbr": "STANAG", "expansion": "Standardization Agreement", "publication_id": "AAP-15", "maps_term_id": "StandardizationAgreement" }
+  ],
+  "domain_terms": [
+    {
+      "id": "LandOperations",
+      "label": "Land operations",
+      "publication_id": "AAP-39",
+      "definition": "Operations conducted by land forces — terminology per AAP-39 / STANAG-2248 (training paraphrase).",
+      "aliases": ["land operations", "land operation", "bodenoperation", "land warfare"],
+      "kdm_classes": ["SurveillanceArea", "AreaViolationEvent"]
+    },
+    {
+      "id": "AlliedJointOperations",
+      "label": "Allied joint operations",
+      "publication_id": "AJP-01",
+      "definition": "Operations conducted by two or more Allied nations in a joint context (AJP-01 lexicon, paraphrase).",
+      "aliases": ["allied joint", "joint operations", "streitkräftegemeinsam"],
+      "kdm_classes": ["SituationAwarenessSummary", "FormattedTacticalMessage"]
+    },
+    {
+      "id": "StandardizationProcess",
+      "label": "NATO standardization",
+      "publication_id": "AAP-42",
+      "definition": "Process by which NATO develops and ratifies standards including STANAGs (AAP-42, paraphrase).",
+      "aliases": ["standardization", "nato standardization", "standardisierung"],
+      "kdm_classes": []
+    },
+    {
+      "id": "GeoEntityDEU",
+      "label": "Germany (DEU)",
+      "publication_id": "STANAG-1059",
+      "definition": "Letter code DEU for Germany per STANAG 1059.",
+      "aliases": ["deu", "deutschland", "germany", "federal republic of germany"],
+      "kdm_classes": ["MaritimePlatform", "PortFacility", "NavalUnit"]
+    },
+    {
+      "id": "GeoEntityPOL",
+      "label": "Poland (POL)",
+      "publication_id": "STANAG-1059",
+      "aliases": ["pol", "poland", "polen"],
+      "kdm_classes": ["PortFacility", "SituationPictureEntry"]
+    },
+    {
+      "id": "GeoEntityDNK",
+      "label": "Denmark (DNK)",
+      "publication_id": "STANAG-1059",
+      "aliases": ["dnk", "denmark", "dänemark"],
+      "kdm_classes": ["PortFacility", "SurveillanceArea"]
+    }
+  ]
+}

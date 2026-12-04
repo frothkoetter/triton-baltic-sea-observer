@@ -1,7 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scoreKdmFromNatoGlossary, listGlossarySummary } from "./agent-ttyd-nato-glossary.js";
+import {
+  scoreKdmFromNatoGlossary,
+  listGlossarySummary,
+  listTerminologyCatalog,
+} from "./agent-ttyd-nato-glossary.js";
 import { resolveOntologyIntent } from "./agent-ttyd.js";
+
+test("terminology catalog lists NATOTerm and publications", () => {
+  const c = listTerminologyCatalog();
+  assert.ok(c.catalogs.some((x) => x.id === "NATOTerm"));
+  assert.ok(c.publications.some((p) => p.id === "AAP-15"));
+  assert.ok(c.publications.some((p) => p.id === "STANAG-1059"));
+});
+
+test("STANAG 1059 DEU maps to platform classes", () => {
+  const hit = scoreKdmFromNatoGlossary("vessels with flag DEU near Kiel");
+  const ids = hit.class_scores.map((c) => c.class_id);
+  assert.ok(ids.includes("MaritimePlatform") || ids.includes("PortFacility"));
+});
 
 test("listGlossarySummary has AAP-06 terms", () => {
   const s = listGlossarySummary();

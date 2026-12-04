@@ -74,7 +74,7 @@ import {
 } from "./agent-chat.js";
 import { buildSemanticaKgGraph, getKgSqlQuery, listKgSqlQueries } from "./agent-kg.js";
 import { listTtydCatalog, resolveGoldenExample, runTtydE2e, buildMappingPlan } from "./agent-ttyd.js";
-import { listGlossarySummary } from "./agent-ttyd-nato-glossary.js";
+import { listGlossarySummary, listTerminologyCatalog } from "./agent-ttyd-nato-glossary.js";
 import { runTtydAsk } from "./agent-ttyd-pipeline.js";
 import { readOntologyMapApi } from "./agent-ontology-schema.js";
 import {
@@ -580,6 +580,10 @@ app.get("/api/agents/ttyd", (_req, res) => {
 
 app.get("/api/agents/nato-glossary", (_req, res) => {
   res.json({ ok: true, ...listGlossarySummary() });
+});
+
+app.get("/api/agents/nato-terminology-catalog", (_req, res) => {
+  res.json({ ok: true, ...listTerminologyCatalog() });
 });
 
 app.get("/api/agents/ontology-map", (_req, res) => {
