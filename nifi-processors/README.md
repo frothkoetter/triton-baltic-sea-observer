@@ -10,7 +10,7 @@ Layout:
 
 See **`upload/README.md`** for the file list and roles.
 
-**Migration Python → Java NAR:** [`docs/IMPLEMENTIERUNGSPLAN_JAVA_NAR.md`](docs/IMPLEMENTIERUNGSPLAN_JAVA_NAR.md). **Alternative (external Python → ListenHTTP):** [`docs/ALTERNATIVE_PYTHON_HTTP_INGEST.md`](docs/ALTERNATIVE_PYTHON_HTTP_INGEST.md).
+**Migration Python → Java NAR:** [`docs/IMPLEMENTIERUNGSPLAN_JAVA_NAR.md`](docs/IMPLEMENTIERUNGSPLAN_JAVA_NAR.md). **Alternative (external Python → ListenHTTP):** [`docs/ALTERNATIVE_PYTHON_HTTP_INGEST.md`](docs/ALTERNATIVE_PYTHON_HTTP_INGEST.md). **Simulation server (S3 + control loop):** [`sim_server/`](sim_server/).
 
 ## Local setup
 

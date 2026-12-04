@@ -157,6 +157,6 @@ Existing flow exports: `nifi-flow/proj_triton_showcase-version-2.json`, `Triton_
 
 ## Suggested next step
 
-1. Spike **H0**: `scripts/nifi/post_sim_event.py` + showcase **ListenHTTP** branch; one STANAG NDJSON POST end-to-end to Iceberg/Kafka stub.
-2. If successful, add refactor guideline to `upload/README.md` (`run_stanag(config)` pattern).
+1. Use **[`sim_server/`](../sim_server/)** — long-running supervisor, S3 upload for LiDAR/DAS, Control API (see [`IMPLEMENTIERUNGSPLAN_SIM_SERVER.md`](../sim_server/IMPLEMENTIERUNGSPLAN_SIM_SERVER.md)).
+2. Wire showcase **ListenHTTP** branch; map `triton/nifi-ingest/v1` JSON to FlowFile attributes.
 3. Revisit Java NAR plan scope (may shrink to zero if HTTP path wins).
