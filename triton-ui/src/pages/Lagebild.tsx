@@ -317,32 +317,44 @@ export function LagebildPage({ filters }: Props) {
 
       <div className="kpi-row" role="group" aria-label="Lagebild Kennzahlen">
         {LAGEBILD_KPI_DEFS.map((def) => {
-          const raw = kpis?.[def.key];
-          const display = raw == null ? "—" : Number(raw).toLocaleString("de-DE");
           const nbaCount = nbaIncidents.length;
+          const raw =
+            def.key === "nbaIncidents"
+              ? nbaCount
+              : def.kpiField && kpis
+                ? kpis[def.kpiField]
+                : null;
+          const display = raw == null ? "—" : Number(raw).toLocaleString("de-DE");
           const tooltip =
-            def.key === "alerts"
-              ? `${def.detail} Aktuell ${nbaCount.toLocaleString("de-DE")} NBA incident(s) (${nbaSource}).`
+            def.key === "nbaIncidents"
+              ? `${def.detail} Quelle: ${nbaSource}.`
               : def.detail;
+          const valueClass = `kpi-value${def.alert ? " status-alert" : ""}`;
+
+          if (def.key === "nbaIncidents") {
+            return (
+              <button
+                key={def.key}
+                type="button"
+                className="kpi kpi--link"
+                title={tooltip}
+                onClick={() => {
+                  window.location.hash = "nba";
+                  window.dispatchEvent(new HashChangeEvent("hashchange"));
+                }}
+              >
+                <div className={valueClass}>{display}</div>
+                <div className="kpi-label">{def.title}</div>
+                <div className="kpi-hint">{def.hint}</div>
+              </button>
+            );
+          }
+
           return (
             <div key={def.key} className="kpi" title={tooltip}>
-              <div className={`kpi-value${def.alert ? " status-alert" : ""}`}>{display}</div>
+              <div className={valueClass}>{display}</div>
               <div className="kpi-label">{def.title}</div>
               <div className="kpi-hint">{def.hint}</div>
-              {def.key === "alerts" ? (
-                <button
-                  type="button"
-                  className="kpi-nba-count"
-                  title="nba_incidents · Tab COA HITL"
-                  onClick={() => {
-                    window.location.hash = "nba";
-                    window.dispatchEvent(new HashChangeEvent("hashchange"));
-                  }}
-                >
-                  NBA incidents{" "}
-                  <span className="kpi-nba-count-value">{nbaCount.toLocaleString("de-DE")}</span>
-                </button>
-              ) : null}
             </div>
           );
         })}

@@ -418,6 +418,17 @@ a {
   padding: 12px;
 }
 
+button.kpi.kpi--link {
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+button.kpi.kpi--link:hover {
+  border-color: var(--accent-cyan, #45bac7);
+}
+
 .kpi-value {
   font-size: 32px;
   font-weight: 700;

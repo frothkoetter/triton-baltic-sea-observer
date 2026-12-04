@@ -1,5 +1,8 @@
-/** Lagebild header KPI copy — tied to `/api/kpis` Trino aggregates. */
-export type LagebildKpiKey = "fleetUnits" | "personnel" | "surveillanceReports" | "alerts";
+/** Lagebild header KPI copy — tied to `/api/kpis` and live NBA/outlier feeds. */
+
+export type KpisApiFields = "surveillanceReports" | "alerts";
+
+export type LagebildKpiKey = "surveillanceReports" | "outliers" | "nbaIncidents";
 
 export type LagebildKpiDef = {
   key: LagebildKpiKey;
@@ -9,36 +12,33 @@ export type LagebildKpiDef = {
   /** Tooltip with source table / rule. */
   detail: string;
   alert?: boolean;
+  /** Pull primary number from GET /api/kpis (e.g. outliers → alerts aggregate). */
+  kpiField?: KpisApiFields;
 };
 
 export const LAGEBILD_KPI_DEFS: LagebildKpiDef[] = [
   {
-    key: "fleetUnits",
-    title: "Flotte",
-    hint: "Blue Fleet — registrierte Einheiten",
-    detail:
-      "Anzahl Zeilen in defense.german_navy_fleet (Blue Fleet / Übung). Nicht identisch mit AIS- oder Karteneinheiten.",
-  },
-  {
-    key: "personnel",
-    title: "Personal",
-    hint: "Summe Besatzungsstärken (Blue Fleet)",
-    detail:
-      "SUM(besatzung) über german_navy_fleet — typische Crew pro Schiff laut Flottenstammdaten, kein Live-Bordpersonal.",
-  },
-  {
     key: "surveillanceReports",
-    title: "Surveillance",
-    hint: "Maritime Lageberichte gesamt",
+    title: "Maritime Lageberichte gesamt",
+    hint: "maritime_surveillance_reports",
+    kpiField: "surveillanceReports",
     detail:
-      "Anzahl Meldungen in maritime_surveillance_reports (STANAG/Simulator inkl. SOCINT-INTREP, SITREP, POSREP), unabhängig von AIS-Outliers auf der Karte.",
+      "Anzahl Meldungen in defense.maritime_surveillance_reports (STANAG/Simulator inkl. SOCINT-INTREP, SITREP, POSREP).",
   },
   {
-    key: "alerts",
-    title: "Alerts",
-    hint: "AIS-Anomalien 24 h (hoch)",
+    key: "outliers",
+    title: "Outliers",
+    hint: "AIS-Anomalien 24 h (severity ≥ 70)",
+    kpiField: "alerts",
     detail:
-      "Oben: AIS-Anomalien (vessel_outliers, severity ≥ 70, 24 h). Darunter: NBA-Fälle aus nba_incidents (Next Best Action / HITL) — gleiche Quelle wie Kartenebene NBA.",
+      "COUNT aus defense.vessel_outliers — gleiche Schwelle wie früheres KPI „Alerts“ (Pipeline outlier_detection_trino.sql).",
     alert: true,
+  },
+  {
+    key: "nbaIncidents",
+    title: "NBA Incidents",
+    hint: "nba_incidents · Next Best Action / HITL",
+    detail:
+      "Offene bzw. persistierte NBA-Fälle aus Trino iceberg.defense.nba_incidents — gleiche Quelle wie Kartenebene „NBA incidents“.",
   },
 ];

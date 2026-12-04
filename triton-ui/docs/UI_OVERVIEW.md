@@ -45,11 +45,9 @@ Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Overr
 | KPI | Warehouse | Meaning |
 |-----|-----------|---------|
 | Data Quality | `GET /api/data-quality` | UC1/UC2 contract score (%); CML `data-contract-dq/artifacts/latest_*.json` or demo bundle |
-| Flotte | `german_navy_fleet` | Registered DE naval units (count) |
-| Personal | `german_navy_fleet` | Sum of crew strengths |
-| Surveillance | `marine_surveillance_reports` | STANAG situation reports (SITREP, POSREP, **SOCINT/INTREP**, …) + `marine_messages` view |
-| Alerts | `vessel_outliers` (24h, severity ≥ 70) | High AIS anomalies |
-| *(in Alerts tile)* | `nba_incidents` | NBA case count (`GET /api/nba/incidents`) |
+| Maritime Lageberichte gesamt | `maritime_surveillance_reports` | STANAG situation reports (SITREP, POSREP, **SOCINT/INTREP**, …) |
+| Outliers | `vessel_outliers` (24h, severity ≥ 70) | High AIS anomalies (`/api/kpis` field `alerts`) |
+| NBA Incidents | `nba_incidents` | NBA case count (`GET /api/nba/incidents`; tile opens **#nba**) |
 
 ### Map layers (toggles)
 
