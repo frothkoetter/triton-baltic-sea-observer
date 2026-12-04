@@ -5,8 +5,14 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
+
+from .config import Settings
+from .env_provider import resolve_environment
+from .physics_gates import evaluate_physics_gates
+from .scoring import EnvironmentContext
 
 _DATA = Path(__file__).resolve().parent.parent / "data" / "mission_nato_playbook.json"
 
@@ -119,6 +125,51 @@ def resolve_target_from_incident(incident: dict[str, Any], playbook: dict[str, A
     )
 
 
+def attach_environment_snapshot(
+    incident: dict[str, Any],
+    target: MissionTarget,
+    *,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """CMEMS/DWD physics bundle at order creation (PR #240 env_provider)."""
+    settings = settings or Settings()
+    payload = _parse_alert_payload(incident.get("alert_payload"))
+    env_dict, provenance = resolve_environment(
+        payload,
+        target.latitude,
+        target.longitude,
+        None,
+        settings,
+    )
+    merged_payload = {**payload, **env_dict}
+    env = EnvironmentContext.from_alert_payload(merged_payload)
+    bundle = evaluate_physics_gates(env, env_dict, provenance)
+    out = bundle.to_dict()
+    out["captured_at"] = datetime.now(timezone.utc).isoformat()
+    audit = out.setdefault("environment", {})
+    audit["wind_speed_10m_ms"] = env.wind_speed_10m_ms
+    return out
+
+
+def weather_gate_for_order(order: MissionOrderDraft) -> tuple[bool, list[str]]:
+    """Whether the order may leave QUEUED (UI + NiFi)."""
+    block = order.parameters_json.get("environment") or {}
+    if not block.get("sensor_gates"):
+        return True, []
+    reasons: list[str] = []
+    env = block.get("environment") or {}
+    gates = block.get("sensor_gates") or {}
+    seastate = int(env.get("seastate", 0))
+    coa = order.approved_coa_id.upper()
+    buoy_count = int((order.parameters_json.get("buoys") or {}).get("count") or 0)
+
+    if buoy_count > 0 and gates.get("passive_buoy_ok") is False:
+        reasons.extend(gates.get("messages") or ["passive buoy deployment blocked by weather"])
+    if coa == "D" and seastate >= 4:
+        reasons.append("COA D passive track hold weak at seastate >= 4")
+    return (not reasons, reasons)
+
+
 def build_mission_order(
     incident: dict[str, Any],
     *,
@@ -158,6 +209,7 @@ def build_mission_order(
         },
         "formations": pb.get("formations", {}),
     }
+    params["environment"] = attach_environment_snapshot(incident, target)
 
     mission_type = dep.get("mission_type", "BUOY_SENSOR_RING")
     return MissionOrderDraft(
@@ -250,5 +302,9 @@ def validate_order_against_active(
             if o.get("flow_uuid") == order.flow_uuid:
                 reasons.append("incident already has active mission")
                 break
+
+    weather_ok, weather_reasons = weather_gate_for_order(order)
+    if not weather_ok:
+        reasons.extend(weather_reasons)
 
     return (not reasons, reasons)

@@ -6,6 +6,7 @@ from typing import Any
 
 from mission_parallel import MissionRuntimeStore
 from mission_target_track import TrackSample, intercept_tick
+from mission_weather import effective_intercept_speed_kn, environment_audit_from_parameters
 
 
 def apply_nba_intercept_ticks(
@@ -24,7 +25,9 @@ def apply_nba_intercept_ticks(
             continue
 
         surface = (rec.parameters_json or {}).get("surface") or {}
-        speed = float(surface.get("speed_cap_kn") or 18.0)
+        speed_nominal = float(surface.get("speed_cap_kn") or 18.0)
+        env_audit = environment_audit_from_parameters(rec.parameters_json or {})
+        speed = effective_intercept_speed_kn(speed_nominal, env_audit)
         target = TrackSample(
             latitude=rec.target_latitude,
             longitude=rec.target_longitude,

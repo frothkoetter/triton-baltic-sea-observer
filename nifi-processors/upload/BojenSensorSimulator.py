@@ -18,6 +18,7 @@ from faker import Faker # Importiert die Faker-Bibliothek
 from baltic_water_placement import is_baltic_water, sample_water_near_harbor
 
 from mission_buoy_playbook import build_mission_buoy_records, records_to_ndjson
+from mission_weather import environment_audit_from_parameters
 from mission_nifi_flowfile import flowfile_attr_map, parse_mission_context
 from mission_parallel import load_runtime_store
 
@@ -337,6 +338,7 @@ class BuoySensorSimulator(FlowFileTransform):
         target_lat = float(ctx.get("target_lat") or (rec.target_latitude if rec else 54.5))
         target_lon = float(ctx.get("target_lon") or (rec.target_longitude if rec else 11.0))
 
+        env_audit = environment_audit_from_parameters(params)
         output_records = build_mission_buoy_records(
             mission_id=mission_id,
             target_lat=target_lat,
@@ -348,6 +350,7 @@ class BuoySensorSimulator(FlowFileTransform):
             object_examples=OBJECT_TYPES_EXAMPLES,
             correlation_id=rec.target_correlation_id if rec else None,
             sensor_profile=str(buoys_cfg.get("sensor_profile", "MAD")),
+            environment_audit=env_audit or None,
         )
 
         attrs = {
@@ -358,6 +361,10 @@ class BuoySensorSimulator(FlowFileTransform):
             "mission.buoy.ids": ",".join(buoy_ids),
             "mission.buoy.count": str(len(output_records)),
         }
+        if env_audit:
+            attrs["mission.seastate"] = str(env_audit.get("seastate", ""))
+            if env_audit.get("significant_wave_height_m") is not None:
+                attrs["mission.wave_height_m"] = str(env_audit["significant_wave_height_m"])
         return FlowFileTransformResult(
             contents=records_to_ndjson(output_records).encode("utf-8"),
             attributes=attrs,

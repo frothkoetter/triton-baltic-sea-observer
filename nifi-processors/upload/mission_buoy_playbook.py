@@ -11,6 +11,7 @@ from baltic_water_placement import is_baltic_water, snap_to_baltic_water
 
 from mission_parallel import buoy_id_for_mission
 from mission_target_track import TrackSample, formation_slots
+from mission_weather import apply_seastate_to_buoy_record
 
 
 def _pick_object_example(examples: list[dict], *, obj_type: str | None = None) -> dict:
@@ -34,6 +35,7 @@ def build_mission_buoy_records(
     correlation_id: str | None = None,
     cog_deg: float | None = None,
     sensor_profile: str = "MAD",
+    environment_audit: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     lat, lon = snap_to_baltic_water(target_lon, target_lat)
     center = TrackSample(latitude=lat, longitude=lon, cog_deg=cog_deg, sog_kn=None)
@@ -86,6 +88,8 @@ def build_mission_buoy_records(
                 "payload_object_correlationId": corr,
             }
         )
+        if environment_audit:
+            apply_seastate_to_buoy_record(records[-1], environment_audit)
     return records
 
 

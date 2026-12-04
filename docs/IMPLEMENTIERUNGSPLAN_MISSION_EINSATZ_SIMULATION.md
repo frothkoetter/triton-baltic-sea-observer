@@ -469,9 +469,9 @@ Empfehlung Showcase: **A** (Audit klarer); Demo-Video: **B**.
 | 3.4 | CloudEvent-Stub `triton.nba.mission.started` für SAP/C2SIM |
 | 3.5 | E2E-Test: Approve → Activate → Trino buoy + marine within 10 min |
 
-### Phase 4 — Wetter (nach Merge PR #240)
+### Phase 4 — Wetter (PR #240 merged)
 
-**Blocker:** [PR #240](https://github.com/frothkoetter/triton-baltic-sea-observer/pull/240) (`env_provider`, `physics_gates`, `weather_maps`) muss in `main` liegen.
+**Basis:** `env_provider`, `physics_gates`, `mission_weather.py` (NiFi SOG/Bojen-Degradation).
 
 | # | Aufgabe | Ort |
 | :-- | :---- | :---- |

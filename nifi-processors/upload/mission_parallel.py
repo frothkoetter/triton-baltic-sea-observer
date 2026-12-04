@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from marine_fleet_registry import GERMAN_NAVAL_FLEET, UNIT_BY_MMSI
+from mission_weather import environment_audit_from_parameters, weather_activation_blocked
 
 MISSION_RUNTIME_STATE_FILE = os.environ.get(
     "TRITON_MISSION_RUNTIME_STATE", "/tmp/triton_mission_runtime.json"
@@ -247,6 +248,15 @@ def activate_mission_from_order(store: MissionRuntimeStore, order: dict[str, Any
         rec.status = "FAILED"
         return verdict
 
+    weather_blocked, weather_reasons = weather_activation_blocked(
+        rec.parameters_json,
+        coa_id=rec.approved_coa_id,
+        buoy_count=buoy_count,
+    )
+    if weather_blocked:
+        rec.status = "FAILED"
+        return ParallelActivationVerdict(ok=False, reasons=weather_reasons)
+
     if needs_surface > 0:
         allocate_surface_units(
             store,
@@ -321,7 +331,8 @@ def bundle_to_ndjson_lines(bundle: dict[str, Any]) -> list[str]:
 
 def orders_to_flowfile_attributes(record: MissionRuntimeRecord) -> dict[str, str]:
     """NiFi downstream attributes — one FlowFile per mission per dispatch tick."""
-    return {
+    env = environment_audit_from_parameters(record.parameters_json)
+    attrs = {
         "mission.id": record.mission_id,
         "mission.flow_uuid": record.flow_uuid,
         "mission.status": record.status,
@@ -332,3 +343,12 @@ def orders_to_flowfile_attributes(record: MissionRuntimeRecord) -> dict[str, str
         "mission.surface.mmsis": ",".join(record.surface_mmsis()),
         "mission.buoy.ids": ",".join(record.buoy_ids()),
     }
+    if env:
+        attrs["mission.seastate"] = str(env.get("seastate", ""))
+        swh = env.get("significant_wave_height_m")
+        if swh is not None:
+            attrs["mission.wave_height_m"] = str(swh)
+        wind = env.get("wind_speed_10m_ms")
+        if wind is not None:
+            attrs["mission.wind_10m_ms"] = str(wind)
+    return attrs
