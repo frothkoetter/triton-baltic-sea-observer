@@ -5,6 +5,47 @@ Set **Project → Settings → Environment variables** programmatically ([API v2
 Trino host, DDL, and UI **Trino live**: [`cdw-analyse/TRINO_SETUP_RUNBOOK.md`](../../cdw-analyse/TRINO_SETUP_RUNBOOK.md).  
 **UC1 / UC2 scheduled jobs**: [`cai-workbench/CML_UC_JOBS_SETUP.md`](../../cai-workbench/CML_UC_JOBS_SETUP.md).
 
+## Scheduled jobs via API (same parameters as the UI)
+
+Cloudera AI **API v2** `CreateJobRequest` matches the job wizard: `name`, `script`, `kernel` (or `runtime_identifier` on ML Runtime projects), five-field **cron** `schedule`, per-job `environment`, `cpu` / `memory` / `timeout`.
+
+| UI wizard | API / manifest field |
+|-----------|----------------------|
+| Job name | `name` |
+| Python script path (under `/home/cdsw`) | `script` |
+| Kernel Python 3 | `kernel`: `python3` **or** `runtimeIdentifier` |
+| Cron | `schedule` e.g. `58 * * * *` |
+| Job environment overrides | `environment` (JSON string on wire) |
+| Shared TRINO / LAGEBILD secrets | **Project** env via `set_project_environment.py` |
+
+Manifest (aligned with `CML_UC_JOBS_SETUP.md` §3): [`triton-scheduled-jobs.json`](triton-scheduled-jobs.json)
+
+```bash
+export CML_HOST='https://your-workbench.cloudera.site'
+export CML_API_KEY='...'
+
+# 1) Project-wide secrets (merge)
+python3 scripts/cml/set_project_environment.py \
+  --project your-cml-project \
+  --env-file scripts/cml/triton-project.env.local
+
+# 2) Create / update scheduled jobs from manifest
+python3 scripts/cml/create_scheduled_jobs.py \
+  --project your-cml-project \
+  --manifest scripts/cml/triton-scheduled-jobs.json \
+  --dry-run
+
+python3 scripts/cml/create_scheduled_jobs.py \
+  --project your-cml-project \
+  --upsert
+
+# ML Runtime project (no kernel — use runtime id from Project → Runtimes):
+# export CML_RUNTIME_IDENTIFIER='...'
+# python3 scripts/cml/create_scheduled_jobs.py --project ... --upsert --runtime-identifier "$CML_RUNTIME_IDENTIFIER"
+```
+
+Swagger: `https://<CML_HOST>/api/v2/swagger.html` · Python client: `pip3 install $CML_HOST/api/v2/python.tar.gz`
+
 ## Prerequisites
 
 1. **API key:** Cloudera AI → User Settings → **API Keys** → Create (Audience: **API**).

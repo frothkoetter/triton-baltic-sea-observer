@@ -52,6 +52,8 @@ python3 scripts/cml/set_project_environment.py \
 # remove --dry-run to apply
 ```
 
+**Optional — create all scheduled jobs via API** (same cron/script/env as the table in §3): [`scripts/cml/README.md`](../scripts/cml/README.md) · `create_scheduled_jobs.py` + `triton-scheduled-jobs.json`.
+
 Use **`triton-trino`** in `TRINO_JDBC_URL` and `LAGEBILD_TRINO_HOST`. Mirror `LAGEBILD_S3_PREFIX` and `SITREP_S3_PREFIX` for the **triton-ui** SITREP tab.
 
 **Note:** `triton-project.env.example` sets `NBA_EXIT_IF_QUIET=0` (good for manual runs). On the **UC2 scheduled job**, set **`NBA_EXIT_IF_QUIET=1`** in **Job → Environment** so idle hours exit successfully.

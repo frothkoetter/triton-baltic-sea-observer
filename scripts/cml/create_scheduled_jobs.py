@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""
+Create or update Cloudera AI scheduled jobs via API v2 (same fields as the UI wizard).
+
+Docs: https://docs.cloudera.com/machine-learning/cloud/api/topics/ml-api-v2.html
+Manifest: scripts/cml/triton-scheduled-jobs.json (aligned with CML_UC_JOBS_SETUP.md)
+
+Prerequisites:
+  - Project env (TRINO_*, LAGEBILD_*, NBA_*) via set_project_environment.py
+  - Per-job env in manifest overrides project env (TRINO_JOB, DQ_PROFILE, …)
+  - ML Runtime projects: pass --runtime-identifier (omit kernel on those jobs)
+
+Usage:
+  export CML_HOST='https://ml-xxxx.cloudera.site'
+  export CML_API_KEY='...'
+
+  python3 scripts/cml/create_scheduled_jobs.py \\
+    --project your-cml-project \\
+    --manifest scripts/cml/triton-scheduled-jobs.json \\
+    --dry-run
+
+  python3 scripts/cml/create_scheduled_jobs.py --project your-cml-project --upsert
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from cml_v2_common import env_for_api, http_json, resolve_project_id, strip_host
+
+
+def _list_jobs(base: str, token: str, project_id: str, *, ca_cert: str | None) -> list[dict]:
+    jobs: list[dict] = []
+    page_token: str | None = None
+    while True:
+        params: dict[str, str] = {"pageSize": "50"}
+        if page_token:
+            params["pageToken"] = page_token
+        url = f"{base}/api/v2/projects/{project_id}/jobs?{urllib.parse.urlencode(params)}"
+        payload = http_json("GET", url, token, ca_cert=ca_cert)
+        batch = payload.get("jobs") if isinstance(payload, dict) else None
+        if batch:
+            jobs.extend(batch)
+        page_token = payload.get("nextPageToken") or payload.get("next_page_token")
+        if not page_token:
+            break
+    return jobs
+
+
+def _job_body(
+    spec: dict[str, Any],
+    defaults: dict[str, Any],
+    *,
+    runtime_identifier: str | None,
+) -> dict[str, Any]:
+    name = str(spec["name"])
+    script = str(spec["script"])
+    schedule = str(spec.get("schedule", "")).strip()
+    env = {str(k): str(v) for k, v in (spec.get("environment") or {}).items()}
+
+    body: dict[str, Any] = {
+        "name": name,
+        "script": script,
+    }
+    if schedule:
+        body["schedule"] = schedule
+
+    if runtime_identifier:
+        body["runtimeIdentifier"] = runtime_identifier
+    else:
+        body["kernel"] = str(spec.get("kernel") or defaults.get("kernel") or "python3")
+
+    for api_key, manifest_key in (
+        ("cpu", "cpu"),
+        ("memory", "memory"),
+        ("timeout", "timeout"),
+        ("nvidiaGpu", "nvidia_gpu"),
+    ):
+        val = spec.get(manifest_key, defaults.get(manifest_key))
+        if val is not None:
+            body[api_key] = val
+
+    if env:
+        body["environment"] = env_for_api(env)
+
+    args = spec.get("arguments")
+    if args:
+        body["arguments"] = str(args)
+
+    return body
+
+
+def _create_job(
+    base: str, token: str, project_id: str, body: dict[str, Any], *, ca_cert: str | None
+) -> dict:
+    url = f"{base}/api/v2/projects/{project_id}/jobs"
+    return http_json("POST", url, token, body, ca_cert=ca_cert)
+
+
+def _update_job(
+    base: str,
+    token: str,
+    project_id: str,
+    job_id: str,
+    body: dict[str, Any],
+    *,
+    ca_cert: str | None,
+) -> dict:
+    url = f"{base}/api/v2/projects/{project_id}/jobs/{job_id}"
+    for method in ("PATCH", "PUT"):
+        try:
+            return http_json(method, url, token, body, ca_cert=ca_cert)
+        except RuntimeError as exc:
+            if "HTTP 404" in str(exc) or "HTTP 405" in str(exc):
+                continue
+            raise
+    raise RuntimeError(f"PATCH/PUT failed for job {job_id}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cml-host", default=os.environ.get("CML_HOST", ""))
+    parser.add_argument("--api-key", default=os.environ.get("CML_API_KEY", ""))
+    parser.add_argument("--project", help="Project name")
+    parser.add_argument("--project-id", help="Project UUID")
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path(__file__).resolve().parent / "triton-scheduled-jobs.json",
+    )
+    parser.add_argument(
+        "--runtime-identifier",
+        default=os.environ.get("CML_RUNTIME_IDENTIFIER", ""),
+        help="ML Runtime image id (required for Runtime projects; do not set kernel)",
+    )
+    parser.add_argument(
+        "--upsert",
+        action="store_true",
+        help="Update existing jobs with the same name; otherwise only create missing",
+    )
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--ca-cert", default=os.environ.get("CML_CA_CERT", ""))
+    args = parser.parse_args()
+
+    if not args.api_key:
+        print("Set CML_API_KEY or pass --api-key", file=sys.stderr)
+        return 2
+    if not args.cml_host:
+        print("Set CML_HOST or pass --cml-host", file=sys.stderr)
+        return 2
+    if not args.manifest.is_file():
+        print(f"Missing manifest: {args.manifest}", file=sys.stderr)
+        return 2
+
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    defaults = manifest.get("defaults") or {}
+    specs = manifest.get("jobs") or []
+    if not specs:
+        print("No jobs in manifest", file=sys.stderr)
+        return 2
+
+    base = strip_host(args.cml_host)
+    token = args.api_key.strip()
+    ca = args.ca_cert.strip() or None
+    runtime = args.runtime_identifier.strip() or None
+
+    pid, pname = resolve_project_id(
+        base, token, project_id=args.project_id, project_name=args.project, ca_cert=ca
+    )
+    print(f"Project: {pname} ({pid})")
+    print(f"Manifest: {args.manifest} ({len(specs)} jobs)")
+
+    existing_by_name: dict[str, dict] = {}
+    if args.upsert:
+        for j in _list_jobs(base, token, pid, ca_cert=ca):
+            n = j.get("name")
+            if n:
+                existing_by_name[str(n)] = j
+
+    for spec in specs:
+        body = _job_body(spec, defaults, runtime_identifier=runtime)
+        name = body["name"]
+        print(f"\n— {name}")
+        print(f"  script={body['script']} schedule={body.get('schedule', '(manual)')}")
+        if body.get("environment"):
+            print(f"  environment={body['environment']}")
+        if args.dry_run:
+            print("  dry-run (no API write)")
+            continue
+
+        if args.upsert and name in existing_by_name:
+            jid = str(existing_by_name[name].get("id"))
+            _update_job(base, token, pid, jid, body, ca_cert=ca)
+            print(f"  updated job id={jid}")
+        elif name in existing_by_name:
+            print(f"  skip — job exists (use --upsert to update), id={existing_by_name[name].get('id')}")
+        else:
+            created = _create_job(base, token, pid, body, ca_cert=ca)
+            print(f"  created job id={created.get('id', '?')}")
+
+    if args.dry_run:
+        print("\nDry run complete.")
+    else:
+        print("\nOK — scheduled jobs applied.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
