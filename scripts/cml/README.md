@@ -99,6 +99,14 @@ If retries end with HTTP 500 and **`deployModelNotFound`**, the workbench no lon
 python3 scripts/cml/deploy_models.py --project triton --only classify_vessel
 ```
 
+If **POST …/builds** fails with **`buildModelNotFound`**, the model name exists in API v2 but not in the workbench (orphaned after failed deploys). Delete and re-register, then build:
+
+```bash
+python3 scripts/cml/deploy_models.py --project triton --only classify_vessel --recreate-model
+```
+
+This removes the old `classify_vessel` model in CML (including its builds/deployments) and creates a new one with the same name.
+
 See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
 
 ## Applications via API (`triton-ui`)

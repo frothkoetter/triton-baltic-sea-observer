@@ -82,6 +82,23 @@ def _list_models(
     return models
 
 
+def _delete_model(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    *,
+    ca_cert: str | None,
+) -> None:
+    url = f"{base}/api/v2/projects/{project_id}/models/{model_id}"
+    http_json("DELETE", url, token, ca_cert=ca_cert)
+
+
+def _api_model_missing(msg: str) -> bool:
+    lower = msg.lower().replace("_", "")
+    return "buildmodelnotfound" in lower or "modelnotfound" in lower
+
+
 def _ensure_model(
     base: str,
     token: str,
@@ -175,7 +192,17 @@ def _create_build(
     ca_cert: str | None,
 ) -> dict[str, Any]:
     url = f"{base}/api/v2/projects/{project_id}/models/{model_id}/builds"
-    return http_json("POST", url, token, body, ca_cert=ca_cert)
+    try:
+        return http_json("POST", url, token, body, ca_cert=ca_cert)
+    except RuntimeError as exc:
+        if _api_model_missing(str(exc)):
+            raise RuntimeError(
+                f"{exc}\n"
+                "  The v2 API lists this model id, but the workbench has no model record "
+                "(buildModelNotFound). Re-run with --recreate-model to delete the stale entry "
+                "and create a fresh model, then build+deploy."
+            ) from exc
+        raise
 
 
 def _get_build(
@@ -486,9 +513,17 @@ def main() -> int:
         help="Deploy an existing build (use --build-id or latest built)",
     )
     parser.add_argument("--build-id", help="Model build UUID for --deploy-only")
+    parser.add_argument(
+        "--recreate-model",
+        action="store_true",
+        help="Delete existing model by name and register a new one before build (fixes buildModelNotFound)",
+    )
     parser.add_argument("--legacy-engine", action="store_true", help="Use kernel=python3 on builds")
     parser.add_argument("--ca-cert", default=os.environ.get("CML_CA_CERT", ""))
     args = parser.parse_args()
+    if args.recreate_model and args.deploy_only:
+        print("--recreate-model cannot be used with --deploy-only", file=sys.stderr)
+        return 2
 
     if not args.api_key:
         print("Set CML_API_KEY or pass --api-key", file=sys.stderr)
@@ -563,6 +598,14 @@ def main() -> int:
             f"  api file_path={build_req_preview.get('filePath')} "
             f"build_script_path={build_req_preview.get('buildScriptPath')}"
         )
+
+        if args.recreate_model and not args.deploy_only:
+            if name in existing_by_name:
+                old_id = str(_get_field(existing_by_name[name], "id", "Id"))
+                print(f"  --recreate-model: deleting {name!r} id={old_id}")
+                if not args.dry_run:
+                    _delete_model(base, token, pid, old_id, ca_cert=ca)
+                existing_by_name.pop(name, None)
 
         if args.deploy_only:
             if name not in existing_by_name:
