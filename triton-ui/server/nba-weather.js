@@ -13,6 +13,20 @@ function artifactsRoot() {
   return path.join(REPO_ROOT, "cai-workbench/next-best-action/artifacts/nba");
 }
 
+const THEATER_FIXTURE_PATH = path.join(
+  REPO_ROOT,
+  "cai-workbench/next-best-action/data/env_fixtures/baltic_weather_map_theater.json"
+);
+
+function loadTheaterFallbackMap() {
+  if (!fs.existsSync(THEATER_FIXTURE_PATH)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(THEATER_FIXTURE_PATH, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 function newestWeatherMapInArtifacts() {
   const root = artifactsRoot();
   if (!fs.existsSync(root)) return null;
@@ -40,9 +54,16 @@ function newestWeatherMapInArtifacts() {
 }
 
 export async function loadCurrentWeatherMap(lat = 55.0, lon = 17.0) {
-  const fromArtifacts = newestWeatherMapInArtifacts();
-  if (fromArtifacts) {
-    return { ok: true, source: "artifacts-latest", map: fromArtifacts };
+  const skipArtifacts = String(process.env.NBA_WEATHER_MAP_SKIP_ARTIFACTS ?? "")
+    .trim()
+    .toLowerCase();
+  const useArtifacts = !["1", "true", "yes", "on"].includes(skipArtifacts);
+
+  if (useArtifacts) {
+    const fromArtifacts = newestWeatherMapInArtifacts();
+    if (fromArtifacts) {
+      return { ok: true, source: "artifacts-latest", map: fromArtifacts };
+    }
   }
 
   const base = String(process.env.NBA_DWD_ICON_BASE_URL ?? "").trim().replace(/\/$/, "");
@@ -68,9 +89,18 @@ export async function loadCurrentWeatherMap(lat = 55.0, lon = 17.0) {
     }
   }
 
+  const theater = loadTheaterFallbackMap();
+  if (theater) {
+    return {
+      ok: true,
+      source: "theater-fallback",
+      map: { ...theater, reference_point: { lat, lon } },
+    };
+  }
+
   return {
     ok: true,
-    source: "sample",
+    source: "sample-adlergrund",
     map: { ...weatherMapSample, reference_point: { lat, lon } },
   };
 }
