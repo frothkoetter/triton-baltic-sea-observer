@@ -112,6 +112,18 @@ def _ensure_model(
     return mid
 
 
+def _path_under_model_root(path: str, model_root: str) -> str:
+    """API file_path / build_script_path are relative to model_root_dir when set."""
+    path = path.strip().replace("\\", "/")
+    root = model_root.strip().rstrip("/")
+    if path == root:
+        return "."
+    prefix = f"{root}/"
+    if path.startswith(prefix):
+        return path[len(prefix) :]
+    return path
+
+
 def _validate_model_spec(spec: dict[str, Any]) -> None:
     name = spec.get("name", "?")
     for key in ("name", "file_path", "function_name", "model_root_dir", "build_script_path"):
@@ -129,10 +141,10 @@ def _build_body(
     runtime_identifier: str | None,
 ) -> dict[str, Any]:
     _validate_model_spec(spec)
-    file_path = str(spec["file_path"])
-    function_name = str(spec["function_name"])
     model_root = str(spec["model_root_dir"]).strip().rstrip("/")
-    build_script = str(spec["build_script_path"]).strip()
+    file_path = _path_under_model_root(str(spec["file_path"]), model_root)
+    build_script = _path_under_model_root(str(spec["build_script_path"]), model_root)
+    function_name = str(spec["function_name"])
     body: dict[str, Any] = {
         "filePath": file_path,
         "file_path": file_path,
@@ -389,7 +401,10 @@ def main() -> int:
             spec, defaults, runtime_identifier=runtime if uses_runtime else None
         )
         print(f"  model_root_dir={build_req_preview.get('modelRootDir')}")
-        print(f"  build_script_path={build_req_preview.get('buildScriptPath')}")
+        print(
+            f"  api file_path={build_req_preview.get('filePath')} "
+            f"build_script_path={build_req_preview.get('buildScriptPath')}"
+        )
 
         model_id = _ensure_model(
             base, token, pid, spec, existing_by_name, ca_cert=ca, dry_run=args.dry_run

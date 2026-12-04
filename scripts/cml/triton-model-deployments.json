@@ -13,19 +13,19 @@
     {
       "name": "classify_vessel",
       "description": "LiDAR vessel-type classifier (classify.py → classify, S3 LAS input)",
-      "file_path": "cai-workbench/lidar-vessel-classifier/classify.py",
+      "file_path": "classify.py",
       "function_name": "classify",
       "model_root_dir": "cai-workbench/lidar-vessel-classifier",
-      "build_script_path": "cai-workbench/lidar-vessel-classifier/cdsw-build.sh",
+      "build_script_path": "cdsw-build.sh",
       "comment": "lidar-vessel-classifier bundled model.pkl (pip install via cdsw-build.sh)"
     },
     {
       "name": "predict_das_object",
       "description": "DAS cable threat classifier (predict.py → predict, 11 classes)",
-      "file_path": "cai-workbench/das-cable-classifier/predict.py",
+      "file_path": "predict.py",
       "function_name": "predict",
       "model_root_dir": "cai-workbench/das-cable-classifier",
-      "build_script_path": "cai-workbench/das-cable-classifier/cdsw-build.sh",
+      "build_script_path": "cdsw-build.sh",
       "comment": "das-cable-classifier bundled model.pkl (pip install via cdsw-build.sh)"
     }
   ]
