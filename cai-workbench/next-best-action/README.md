@@ -26,6 +26,56 @@ Fixtures: `data/sap_readiness_sample.json`, `data/sap_capability_map.json`. Trin
 
 **Wichtig:** Logs mit `Cell In[…]`, `ipykernel_launcher.py`, oder `-f …kernel….json` ⇒ Job startet den **Jupyter-Kernel**, nicht ein Batch-Skript. Preferred: **`bash run-from-session.sh`**. Wenn CML nur „Python file“ erlaubt: `python3 entry.py` — nicht Notebook-Zellen. (Ab `main`: Jupyter-`-f`-Args werden ignoriert.)
 
+## CMEMS Baltic triple-product mapping
+
+PHY + WAV + BGC für vollständige Ozean-Gates: siehe [`docs/TRITON_CMEMS_BALTIC_MAPPING.md`](./docs/TRITON_CMEMS_BALTIC_MAPPING.md) und `src/cmems_baltic.py`. Gateway: `GET …/subset/baltic?products=phy,wav,bgc`.
+
+**Live-Test (optional, nicht in CI):**
+
+```bash
+pip install -r requirements-cmems-live.txt
+export COPERNICUSMARINE_SERVICE_USERNAME='…'
+export COPERNICUSMARINE_SERVICE_PASSWORD='…'
+python3 -m unittest tests.test_cmems_live -v
+python3 -m unittest tests.test_nba_live_cmems -v   # NBA Phase 1 + Physics-Gates mit Live-Ozean
+```
+
+Ohne Env-Variablen werden die Live-Tests übersprungen (`src/cmems_live_probe.py`).
+
+```bash
+export NBA_ENV_PROVIDER=cmems-direct
+export NBA_CMEMS_DIRECT=1
+export NBA_ENV_FIXTURE_FALLBACK=0
+export COPERNICUSMARINE_SERVICE_USERNAME='…'
+export COPERNICUSMARINE_SERVICE_PASSWORD='…'
+python3 run_nba.py --demo-greifswald --offline --phase 1
+```
+
+## Physics gate (CMEMS + DWD ICON)
+
+Deterministic **Umwelt-Gate** vor der COA-Matrix: `src/env_provider.py` (product `BALTICSEA_ANALYSISFORECAST_PHY_003_006`), `physics_gates.py`, Halokline/AN/SSQ-955 in `env_gates.py`, Satelliten-Tasking in `satellite_tasking.py`, Betriebskostensätze in `data/bundeswehr_cost_rates.json`, UNCLOS/MC-362-Sperren in `operational_restrictions.py` + `rules_playbook.json`.
+
+| Env | Bedeutung |
+|-----|-----------|
+| `NBA_ENV_PROVIDER=stub` | Nur `alert.payload` (Legacy) |
+| `fixture` | `data/env_fixtures/greifswald_adlergrund.json` für Adlergrund |
+| `cmems+icon` / `live` | HTTP-Gateways (`NBA_CMEMS_API_URL`, `NBA_DWD_ICON_BASE_URL`) mit Fixture-Fallback |
+| `cmems-direct` / `NBA_CMEMS_DIRECT=1` | Live-Ozean via `copernicusmarine` (Env-Credentials), ohne Gateway |
+
+**Wetterkarten:** `NBA_WEATHER_MAP_ENABLED=1` lädt ICON-Raster · **Lagebild**-Layer „DWD ICON Wetter“ via `GET /api/nba/weather-map/current`: Live `/v1/dwd-icon/map` → Standard-Fallback **`baltic_weather_map_theater.json`** (~1525 Zellen, **⅓°**-Gitter 53.5–61.5°N / 10–30°E; `python3 scripts/generate_baltic_weather_theater_fixture.py`). Pro Incident: `weather_map.json` im NBA-Artefakt, sonst dasselbe Theater-Fixture. merged Punktwerte in `EnvironmentContext`, Theater-Aggregate in `evaluate_gates` + `weather_scoring.py`.
+
+```bash
+export NBA_ENV_PROVIDER=fixture
+python3 run_nba.py --demo-greifswald --phase 1
+# audit.json → physics_gates.environment_provenance, acoustic_halocline, satellite_tasking
+```
+
+**E2E (COA A–D + Blue/Red-Simulation, offline):**
+
+```bash
+python3 -m unittest tests.test_nba_e2e_coa_red_blue -v
+```
+
 ## Quickstart
 
 CML: `CDSW_WORKING_DIRECTORY` may be empty — use script path or `/home/cdsw`:

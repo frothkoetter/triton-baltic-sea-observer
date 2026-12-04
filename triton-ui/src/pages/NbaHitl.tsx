@@ -9,6 +9,7 @@ import {
 } from "../api";
 import { NbaDecisionRecorder } from "../components/NbaDecisionRecorder";
 import { NbaRuleCitationButton } from "../components/NbaRuleCitation";
+import { NbaWeatherMapPanel } from "../components/NbaWeatherMapPanel";
 import type { NbaDecisionRecord } from "../lib/nba-decision";
 import { parseCoaDetail } from "../lib/nba-decision";
 import { fetchJson } from "../api";
@@ -233,6 +234,8 @@ export function NbaHitlPage() {
                   {detail.latitude?.toFixed(4)}, {detail.longitude?.toFixed(4)}
                 </dd>
               </dl>
+
+              {selected ? <NbaWeatherMapPanel flowUuid={selected} /> : null}
 
               {ruleCitations.length > 0 && (
                 <div className="nba-grounding-bar">
