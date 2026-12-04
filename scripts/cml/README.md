@@ -84,6 +84,15 @@ API flow: `POST …/models` → `POST …/models/{id}/builds` → `POST …/mode
 
 If deployment logs show `ModuleNotFoundError: joblib`, the build did not run `pip install` — **rebuild** after `git pull` (or set UI build script to `cai-workbench/lidar-vessel-classifier/cdsw-build.sh`).
 
+If **build** succeeds but **POST …/deployments** returns HTTP 500 `context deadline exceeded`, the workbench internal deploy call timed out — retry deploy without rebuilding:
+
+```bash
+python3 scripts/cml/deploy_models.py --project triton --only classify_vessel \
+  --deploy-only --build-id '<build-uuid-from-log>'
+```
+
+Or use the latest `built` build: `--deploy-only` (omit `--build-id`). Use `--build-only` to stop after a successful build.
+
 See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
 
 ## Applications via API (`triton-ui`)

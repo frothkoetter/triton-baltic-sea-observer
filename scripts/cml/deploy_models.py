@@ -239,6 +239,75 @@ def _deployment_body(spec: dict[str, Any], defaults: dict[str, Any]) -> dict[str
     return body
 
 
+def _list_model_builds(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    *,
+    ca_cert: str | None,
+) -> list[dict[str, Any]]:
+    builds: list[dict[str, Any]] = []
+    page_token: str | None = None
+    while True:
+        params: dict[str, str] = {"pageSize": "50", "sort": "-created_at"}
+        if page_token:
+            params["pageToken"] = page_token
+        url = (
+            f"{base}/api/v2/projects/{project_id}/models/{model_id}/builds?"
+            f"{urllib.parse.urlencode(params)}"
+        )
+        payload = http_json("GET", url, token, ca_cert=ca_cert)
+        batch = payload.get("builds") if isinstance(payload, dict) else None
+        if batch:
+            builds.extend(batch)
+        page_token = payload.get("nextPageToken") or payload.get("next_page_token")
+        if not page_token:
+            break
+    return builds
+
+
+def _list_deployments_for_build(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    build_id: str,
+    *,
+    ca_cert: str | None,
+) -> list[dict[str, Any]]:
+    deployments: list[dict[str, Any]] = []
+    page_token: str | None = None
+    while True:
+        params: dict[str, str] = {"pageSize": "50"}
+        if page_token:
+            params["pageToken"] = page_token
+        url = (
+            f"{base}/api/v2/projects/{project_id}/models/{model_id}/builds/{build_id}/deployments?"
+            f"{urllib.parse.urlencode(params)}"
+        )
+        payload = http_json("GET", url, token, ca_cert=ca_cert)
+        batch = payload.get("deployments") if isinstance(payload, dict) else None
+        if batch:
+            deployments.extend(batch)
+        page_token = payload.get("nextPageToken") or payload.get("next_page_token")
+        if not page_token:
+            break
+    return deployments
+
+
+def _pick_built_build_id(
+    builds: list[dict[str, Any]], *, explicit: str | None
+) -> str | None:
+    if explicit:
+        return explicit
+    ok = {"built", "succeeded"}
+    for b in builds:
+        if _status(b) in ok:
+            return str(_get_field(b, "id", "Id"))
+    return None
+
+
 def _create_deployment(
     base: str,
     token: str,
@@ -248,11 +317,37 @@ def _create_deployment(
     body: dict[str, Any],
     *,
     ca_cert: str | None,
+    retries: int = 3,
 ) -> dict[str, Any]:
     url = (
         f"{base}/api/v2/projects/{project_id}/models/{model_id}/builds/{build_id}/deployments"
     )
-    return http_json("POST", url, token, body or {}, ca_cert=ca_cert)
+    last_exc: RuntimeError | None = None
+    for attempt in range(max(1, retries)):
+        try:
+            return http_json("POST", url, token, body or {}, ca_cert=ca_cert, timeout=300)
+        except RuntimeError as exc:
+            last_exc = exc
+            msg = str(exc)
+            transient = "HTTP 500" in msg and (
+                "deadline exceeded" in msg.lower() or "failed to forward" in msg.lower()
+            )
+            existing = _list_deployments_for_build(
+                base, token, project_id, model_id, build_id, ca_cert=ca_cert
+            )
+            if existing:
+                print("  deployment already exists after API error — reusing")
+                return existing[0]
+            if not transient or attempt >= retries - 1:
+                raise
+            wait = 45 * (attempt + 1)
+            print(
+                f"  deploy API overloaded (server timeout) — retry in {wait}s "
+                f"({attempt + 2}/{retries})"
+            )
+            time.sleep(wait)
+    assert last_exc is not None
+    raise last_exc
 
 
 def _get_deployment(
@@ -328,6 +423,17 @@ def main() -> int:
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-wait", action="store_true", help="Do not poll build/deploy status")
+    parser.add_argument(
+        "--build-only",
+        action="store_true",
+        help="Stop after model build succeeds (skip deployment POST)",
+    )
+    parser.add_argument(
+        "--deploy-only",
+        action="store_true",
+        help="Deploy an existing build (use --build-id or latest built)",
+    )
+    parser.add_argument("--build-id", help="Model build UUID for --deploy-only")
     parser.add_argument("--legacy-engine", action="store_true", help="Use kernel=python3 on builds")
     parser.add_argument("--ca-cert", default=os.environ.get("CML_CA_CERT", ""))
     args = parser.parse_args()
@@ -406,31 +512,50 @@ def main() -> int:
             f"build_script_path={build_req_preview.get('buildScriptPath')}"
         )
 
-        model_id = _ensure_model(
-            base, token, pid, spec, existing_by_name, ca_cert=ca, dry_run=args.dry_run
-        )
+        if args.deploy_only:
+            if name not in existing_by_name:
+                print(f"  skip — no model {name!r} (create a build first)", file=sys.stderr)
+                continue
+            model_id = str(_get_field(existing_by_name[name], "id", "Id"))
+        else:
+            model_id = _ensure_model(
+                base, token, pid, spec, existing_by_name, ca_cert=ca, dry_run=args.dry_run
+            )
         build_req = _build_body(spec, defaults, runtime_identifier=runtime if uses_runtime else None)
         if args.dry_run:
             print(f"  dry-run build {json.dumps(build_req, ensure_ascii=False)}")
             print(f"  dry-run deploy cpu={defaults.get('cpu')} memory={defaults.get('memory')}")
             continue
 
-        build = _create_build(base, token, pid, model_id, build_req, ca_cert=ca)
-        build_id = str(_get_field(build, "id", "Id") or "?")
-        print(f"  started build id={build_id} status={_status(build) or '?'}")
+        build_id: str | None = None
+        if args.deploy_only:
+            builds = _list_model_builds(base, token, pid, model_id, ca_cert=ca)
+            build_id = _pick_built_build_id(builds, explicit=args.build_id)
+            if not build_id:
+                print("  no built model build found — pass --build-id", file=sys.stderr)
+                return 2
+            print(f"  deploy-only build id={build_id}")
+        else:
+            build = _create_build(base, token, pid, model_id, build_req, ca_cert=ca)
+            build_id = str(_get_field(build, "id", "Id") or "?")
+            print(f"  started build id={build_id} status={_status(build) or '?'}")
 
-        if not args.skip_wait:
-            build = _wait_build(
-                base,
-                token,
-                pid,
-                model_id,
-                build_id,
-                ca_cert=ca,
-                poll_seconds=build_poll,
-                timeout_seconds=build_timeout,
-            )
-            print(f"  build finished status={_status(build)}")
+            if not args.skip_wait:
+                build = _wait_build(
+                    base,
+                    token,
+                    pid,
+                    model_id,
+                    build_id,
+                    ca_cert=ca,
+                    poll_seconds=build_poll,
+                    timeout_seconds=build_timeout,
+                )
+                print(f"  build finished status={_status(build)}")
+
+        if args.build_only:
+            print("  build-only — skip deployment")
+            continue
 
         dep_body = _deployment_body(spec, defaults)
         dep = _create_deployment(base, token, pid, model_id, build_id, dep_body, ca_cert=ca)
