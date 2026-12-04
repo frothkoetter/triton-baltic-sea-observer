@@ -2,7 +2,24 @@
   "version": "2026-11",
   "references": [
     "MC 362/2 Collective OPSEC",
-    "UNCLOS Art. 19/25 innocent passage (indicative)"
+    "UNCLOS Art. 19/25 innocent passage (indicative)",
+    "UNCLOS Art. 56 EEZ coastal state rights (indicative)",
+    "MC 362/1 NATO media and imagery policy (indicative)"
+  ],
+  "collection_restrictions": [
+    {
+      "id": "MC362_OPTICAL_SAT_SENSITIVE_EEZ",
+      "alert_types": ["rus_fleet_proximity", "gps_jammer", "*"],
+      "message": "MC 362/2: defer optical satellite tasking in sensitive EEZ until national PAO clearance.",
+      "disallow_coa_flags": ["requires_optical_eo"],
+      "block_optical_sat_in_sensitive_eez": true
+    },
+    {
+      "id": "UNCLOS_HEAVY_SURFACE_INNOCENT_PASSAGE",
+      "alert_types": ["rus_fleet_proximity"],
+      "message": "UNCLOS Art. 19: heavy surface + EO may not qualify as innocent passage without ROE gate.",
+      "disallow_coa_flags": ["requires_heavy_surface"]
+    }
   ],
   "alert_rules": [
     {
