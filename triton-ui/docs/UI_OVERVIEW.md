@@ -1,6 +1,6 @@
 # Triton NATO UI — data & main views
 
-The app is a single-page application (`#hash` routes) backed by **Express** (`server/index.js`) and warehouse bridges (**Trino** preferred, **Impala** fallback, **embedded sample** when offline). Status bar: **DATA FEED OK** vs **SAMPLE DATA** (`GET /api/health`).
+The app is a single-page application (`#hash` routes) backed by **Express** (`server/index.js`) and warehouse bridges (**Trino** preferred, **Impala** fallback, **embedded sample** when offline). Status bar: **DATA FEED OK** vs **SAMPLE DATA** (`GET /api/health`), plus **Data Quality** score from CML contract artifacts (`GET /api/data-quality`).
 
 ![Main views overview](./images/ui-main-views-overview.svg)
 
@@ -44,6 +44,7 @@ Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Overr
 
 | KPI | Warehouse | Meaning |
 |-----|-----------|---------|
+| Data Quality | `GET /api/data-quality` | UC1/UC2 contract score (%); CML `data-contract-dq/artifacts/latest_*.json` or demo bundle |
 | Flotte | `german_navy_fleet` | Registered DE naval units (count) |
 | Personal | `german_navy_fleet` | Sum of crew strengths |
 | Surveillance | `marine_surveillance_reports` | STANAG situation reports (SITREP, POSREP, **SOCINT/INTREP**, …) + `marine_messages` view |
@@ -58,7 +59,7 @@ Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Overr
 | DEU / RUS Fleet | `/api/fleet-positions` | `german_navy_fleet` + `rus_fleet` positions |
 | AIS Outliers | `/api/vessel-outliers` | `vessel_outliers` (Trino detection job) |
 | GPS jammer | `/api/gps-jammer-events` | `gps_jammer_events` (NiFi GpsJammer) · fallback `lagebild` `GPS_Jammer` |
-| SOCMINT | `/api/socmint/feed` | `social_media_messages`, `threat_hot_tiles`, `socmint_tile_sketches`, `gps_jammer_events` (overlay) · map + Bing zoom-11 tiles |
+| SOCMINT | `/api/socmint/feed` | `social_media_messages`, `threat_hot_tiles`, `socmint_tile_sketches`, `gps_jammer_events` (overlay) · Bing zoom-11 tiles **coastal/maritime only** (no inland grid) |
 | Route tracks 24h · Zeitachse | `/api/position-tracks` | `ais_events_ice`, DE/RUS fleet history; max 10 objects, time slider; Trino via `trino-bridge.py` respects SQL `LIMIT` (cap `TRINO_MAX_ROWS`, default 25000) |
 | AIS Outliers (Analysen) | `/api/analyses/vessel-outlier-analytics` | `vessel_outliers` 24h — KPI, Typ/Severity, hourly, Tabelle |
 | Restricted Areas | `/api/observation-areas` | Tier-A `observation_areas` (EMODnet military) |

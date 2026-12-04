@@ -12,6 +12,7 @@ Configure **CML Scheduled Jobs** for **UC1** (Situation awareness / SITREP) and 
 | Project env template | [`scripts/cml/triton-project.env.example`](../scripts/cml/triton-project.env.example) |
 | Apply env via API | [`scripts/cml/set_project_environment.py`](../scripts/cml/set_project_environment.py) |
 | UC2 Phase 8 ops | [`next-best-action/docs/CML_PHASE8_RUNBOOK.md`](next-best-action/docs/CML_PHASE8_RUNBOOK.md) |
+| Data contract DQ (UC1/UC2, no Airflow) | [`data-contract-dq/README.md`](data-contract-dq/README.md) |
 
 ---
 
@@ -25,7 +26,8 @@ Configure **CML Scheduled Jobs** for **UC1** (Situation awareness / SITREP) and 
    `bash cai-workbench/situation-awareness/cdsw-build.sh`  
    (installs **fpdf2** — import name `fpdf` — required for NATO SITREP PDFs)
    `bash cai-workbench/next-best-action/cdsw-build.sh`  
-   `bash cai-workbench/trino-jobs/cdsw-build.sh`
+   `bash cai-workbench/trino-jobs/cdsw-build.sh`  
+   `bash cai-workbench/data-contract-dq/cdsw-build.sh`
 
 ---
 
@@ -63,8 +65,10 @@ Use **`triton-trino`** in `TRINO_JDBC_URL` and `LAGEBILD_TRINO_HOST`. Mirror `LA
 | `45 * * * *` | `cai-workbench/trino-jobs/cml_job.py` | `TRINO_JOB=outliers` | `vessel_outliers`, threat tile sketches |
 | `50 * * * *` | same | `TRINO_JOB=socmint_sketch` | SOCMINT trust MERGE (after Step 9 sketches) |
 | `55 * * * *` (weekly / after DDL) | same | `TRINO_JOB=lagebild_views` | refresh `lagebild` / `lagebild_all_events` |
-| `0 * * * *` | `cai-workbench/situation-awareness/cml_job.py` | — | **UC1** hourly SITREP |
-| `5 * * * *` | `cai-workbench/next-best-action/cml_job.py` | — | **UC2** alert detection + NBA pipeline |
+| `58 * * * *` | `cai-workbench/data-contract-dq/cml_job.py` | `DQ_PROFILE=uc1` | **UC1** data contract checks (Trino; optional Spark) |
+| `0 * * * *` | `cai-workbench/situation-awareness/cml_job.py` | `DQ_CONTRACT_GATE=1` *(optional)* | **UC1** hourly SITREP |
+| `4 * * * *` | `cai-workbench/data-contract-dq/cml_job.py` | `DQ_PROFILE=uc2` | **UC2** data contract checks |
+| `5 * * * *` | `cai-workbench/next-best-action/cml_job.py` | `DQ_CONTRACT_GATE=1` *(optional)* | **UC2** alert detection + NBA pipeline |
 
 Run **outliers** (and optionally **socmint_sketch**) before **UC1** so `lagebild` / SITREP see outliers and corroborated SOCMINT. UC1 SQL always includes **`Data_Source='SocialMedia'`** (defense.social_media_messages) alongside harbour-scoped rows; the SITREP prompt has a dedicated **SOCMINT / Information Environment** section.
 

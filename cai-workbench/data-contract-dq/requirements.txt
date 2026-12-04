@@ -1,0 +1,2 @@
+trino>=0.328.0
+pyspark>=3.4.0; python_version < "3.13"

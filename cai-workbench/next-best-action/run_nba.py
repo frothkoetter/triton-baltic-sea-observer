@@ -147,6 +147,14 @@ def main() -> int:
     )
     args, _unknown = parser.parse_known_args(_filter_kernel_argv())
 
+    from dq_gate_hook import require_uc2_contract
+
+    try:
+        require_uc2_contract()
+    except Exception as exc:
+        print(f"UC2 data-contract gate: {exc}", file=sys.stderr)
+        return 3
+
     if args.demo_greifswald:
         os.environ["NBA_DEMO_GREIFSWALD"] = "1"
     if args.no_demo:

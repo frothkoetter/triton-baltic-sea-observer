@@ -12,6 +12,9 @@ import { NbaRuleCitationButton } from "../components/NbaRuleCitation";
 import { NbaWeatherMapPanel } from "../components/NbaWeatherMapPanel";
 import type { NbaDecisionRecord } from "../lib/nba-decision";
 import { parseCoaDetail } from "../lib/nba-decision";
+import { fetchJson } from "../api";
+import type { DataQualitySummary, DqProfileScore } from "../lib/dq-score";
+import { dqScoreClass } from "../lib/dq-score";
 
 function formatIncidentTime(raw: string | undefined | null): string {
   if (!raw) return "—";
@@ -46,6 +49,7 @@ export function NbaHitlPage() {
   const [govUrl, setGovUrl] = useState<string | null>(null);
   const [semUrl, setSemUrl] = useState<string | null>(null);
   const [coaSource, setCoaSource] = useState<string>("");
+  const [uc2Dq, setUc2Dq] = useState<DqProfileScore | null>(null);
 
   const NBA_FLOW_STORAGE = "triton_nba_selected_flow";
 
@@ -70,6 +74,13 @@ export function NbaHitlPage() {
   useEffect(() => {
     void loadIncidents();
   }, [loadIncidents]);
+
+  useEffect(() => {
+    void (async () => {
+      const res = await fetchJson<DataQualitySummary>("/api/data-quality");
+      setUc2Dq(res.profiles?.uc2 ?? null);
+    })();
+  }, []);
 
   useEffect(() => {
     const fromMap = sessionStorage.getItem(NBA_FLOW_STORAGE);
@@ -124,6 +135,15 @@ export function NbaHitlPage() {
         <p className="text-muted">
           Data: <strong>{source}</strong> · Trino <code>nba_incidents</code> / <code>nba_coa_runs</code> ·
           artifacts <code>decision_record.json</code>
+          {uc2Dq?.score != null ? (
+            <>
+              {" "}
+              · UC2 DQ{" "}
+              <span className={dqScoreClass(uc2Dq.score)} title={uc2Dq.contract_id ?? undefined}>
+                {Math.round(uc2Dq.score)}%
+              </span>
+            </>
+          ) : null}
         </p>
       </header>
 

@@ -331,6 +331,42 @@ a {
   color: var(--status-hostile);
 }
 
+.dq-score-compact .dq-score-split {
+  opacity: 0.85;
+}
+
+.dq-score-demo {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.dq-score-panel {
+  max-width: 280px;
+  margin-bottom: 12px;
+}
+
+.dq-score-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.dq-score-value {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dq-score-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.kpi-dq .kpi-hint {
+  font-size: 10px;
+}
+
 .panel {
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);

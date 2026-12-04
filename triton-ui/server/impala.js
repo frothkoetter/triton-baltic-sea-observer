@@ -18,6 +18,7 @@ import { shortenSanctionReason } from "./sanction-text.js";
 import { getEffectiveDataMode, shouldUseSampleData } from "./data-mode.js";
 import { normalizeDasSegment } from "./das-segment.js";
 import { normalizeAisFilterObject } from "./ais-filters.js";
+import { filterCoastalTileRows } from "./coastal-tile-filter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BRIDGE = path.join(__dirname, "impala-bridge.py");
@@ -1042,12 +1043,14 @@ export async function getSocmintFeed() {
     gpsJammer.source === "sample"
       ? "sample"
       : messages.source ?? threat.source ?? density.source ?? gpsJammer.source ?? "unknown";
+  const threatRows = filterCoastalTileRows(threat.rows ?? []);
+  const densityRows = filterCoastalTileRows(density.rows ?? []);
   return {
     ok: messages.ok || threat.ok || density.ok || gpsJammer.ok,
     source,
     messages: messages.rows ?? [],
-    threatTiles: threat.rows ?? [],
-    densityTiles: density.rows ?? [],
+    threatTiles: threatRows,
+    densityTiles: densityRows,
     gpsJammerEvents: gpsJammer.rows ?? [],
     gpsJammerSource: gpsJammer.source ?? "unknown",
     fallbackReason: messages.fallbackReason ?? threat.fallbackReason,
