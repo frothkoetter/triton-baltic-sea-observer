@@ -32,11 +32,23 @@ type TtydAskResponse = {
   sql_validation?: { ok?: boolean; warnings?: string[] };
   kg_compare?: { overlap_count?: number; tables_in_both?: string[] };
   agents?: {
-    ontology_mapper?: { kdm_classes?: string[]; kg_query_id?: string; reasoning_de?: string };
+    ontology_mapper?: {
+      kdm_classes?: string[];
+      kg_query_id?: string;
+      reasoning_de?: string;
+      intent_source?: string;
+      mapping_plan?: {
+        joins?: { id: string; from?: string; to?: string }[];
+        filters?: { key: string; value: unknown }[];
+        spatial?: { harbour_name?: string; radius_m?: number };
+        sql_mode?: string;
+      };
+    };
     sql_executor?: {
       ok?: boolean;
       sql?: string;
       source?: string;
+      execution_mode?: string;
       row_count?: number;
       columns?: string[];
       rows?: Record<string, unknown>[];
@@ -69,7 +81,24 @@ function AssistantCard({ payload }: { payload: TtydAskResponse }) {
         </ul>
         <p className="text-muted" style={{ fontSize: 10 }}>
           KG overlap: {payload.kg_compare?.overlap_count ?? 0}
+          {mapper?.intent_source ? ` · Intent: ${mapper.intent_source}` : ""}
+          {mapper?.mapping_plan?.sql_mode ? ` · ${mapper.mapping_plan.sql_mode}` : ""}
         </p>
+        {mapper?.mapping_plan?.spatial ? (
+          <p className="text-muted" style={{ fontSize: 10 }}>
+            Räumlich: Hafen {mapper.mapping_plan.spatial.harbour_name}, Radius{" "}
+            {mapper.mapping_plan.spatial.radius_m} m
+          </p>
+        ) : null}
+        {(mapper?.mapping_plan?.joins ?? []).length > 0 ? (
+          <ul className="dsc-bindings" style={{ fontSize: 10 }}>
+            {mapper!.mapping_plan!.joins!.map((j) => (
+              <li key={j.id}>
+                Join <span className="mono">{j.id}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {payload.semantica_mcp ? (
           <p className="text-muted" style={{ fontSize: 10 }}>
             Semantica MCP:{" "}
@@ -80,7 +109,8 @@ function AssistantCard({ payload }: { payload: TtydAskResponse }) {
       </details>
       <details open className="dsc-step">
         <summary>
-          2 · SQL (validiert{" "}
+          2 · SQL ({sql?.execution_mode === "dynamic_ontology_sql" ? "dynamisch" : "allowlisted"},{" "}
+          validiert{" "}
           {payload.sql_validation?.ok ? "✓" : payload.sql_validation?.warnings?.length ? "!" : "—"})
         </summary>
         {!payload.sql_validation?.ok && payload.sql_validation?.warnings?.length ? (

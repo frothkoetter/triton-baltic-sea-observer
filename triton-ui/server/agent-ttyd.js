@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSemanticaKgGraph, getKgSqlQuery, listKgSqlQueries } from "./agent-kg.js";
+import { loadOntologyBundle } from "./agent-ttyd-ontology-config.js";
+import { enrichMappingPlan, parseQuerySlots } from "./agent-ttyd-compose-sql.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = process.env.TRITON_REPO_ROOT
@@ -53,7 +55,73 @@ export function resolveGoldenExample(text) {
   return { ok: true, example: best, score: bestScore };
 }
 
-export function buildMappingPlan(example) {
+/** When no golden example matches, score KDM classes + NL slots (ontology-first path). */
+export function resolveByOntologyClasses(text) {
+  const bundle = loadOntologyBundle();
+  const kdm = bundle.kdm.classes?.length ? bundle.kdm : readKdm();
+  const hay = norm(text);
+  const slots = parseQuerySlots(text, bundle.thresholds);
+  const scored = [];
+
+  for (const cls of kdm.classes || []) {
+    let score = 0;
+    const label = norm(cls.label || "");
+    const id = norm(cls.class_id || "");
+    if (label && hay.includes(label.replace(/\s+/g, " "))) score += 3;
+    if (id && hay.includes(id.toLowerCase())) score += 2;
+    for (const hint of cls.filter_hints || []) {
+      if (hay.includes(norm(hint))) score += 1;
+    }
+    if (score > 0) scored.push({ class_id: cls.class_id, score });
+  }
+
+  if (slots.harbour_name || /\bhafen\b|\bport\b|\bnahe\b|\blichung\b|\bvicinity\b/.test(hay)) {
+    scored.push({ class_id: "PortFacility", score: 4 });
+    scored.push({ class_id: "AISTrackReport", score: 3 });
+    scored.push({ class_id: "MaritimePlatform", score: 3 });
+  }
+  if (slots.lagebild) scored.push({ class_id: "SituationPictureEntry", score: 5 });
+  if (slots.gps_jamming) scored.push({ class_id: "GPSElectronicWarfareIndicator", score: 5 });
+  if (slots.area_violation) {
+    scored.push({ class_id: "AreaViolationEvent", score: 4 });
+    scored.push({ class_id: "SurveillanceArea", score: 2 });
+  }
+  if (slots.sanctioned) scored.push({ class_id: "SanctionedMaritimePlatform", score: 5 });
+
+  const byClass = new Map();
+  for (const s of scored) {
+    byClass.set(s.class_id, Math.max(byClass.get(s.class_id) ?? 0, s.score));
+  }
+  const classIds = [...byClass.entries()]
+    .filter(([, sc]) => sc >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .map(([c]) => c);
+
+  if (classIds.length === 0) {
+    return { ok: false, error: "No ontology class matched", score: 0, slots };
+  }
+
+  const example = {
+    id: "dynamic_ontology_intent",
+    classes: classIds,
+    kg_query_id: null,
+    description_de: `Dynamisches Mapping (${classIds.join(", ")})${slots.harbour_name ? ` · Hafen ${slots.harbour_name}` : ""}`,
+    prompts: [],
+    dynamic: true,
+  };
+  return { ok: true, example, score: classIds.length + 3, slots, source: "ontology_class_scoring" };
+}
+
+/** Golden example first, else ontology class scoring for dynamic SQL. */
+export function resolveOntologyIntent(text) {
+  const golden = resolveGoldenExample(text);
+  if (golden.ok) return { ...golden, source: "golden_example" };
+  const ont = resolveByOntologyClasses(text);
+  if (ont.ok) return ont;
+  return golden.ok ? golden : ont;
+}
+
+export function buildMappingPlan(example, options = {}) {
   const kdm = readKdm();
   const byId = new Map((kdm.classes || []).map((c) => [c.class_id, c]));
   const classes = (example.classes || []).map((id) => byId.get(id)).filter(Boolean);
@@ -66,7 +134,7 @@ export function buildMappingPlan(example) {
     if (c.position_via?.table) tables.add(c.position_via.table);
     if (c.preferred_view) views.add(c.preferred_view);
   }
-  return {
+  const base = {
     schema: "triton-mapping-plan/1",
     example_id: example.id,
     description_de: example.description_de,
@@ -83,6 +151,13 @@ export function buildMappingPlan(example) {
       note: c.note ?? c.position_via?.note ?? null,
     })),
   };
+
+  if (options.text || example.dynamic) {
+    const bundle = loadOntologyBundle();
+    const slots = options.slots || parseQuerySlots(options.text ?? "", bundle.thresholds);
+    return enrichMappingPlan(base, example.classes, slots, bundle);
+  }
+  return base;
 }
 
 const KDM_TO_ENTITY = {

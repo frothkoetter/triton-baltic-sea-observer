@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseQuerySlots, tryComposeDynamicSql, enrichMappingPlan } from "./agent-ttyd-compose-sql.js";
+import { resolveOntologyIntent } from "./agent-ttyd.js";
+import { loadOntologyBundle } from "./agent-ttyd-ontology-config.js";
+
+test("parseQuerySlots civilian 20km Kiel", () => {
+  const bundle = loadOntologyBundle();
+  const slots = parseQuerySlots("Anzahl der zivilen Schiffe in der Nähe von 20 km vom Hafen Kiel", bundle.thresholds);
+  assert.equal(slots.harbour_name, "Kiel");
+  assert.equal(slots.radius_m, 20000);
+  assert.equal(slots.output, "count");
+  assert.equal(slots.vessel_segment, "civilian");
+});
+
+test("tryComposeDynamicSql harbour count", () => {
+  const resolved = resolveOntologyIntent("Anzahl zivile Schiffe 20 km Kiel");
+  assert.equal(resolved.ok, true);
+  const plan = { tables: ["ships", "ais_events_ice", "baltic_sea_harbours"], kdm_classes: resolved.example.classes };
+  const out = tryComposeDynamicSql({
+    text: "Anzahl zivile Schiffe 20 km Kiel",
+    mappingPlan: plan,
+    classIds: resolved.example.classes,
+  });
+  assert.equal(out.ok, true);
+  assert.match(out.sql, /COUNT\(DISTINCT l\.mmsi\)/i);
+  assert.match(out.sql, /20000/);
+  assert.match(out.sql, /Kiel/);
+});
+
+test("enrichMappingPlan adds joins and spatial", () => {
+  const bundle = loadOntologyBundle();
+  const slots = parseQuerySlots("Schiffe nahe Rostock 15 km", bundle.thresholds);
+  const plan = enrichMappingPlan(
+    { tables: [], views: [], kdm_classes: ["MaritimePlatform", "PortFacility"] },
+    ["MaritimePlatform", "PortFacility", "AISTrackReport"],
+    slots,
+    bundle,
+  );
+  assert.ok(plan.joins?.length >= 1);
+  assert.equal(plan.spatial?.harbour_name, "Rostock");
+  assert.equal(plan.schema, "triton-mapping-plan/2");
+});

@@ -22,3 +22,20 @@ test("full pipeline fishing kiel mock", async () => {
   assert.equal(out.graph_search?.ok, true);
   assert.ok(out.graph_search?.matches?.length > 0);
 });
+
+test("dynamic ontology sql civilian kiel count", async () => {
+  const mock = async () => ({
+    ok: true,
+    source: "mock",
+    rows: [{ ship_count: 42 }],
+    columns: ["ship_count"],
+  });
+  const out = await runTtydAsk({
+    text: "Anzahl der zivilen Schiffe in der Nähe von 20 km vom Hafen Kiel",
+    queryWarehouse: mock,
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.agents.sql_executor.execution_mode, "dynamic_ontology_sql");
+  assert.match(out.agents.sql_executor.sql ?? "", /COUNT\(DISTINCT/i);
+  assert.equal(out.agents.ontology_mapper.mapping_plan?.schema, "triton-mapping-plan/2");
+});
