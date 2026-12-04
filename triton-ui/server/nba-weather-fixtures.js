@@ -9,7 +9,7 @@ const THEATER_FIXTURE_PATH = path.join(
   "cai-workbench/next-best-action/data/env_fixtures/baltic_weather_map_theater.json"
 );
 
-/** Default Lagebild / NBA UI weather grid (189 cells, 1° Baltic theater). */
+/** Default Lagebild / NBA UI weather grid (~1525 cells, ⅓° Baltic theater). */
 export function loadTheaterWeatherMap() {
   if (!fs.existsSync(THEATER_FIXTURE_PATH)) return null;
   try {

@@ -51,7 +51,7 @@ test("loadCurrentWeatherMap defaults to theater fallback without URL", async () 
     assert.equal(result.ok, true);
     assert.equal(result.source, "theater-fallback");
     assert.ok(Array.isArray(result.map.cells));
-    assert.ok(result.map.cells.length >= 100);
+    assert.ok(result.map.cells.length >= 1000);
     assert.ok(result.map.bbox?.east >= 25);
   } finally {
     if (prev !== undefined) process.env.NBA_DWD_ICON_BASE_URL = prev;

@@ -21,7 +21,7 @@ class TestWeatherMaps(unittest.TestCase):
         self.assertGreater(wm.theater.cloud_cover_mean_pct, 70)
         self.assertGreaterEqual(wm.theater.cell_count, 1)
         self.assertIn("theater", " ".join(wm.notes).lower())
-        self.assertGreaterEqual(len(wm.cells), 100)
+        self.assertGreaterEqual(len(wm.cells), 1000)
 
     def test_theater_fallback_covers_baltic_bbox(self):
         settings = Settings()
