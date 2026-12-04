@@ -1,0 +1,23 @@
+{
+  "version": "2026-indicative",
+  "currency": "EUR",
+  "source_note": "Indicative Bundeswehr Betriebskostensätze for COA matrix normalization (not classified accounting).",
+  "units_per_hour": {
+    "ICEYE_XBAND_TASKING": 18500,
+    "OPTICAL_SAT_TASKING": 8200,
+    "P8A_MPA_SORTIE": 42000,
+    "K130_FUE_SORTIE": 14500,
+    "FREGATTE_FUE_SORTIE": 38000,
+    "NH90_MARITIME_PATROL": 9800,
+    "AN_SSQ_955_BUOY_DAY": 2100,
+    "ALB_LIDAR_SORTIE": 12000,
+    "PASSIVE_UAV_SORTIE": 3200
+  },
+  "coa_asset_bundles": {
+    "A": ["ICEYE_XBAND_TASKING", "P8A_MPA_SORTIE", "K130_FUE_SORTIE"],
+    "B": ["FREGATTE_FUE_SORTIE", "OPTICAL_SAT_TASKING"],
+    "C": ["K130_FUE_SORTIE", "ALB_LIDAR_SORTIE"],
+    "D": ["PASSIVE_UAV_SORTIE", "AN_SSQ_955_BUOY_DAY"]
+  },
+  "normalization_ceiling_eur": 90000
+}

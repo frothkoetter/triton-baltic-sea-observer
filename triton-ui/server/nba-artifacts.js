@@ -5,6 +5,7 @@ import decisionSample from "./data/nba-decision-record-sample.json" with { type:
 import governanceSample from "./data/nba-governance-bundle-sample.json" with { type: "json" };
 import semanticaSample from "./data/nba-semantica-record-sample.json" with { type: "json" };
 import playbookBundled from "./data/nba-rules-playbook.json" with { type: "json" };
+import weatherMapSample from "./data/nba-weather-map-sample.json" with { type: "json" };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -86,6 +87,34 @@ export function hasSemanticaRecord(flowUuid) {
   return fs.existsSync(
     path.join(artifactsRoot(), flowUuid, "semantica_record.json"),
   );
+}
+
+export function loadWeatherMap(flowUuid) {
+  const file = path.join(artifactsRoot(), flowUuid, "weather_map.json");
+  if (fs.existsSync(file)) {
+    return {
+      ok: true,
+      source: "artifacts",
+      map: JSON.parse(fs.readFileSync(file, "utf8")),
+    };
+  }
+  const audit = path.join(artifactsRoot(), flowUuid, "audit.json");
+  if (fs.existsSync(audit)) {
+    try {
+      const a = JSON.parse(fs.readFileSync(audit, "utf8"));
+      const wm = a.physics_gates?.weather_map;
+      if (wm) {
+        return { ok: true, source: "audit", map: wm };
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return {
+    ok: true,
+    source: "sample",
+    map: { ...weatherMapSample, weather_scoring: { applied: true } },
+  };
 }
 
 export function loadCoaMatrixArtifact(flowUuid) {

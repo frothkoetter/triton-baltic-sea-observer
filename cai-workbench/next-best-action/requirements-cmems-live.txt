@@ -1,0 +1,3 @@
+# Optional: live CMEMS probe (tests/test_cmems_live.py)
+-r requirements.txt
+copernicusmarine>=2.5.0

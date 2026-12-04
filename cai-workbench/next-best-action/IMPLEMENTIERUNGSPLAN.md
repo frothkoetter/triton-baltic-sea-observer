@@ -100,7 +100,7 @@ flowchart LR
 | :---- | :---- |
 | `sim_adapter.py` | Liest Snapshot-Bündel; replay 1–N Ticks `update_german_navy_movements` / Red-Gegenbewegung |
 | Transit-ETA | `marine_fleet_registry`, `baltic_ship_routing` — keine neuen Geodätik-Formeln |
-| Umwelt-Gate | Stub → später External DB (Copernicus/DWD); erst harte Schwellen aus Config |
+| Umwelt-Gate | **CMEMS** `BALTICSEA_ANALYSISFORECAST_PHY_003_006` + **DWD ICON** via `env_provider.py` / `physics_gates.py`; Fixture `data/env_fixtures/greifswald_adlergrund.json`; Bundeswehr-Kostensätze; UNCLOS/MC-362 in `operational_restrictions.py` |
 | Artefakte | `artifacts/nba/<flow_uuid>/audit.json`, `coa_matrix.json` |
 
 **Explizit nicht:** Iceberg-Branches, `rollback_to_snapshot` auf `ships`/`ais_events_ice`.

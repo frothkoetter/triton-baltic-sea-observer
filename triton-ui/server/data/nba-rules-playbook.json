@@ -2,7 +2,9 @@
   "version": "2026-11",
   "references": [
     "MC 362/2 Collective OPSEC",
-    "UNCLOS Art. 19/25 innocent passage (indicative)"
+    "UNCLOS Art. 19/25 innocent passage (indicative)",
+    "UNCLOS Art. 56 EEZ coastal state rights (indicative)",
+    "MC 362/1 NATO media and imagery policy (indicative)"
   ],
   "alert_rules": [
     {

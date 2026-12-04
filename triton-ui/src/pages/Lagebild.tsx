@@ -20,6 +20,7 @@ import {
 import { LAGEBILD_KPI_DEFS } from "../lib/lagebild-kpis";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/fleet-labels";
 import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
+import type { WeatherMapData } from "../lib/nba-weather-map";
 
 export type AisRow = {
   mmsi: number;
@@ -118,6 +119,8 @@ export function LagebildPage({ filters }: Props) {
   const [tracksRowCount, setTracksRowCount] = useState<number | null>(null);
   const [nbaIncidents, setNbaIncidents] = useState<NbaIncident[]>([]);
   const [nbaSource, setNbaSource] = useState("…");
+  const [weatherMap, setWeatherMap] = useState<WeatherMapData | null>(null);
+  const [weatherMapSource, setWeatherMapSource] = useState("…");
   const [layers, setLayers] = useState({
     ais: false,
     areas: false,
@@ -128,6 +131,7 @@ export function LagebildPage({ filters }: Props) {
     russianFleet: true,
     nba: false,
     routeTracks: false,
+    weatherMap: true,
   });
   const [mapFullscreen, setMapFullscreen] = useState(false);
 
@@ -172,6 +176,16 @@ export function LagebildPage({ filters }: Props) {
     window.location.hash = "nba";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   }
+
+  useEffect(() => {
+    void (async () => {
+      const wRes = await fetchJson<{ ok?: boolean; map?: WeatherMapData; source?: string }>(
+        "/api/nba/weather-map/current?lat=55.0&lon=17.0"
+      );
+      setWeatherMap(wRes.map ?? null);
+      setWeatherMapSource(wRes.source ?? "unknown");
+    })();
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -346,6 +360,7 @@ export function LagebildPage({ filters }: Props) {
             "infrastructure",
             "nba",
             "sanctions",
+            "weatherMap",
           ] as const
         ).map((key) => (
           <button
@@ -370,12 +385,15 @@ export function LagebildPage({ filters }: Props) {
                           ? `Pipelines & Cables (${ostseeInfra.length + ostseePipelines.length})`
                           : key === "nba"
                             ? `NBA incidents (${nbaOnMap.length})`
-                            : "Sanctions overlay"}
+                            : key === "weatherMap"
+                              ? `DWD ICON Wetter (${weatherMap?.cells?.length ?? 0})`
+                              : "Sanctions overlay"}
           </button>
         ))}
         <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)", alignSelf: "center" }}>
           Data: {source}
           {layers.nba ? ` · NBA: ${nbaSource}` : ""}
+          {layers.weatherMap ? ` · ICON: ${weatherMapSource}` : ""}
         </span>
       </div>
 
@@ -408,6 +426,8 @@ export function LagebildPage({ filters }: Props) {
           showSanctions={layers.sanctions}
           showAreas={layers.areas}
           showInfrastructure={layers.infrastructure}
+          weatherMap={weatherMap}
+          showWeatherMap={layers.weatherMap}
         />
       </section>
 
