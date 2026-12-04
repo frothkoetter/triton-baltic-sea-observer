@@ -69,6 +69,8 @@ test("tryComposeDynamicSql naval unit bayern", () => {
   assert.equal(out.template_id, "dynamic_naval_unit_position");
   assert.match(out.sql, /german_navy_fleet/i);
   assert.match(out.sql, /bayern/i);
+  assert.match(out.sql, /cast\(a\.mmsi AS varchar\)/i);
+  assert.doesNotMatch(out.sql, /\ba\.sog\b/i);
 });
 
 test("enrichMappingPlan adds joins and spatial", () => {

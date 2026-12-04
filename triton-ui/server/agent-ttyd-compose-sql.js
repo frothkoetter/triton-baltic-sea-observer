@@ -335,7 +335,7 @@ function composeNavalUnitPositionSql(slots) {
       ),
       status_ranked AS (
         SELECT
-          m.mmsi,
+          cast(m.mmsi AS varchar) AS mmsi,
           m.event_timestamp,
           m.latitude,
           m.longitude,
@@ -359,7 +359,7 @@ function composeNavalUnitPositionSql(slots) {
       ),
       ais_ranked AS (
         SELECT
-          a.mmsi,
+          cast(a.mmsi AS varchar) AS mmsi,
           a.event_timestamp,
           a.latitude,
           a.longitude,
