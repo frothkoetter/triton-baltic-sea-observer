@@ -1,5 +1,5 @@
 {
-  "graph_id": "fc980dba-742f-4149-aca4-9ed0b52f0b82",
+  "graph_id": "a128bd5b-d41d-44d5-9db6-7323dabc9da8",
   "nodes": [
     {
       "id": "https://w3id.org/triton/baltic-sea-observer/defense#",
@@ -964,6 +964,192 @@
         "content": "NATO Standardization Agreement — formal NATO standardization documents (training: cite public STANAG-inspired messaging only).",
         "source": "nato_aap06_glossary.json",
         "aliases": "stanag, standardization agreement, nato standard"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "TerminologyCatalogRoot",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+        "label": "NATO Terminology (NATOTerm ecosystem)",
+        "content": "Metadata for NATO terminology sources (NATOTerm, AAP, STANAG, AJP). Training showcase — curated terms only; live NATOTerm corpus is not mirrored in-repo.",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-06",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-06",
+        "label": "AAP-06: NATO Glossary of Terms and Definitions",
+        "content": "Core agreed terms (see nato_aap06_glossary.json in this repo).",
+        "publication_type": "AAP",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-15",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-15",
+        "label": "AAP-15: NATO Glossary of Abbreviations Used in NATO Documents and Publications",
+        "content": "Official index of standardized NATO abbreviations.",
+        "publication_type": "AAP",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-39",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-39",
+        "label": "AAP-39: NATO Handbook of Land Operations Terminology",
+        "content": "Land force and land operations vocabulary.",
+        "publication_type": "AAP",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-42",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-42",
+        "label": "AAP-42: NATO Glossary of Standardization Terms and Definitions",
+        "content": "Terminology of the NATO standardization process.",
+        "publication_type": "AAP",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-1059",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-1059",
+        "label": "STANAG-1059: Letter Codes for Geographical Entities",
+        "content": "Standard country/region letter codes (e.g. DEU, USA, POL).",
+        "publication_type": "STANAG",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-3680",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-3680",
+        "label": "STANAG-3680: NATO Glossary of Terms and Definitions (AAP-06 baseline agreement)",
+        "content": "Standardization agreement underlying AAP-06.",
+        "publication_type": "STANAG",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-2248",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-2248",
+        "label": "STANAG-2248: NATO Glossary of Land Terms and Definitions",
+        "content": "Harmonized land warfare terms (complements AAP-39).",
+        "publication_type": "STANAG",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AJP-01",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AJP-01",
+        "label": "AJP-01: Allied Joint Doctrine",
+        "content": "Fundamental allied joint doctrine; includes embedded lexicon.",
+        "publication_type": "AJP",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "type": "TerminologyDatabase",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+        "label": "NATOTerm (NATO Terminology Database)",
+        "content": "Central public NATO online database of agreed military and non-military terms in English and French (and selected other languages). Includes terms from AAP publications and individual STANAGs.",
+        "access_url": "https://www.nato.int/",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NSO_Portal",
+      "type": "TerminologyDatabase",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NSO_Portal",
+        "label": "NATO Standardization Office (NSO) publications portal",
+        "content": "Distribution of NATO Unclassified STANAGs (Standardization Agreements) and APs (Allied Publications).",
+        "access_url": "https://nso.nato.int/",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/LandOperations",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/LandOperations",
+        "label": "Land operations",
+        "content": "Operations conducted by land forces — terminology per AAP-39 / STANAG-2248 (training paraphrase).",
+        "publication_id": "AAP-39",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/AlliedJointOperations",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/AlliedJointOperations",
+        "label": "Allied joint operations",
+        "content": "Operations conducted by two or more Allied nations in a joint context (AJP-01 lexicon, paraphrase).",
+        "publication_id": "AJP-01",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/StandardizationProcess",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/StandardizationProcess",
+        "label": "NATO standardization",
+        "content": "Process by which NATO develops and ratifies standards including STANAGs (AAP-42, paraphrase).",
+        "publication_id": "AAP-42",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDEU",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDEU",
+        "label": "Germany (DEU)",
+        "content": "Letter code DEU for Germany per STANAG 1059.",
+        "publication_id": "STANAG-1059",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityPOL",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityPOL",
+        "label": "Poland (POL)",
+        "content": "",
+        "publication_id": "STANAG-1059",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDNK",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDNK",
+        "label": "Denmark (DNK)",
+        "content": "",
+        "publication_id": "STANAG-1059",
+        "source": "nato_terminology_catalog.json"
       }
     }
   ],
@@ -2126,6 +2312,267 @@
       "properties": {
         "evidence": "curated_mapping"
       }
+    },
+    {
+      "id": "pubInTermRoot:AAP-06",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-06",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
+      "id": "pubInTermRoot:AAP-15",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-15",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
+      "id": "pubInTermRoot:AAP-39",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-39",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
+      "id": "pubInTermRoot:AAP-42",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-42",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
+      "id": "pubInTermRoot:STANAG-1059",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-1059",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
+      "id": "pubInTermRoot:STANAG-3680",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-3680",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
+      "id": "pubInTermRoot:STANAG-2248",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-2248",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
+      "id": "pubInTermRoot:AJP-01",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AJP-01",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
+      "id": "pubImplements:AAP-06:STANAG-3680",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-06",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-3680",
+      "type": "implementsStanag",
+      "properties": {}
+    },
+    {
+      "id": "termDbInRoot:NATOTerm",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:AAP-06",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-06",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:AAP-15",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-15",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:AAP-39",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-39",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:AAP-42",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-42",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:STANAG-3680",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-3680",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:STANAG-2248",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-2248",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:STANAG-1059",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-1059",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:AJP-01",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AJP-01",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "termDbInRoot:NSO_Portal",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NSO_Portal",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "repoBundleAap06",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Ontology",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-06",
+      "type": "materializedAs",
+      "properties": {
+        "file": "nato_aap06_glossary.json"
+      }
+    },
+    {
+      "id": "domainTermPub:LandOperations",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/LandOperations",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-39",
+      "type": "definedInPublication",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:LandOperations:SurveillanceArea",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/LandOperations",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SurveillanceArea",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:LandOperations:AreaViolationEvent",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/LandOperations",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#AreaViolationEvent",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainTermPub:AlliedJointOperations",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/AlliedJointOperations",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AJP-01",
+      "type": "definedInPublication",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:AlliedJointOperations:SituationAwarenessSummary",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/AlliedJointOperations",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SituationAwarenessSummary",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:AlliedJointOperations:FormattedTacticalMessage",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/AlliedJointOperations",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#FormattedTacticalMessage",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainTermPub:StandardizationProcess",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/StandardizationProcess",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-42",
+      "type": "definedInPublication",
+      "properties": {}
+    },
+    {
+      "id": "domainTermPub:GeoEntityDEU",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDEU",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-1059",
+      "type": "definedInPublication",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:GeoEntityDEU:MaritimePlatform",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDEU",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#MaritimePlatform",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:GeoEntityDEU:PortFacility",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDEU",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#PortFacility",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:GeoEntityDEU:NavalUnit",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDEU",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#NavalUnit",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainTermPub:GeoEntityPOL",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityPOL",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-1059",
+      "type": "definedInPublication",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:GeoEntityPOL:PortFacility",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityPOL",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#PortFacility",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:GeoEntityPOL:SituationPictureEntry",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityPOL",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SituationPictureEntry",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainTermPub:GeoEntityDNK",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDNK",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-1059",
+      "type": "definedInPublication",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:GeoEntityDNK:PortFacility",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDNK",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#PortFacility",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:GeoEntityDNK:SurveillanceArea",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDNK",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SurveillanceArea",
+      "type": "mapsToKdmClass",
+      "properties": {}
     }
   ],
   "links": []

@@ -24,6 +24,23 @@ Showcase-Datei: [`cdw-analyse/ontology/nato_aap06_glossary.json`](../cdw-analyse
 
 Quelle: Paraphrase gemäß **NATO AAP-06** (Training, nicht operative Policy).
 
+## NATOTerm & Standardisierungs-Publikationen (Metadaten)
+
+Datei: [`nato_terminology_catalog.json`](../cdw-analyse/ontology/nato_terminology_catalog.json)
+
+| Quelle | Rolle im Repo |
+|--------|----------------|
+| **NATOTerm** (NTO) | `TerminologyDatabase`-Knoten; Abruf-Hinweis [nato.int](https://www.nato.int/) — kein Voll-Export der Live-DB |
+| **NSO Portal** | [nso.nato.int](https://nso.nato.int/) für Unclassified STANAG/AP |
+| **AAP-15** | Abkürzungs-Index (Auszug `aap15_abbreviations`) |
+| **AAP-39 / STANAG-2248** | Land Operations-Begriffe (Domain-Terms) |
+| **STANAG-1059** | Geo-Codes (`DEU`, `POL`, `DNK`) → KDM für Flag/Hafen-Kontext |
+| **AAP-42** | Standardisierungsprozess (Vokabular) |
+| **STANAG-3680** | Vereinbarung zu AAP-06 |
+| **AJP-01** | Allied Joint Doctrine (Domain-Terms) |
+
+API: `GET /api/agents/nato-terminology-catalog` · KG-Knoten `StandardPublication`, `TerminologyDatabase`.
+
 ## Öffentliche NATO-Quellen (Auswahl)
 
 | ID | Dokument | Nutzung im Showcase |

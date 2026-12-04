@@ -18,8 +18,10 @@ R2RML = Path(__file__).resolve().parent / "defense_r2rml_db_mapping.yaml"
 RULES_YAML = Path(__file__).resolve().parent / "defense_business_rules.yaml"
 OUT = Path(__file__).resolve().parent / "data" / "triton_defense_graph.json"
 GLOSSARY = Path(__file__).resolve().parent / "nato_aap06_glossary.json"
+CATALOG = Path(__file__).resolve().parent / "nato_terminology_catalog.json"
 NS = "https://w3id.org/triton/baltic-sea-observer/defense#"
 GLOSS_NS = "https://w3id.org/triton/baltic-sea-observer/nato-aap06#"
+TERM_NS = "https://w3id.org/triton/baltic-sea-observer/nato-terminology#"
 
 
 def _parse_yaml_tables(text: str) -> dict[str, str]:
@@ -429,6 +431,149 @@ def main() -> int:
                             "properties": {},
                         }
                     )
+
+    if CATALOG.exists():
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+        term_root = f"{TERM_NS}Root"
+        nodes.append(
+            {
+                "id": term_root,
+                "type": "TerminologyCatalogRoot",
+                "properties": {
+                    "uri": term_root,
+                    "label": "NATO Terminology (NATOTerm ecosystem)",
+                    "content": catalog.get("usage", ""),
+                    "source": "nato_terminology_catalog.json",
+                },
+            }
+        )
+        pub_uris: dict[str, str] = {}
+        for pub in catalog.get("publications") or []:
+            pid = pub["id"]
+            pub_uri = f"{TERM_NS}Publication/{pid}"
+            pub_uris[pid] = pub_uri
+            nodes.append(
+                {
+                    "id": pub_uri,
+                    "type": "StandardPublication",
+                    "properties": {
+                        "uri": pub_uri,
+                        "label": f"{pid}: {pub.get('title', '')}",
+                        "content": pub.get("focus", ""),
+                        "publication_type": pub.get("type"),
+                        "source": "nato_terminology_catalog.json",
+                    },
+                }
+            )
+            edges.append(
+                {
+                    "id": f"pubInTermRoot:{pid}",
+                    "source_id": pub_uri,
+                    "target_id": term_root,
+                    "type": "cataloguedUnder",
+                    "properties": {},
+                }
+            )
+        for pub in catalog.get("publications") or []:
+            pid = pub["id"]
+            if pub.get("implements_stanag") and pid in pub_uris:
+                st = pub["implements_stanag"]
+                if st in pub_uris:
+                    edges.append(
+                        {
+                            "id": f"pubImplements:{pid}:{st}",
+                            "source_id": pub_uris[pid],
+                            "target_id": pub_uris[st],
+                            "type": "implementsStanag",
+                            "properties": {},
+                        }
+                    )
+        for cat in catalog.get("catalogs") or []:
+            cid = cat["id"]
+            cat_uri = f"{TERM_NS}Catalog/{cid}"
+            nodes.append(
+                {
+                    "id": cat_uri,
+                    "type": "TerminologyDatabase",
+                    "properties": {
+                        "uri": cat_uri,
+                        "label": cat.get("label") or cid,
+                        "content": (cat.get("definition") or "")[:500],
+                        "access_url": (cat.get("access") or [{}])[0].get("url", ""),
+                        "source": "nato_terminology_catalog.json",
+                    },
+                }
+            )
+            edges.append(
+                {
+                    "id": f"termDbInRoot:{cid}",
+                    "source_id": cat_uri,
+                    "target_id": term_root,
+                    "type": "definedIn",
+                    "properties": {},
+                }
+            )
+            for pid in cat.get("related_publications") or []:
+                if pid in pub_uris:
+                    edges.append(
+                        {
+                            "id": f"dbIndexesPub:{cid}:{pid}",
+                            "source_id": cat_uri,
+                            "target_id": pub_uris[pid],
+                            "type": "indexesPublication",
+                            "properties": {},
+                        }
+                    )
+                elif pid.endswith("*"):
+                    continue
+        aap06_uri = pub_uris.get("AAP-06")
+        if aap06_uri and GLOSSARY.exists():
+            edges.append(
+                {
+                    "id": "repoBundleAap06",
+                    "source_id": f"{GLOSS_NS}Ontology",
+                    "target_id": aap06_uri,
+                    "type": "materializedAs",
+                    "properties": {"file": "nato_aap06_glossary.json"},
+                }
+            )
+        for term in catalog.get("domain_terms") or []:
+            tid = term["id"]
+            term_uri = f"{TERM_NS}DomainTerm/{tid}"
+            nodes.append(
+                {
+                    "id": term_uri,
+                    "type": "NATOGlossaryTerm",
+                    "properties": {
+                        "uri": term_uri,
+                        "label": term.get("label") or tid,
+                        "content": (term.get("definition") or "")[:500],
+                        "publication_id": term.get("publication_id"),
+                        "source": "nato_terminology_catalog.json",
+                    },
+                }
+            )
+            pub_id = term.get("publication_id")
+            if pub_id and pub_id in pub_uris:
+                edges.append(
+                    {
+                        "id": f"domainTermPub:{tid}",
+                        "source_id": term_uri,
+                        "target_id": pub_uris[pub_id],
+                        "type": "definedInPublication",
+                        "properties": {},
+                    }
+                )
+            for cid in term.get("kdm_classes") or []:
+                edges.append(
+                    {
+                        "id": f"domainMapsKdm:{tid}:{cid}",
+                        "source_id": term_uri,
+                        "target_id": f"{NS}{cid}",
+                        "type": "mapsToKdmClass",
+                        "properties": {},
+                    }
+                )
 
     payload = {
         "graph_id": str(uuid.uuid4()),
