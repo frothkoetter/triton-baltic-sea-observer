@@ -1,15 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchJson } from "../api";
+import { SpeechInputButton } from "../components/SpeechInputButton";
+import { TtydKnowledgeGraphPanel } from "../components/TtydKnowledgeGraphPanel";
 import { TtydResultCharts } from "../components/TtydResultCharts";
 import { AgentConsolePage } from "./AgentConsole";
 
 type TtydExample = { id: string; description_de?: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; payload?: TtydAskResponse };
+type GraphEntity = { id: string; label: string; type: string; metadata?: Record<string, unknown> };
 
 type TtydAskResponse = {
   ok?: boolean;
   summary_de?: string;
   ontology_bindings?: { ontology_class: string; table: string; columns: string[] }[];
+  graph_search?: {
+    ok?: boolean;
+    matches?: GraphEntity[];
+  };
+  graph_viz?: {
+    ok?: boolean;
+    entities?: { id: string; label: string; type: string; metadata?: Record<string, unknown> }[];
+    relationships?: { id?: string; source: string; target: string; label: string }[];
+    highlighted_node_ids?: string[];
+    highlighted_edge_ids?: string[];
+    highlight_path?: string[];
+  };
   semantica_mcp?: {
     graph_summary?: { graph_ready_for_sql?: boolean; backend?: string; ontology_class_count?: number };
     sql_agent_hints?: string | null;
@@ -126,6 +141,12 @@ export function DataSemanticChatPage() {
   const [kgCount, setKgCount] = useState({ nodes: 0, edges: 0 });
   const [mcpReady, setMcpReady] = useState<boolean | null>(null);
   const tailRef = useRef<HTMLDivElement | null>(null);
+  const activeGraph = [...turns]
+    .reverse()
+    .find((turn) => turn.role === "assistant" && turn.payload?.graph_viz?.entities?.length)?.payload?.graph_viz;
+  const activeGraphSearch = [...turns]
+    .reverse()
+    .find((turn) => turn.role === "assistant" && turn.payload?.graph_search?.matches?.length)?.payload?.graph_search;
 
   useEffect(() => {
     void (async () => {
@@ -178,6 +199,20 @@ export function DataSemanticChatPage() {
     }
   }, [busy]);
 
+  const prefillFromGraphNode = useCallback((entity: GraphEntity) => {
+    const table = typeof entity.metadata?.table_name === "string" ? entity.metadata.table_name : null;
+    const nextDraft =
+      entity.type === "OntologyClass"
+        ? `Erkläre Konzept ${entity.label} und welche Evidence-Tabellen dafür in Trino genutzt werden.`
+        : entity.type === "SemanticEntity"
+          ? `Zeige die semantische Entität ${entity.label} und welche Trino-Tabellen / Joins dafür genutzt werden.`
+          : table
+            ? `Welche Fragen kann ich mit defense.${table} beantworten, und welche Spalten sind für ${entity.label} besonders relevant?`
+            : `Erkläre den KG-Knoten ${entity.label} im Kontext von Talk to your Data.`;
+    setDraft(nextDraft);
+    setError("");
+  }, []);
+
   if (showCrew) {
     return (
       <div>
@@ -224,28 +259,55 @@ export function DataSemanticChatPage() {
         ))}
       </div>
 
-      <main className="panel dsc-thread">
-        {turns.length === 0 ? (
-          <p className="text-muted" style={{ padding: 12 }}>
-            Stellen Sie eine Frage in NATO/KDM-Begriffen. Das System mappt auf Tabellen und Spalten
-            (`/api/agents/ontology-map`), führt nur freigegebenes SQL aus und zeigt die Trino-Antwort.
-          </p>
-        ) : (
-          turns.map((turn, i) => (
-            <div key={i} className={`agent-bubble agent-bubble-${turn.role}`}>
-              <span className="agent-bubble-label">{turn.role === "user" ? "Sie" : "Semantica-Pipeline"}</span>
-              {turn.role === "user" ? (
-                <div className="agent-bubble-body">{turn.content}</div>
-              ) : turn.payload ? (
-                <AssistantCard payload={turn.payload} />
-              ) : (
-                <div className="agent-bubble-body">{turn.content}</div>
-              )}
-            </div>
-          ))
-        )}
-        <div ref={tailRef} />
-      </main>
+      <div className="dsc-main">
+        <main className="panel dsc-thread">
+          {turns.length === 0 ? (
+            <p className="text-muted" style={{ padding: 12 }}>
+              Stellen Sie eine Frage in NATO/KDM-Begriffen (Text oder Spracheingabe 🎤). Das System mappt auf
+              Tabellen und Spalten (`/api/agents/ontology-map`), führt nur freigegebenes SQL aus und zeigt die
+              Trino-Antwort.
+            </p>
+          ) : (
+            turns.map((turn, i) => (
+              <div key={i} className={`agent-bubble agent-bubble-${turn.role}`}>
+                <span className="agent-bubble-label">{turn.role === "user" ? "Sie" : "Semantica-Pipeline"}</span>
+                {turn.role === "user" ? (
+                  <div className="agent-bubble-body">{turn.content}</div>
+                ) : turn.payload ? (
+                  <AssistantCard payload={turn.payload} />
+                ) : (
+                  <div className="agent-bubble-body">{turn.content}</div>
+                )}
+              </div>
+            ))
+          )}
+          <div ref={tailRef} />
+        </main>
+
+        <aside>
+          <TtydKnowledgeGraphPanel graph={activeGraph} onSelectNode={prefillFromGraphNode} />
+          {activeGraphSearch?.matches?.length ? (
+            <section className="panel dsc-graph-search">
+              <h2 className="panel-title" style={{ marginBottom: 6 }}>
+                KG-Suchtreffer
+              </h2>
+              <p className="text-muted" style={{ marginTop: 0, fontSize: 11 }}>
+                Treffer aus Semantica `search_graph` zur letzten Frage
+              </p>
+              <ul className="agent-ontology-list">
+                {activeGraphSearch.matches.slice(0, 6).map((match) => (
+                  <li key={match.id}>
+                    <button type="button" className="linkish" onClick={() => prefillFromGraphNode(match)}>
+                      <span className="mono">{match.label}</span>
+                    </button>
+                    <div className="text-muted" style={{ fontSize: 10 }}>{match.type}</div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </aside>
+      </div>
 
       {error ? <div className="error-box">{error}</div> : null}
 
@@ -254,11 +316,17 @@ export function DataSemanticChatPage() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={2}
-          placeholder="z. B. fishing vessels near Kiel, GPS jamming NIC, Gdańsk lagebild…"
+          placeholder="z. B. fishing vessels near Kiel, GPS jamming NIC, Gdańsk lagebild… · oder 🎤 diktieren"
           disabled={busy}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void ask(draft);
           }}
+        />
+        <SpeechInputButton
+          disabled={busy}
+          getBaseText={() => draft}
+          setText={setDraft}
+          onError={setError}
         />
         <button type="button" className="btn-primary" disabled={busy} onClick={() => void ask(draft)}>
           {busy ? "…" : "An Trino senden"}

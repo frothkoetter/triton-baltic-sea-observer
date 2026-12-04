@@ -16,4 +16,9 @@ test("full pipeline fishing kiel mock", async () => {
   assert.equal(out.ok, true);
   assert.equal(out.agents.ontology_mapper.example_id, "gq_fishing_kiel");
   assert.equal(out.agents.sql_executor.row_count, 1);
+  assert.equal(out.graph_viz?.ok, true);
+  assert.ok(out.graph_viz?.entities?.length > 0);
+  assert.ok(out.graph_viz?.relationships?.length > 0);
+  assert.equal(out.graph_search?.ok, true);
+  assert.ok(out.graph_search?.matches?.length > 0);
 });

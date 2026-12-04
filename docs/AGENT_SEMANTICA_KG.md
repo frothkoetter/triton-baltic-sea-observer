@@ -25,11 +25,12 @@ NATO UI tab **#agents** (Agenten) binds conversational agents to a **lightweight
 | GET | `/api/agents/ontology-map` | Semantic entities + column registry (ontology → table.columns) |
 | GET | `/api/agents/semantica/graph-summary` | [Semantica MCP](https://github.com/frothkoetter/semantica) `get_graph_summary` |
 | GET | `/api/agents/semantica/business-rules` | `get_business_rules` (JOINs, `sql_agent_hints`) |
+| GET | `/api/agents/semantica/search-graph?q=...` | `search_graph` (MCP or snapshot fallback) |
 | GET | `/api/agents/semantica/paths` | `SEMANTICA_KG_PATH` / mapping / rules defaults |
 
 Bundled ontology: [`cdw-analyse/ontology/README.md`](../cdw-analyse/ontology/README.md) — same env vars as Semantica MCP (`SEMANTICA_KG_PATH`, `SEMANTICA_MAPPING_CONFIG`, `SEMANTICA_BUSINESS_RULES`).
 
-**UI:** Tab **Daten (Semantica)** = Talk to your Data. `ttyd/ask` includes `semantica_mcp` grounding. Crew-Apps unter „Legacy“.
+**UI:** Tab **Daten (Semantica)** = Talk to your Data. `ttyd/ask` includes `semantica_mcp` grounding, **KG-Evidenz** graph, and **KG-Suchtreffer** from `search_graph`. Crew-Apps unter „Legacy“. **Spracheingabe:** Mikrofon-Button neben dem Eingabefeld (Web Speech API, `de-DE`; Chrome/Edge).
 
 Same read-only rules as `/api/query` (`sql-validator.js`): no DDL/DML.
 
@@ -108,6 +109,7 @@ After NBA run: `artifacts/nba/<flow_uuid>/semantica_record.json` — use fields 
 
 - **Semantica-Kurator** agent: SHACL + MCP bridge narrative.
 - Side panel **KG-Graph**: concept ↔ table edges.
+- **TTYD / Daten (Semantica)**: graphical **KG-Evidenz** panel shows the mapped ontology class → semantic entity / table subgraph for the latest answer, with highlighted evidence path.
 - **Trino Evidence**: one-click runs allowlisted queries; results table below chat.
 
 Agents do **not** emit arbitrary SQL; operators use KG-SQL buttons or CML CLI.

@@ -79,6 +79,7 @@ import { readOntologyMapApi } from "./agent-ontology-schema.js";
 import {
   getSemanticaBusinessRules,
   getSemanticaGraphSummary,
+  searchSemanticaGraph,
   semanticaEnvPaths,
 } from "./agent-semantica-mcp.js";
 import { demoArtifactStatus, snapshotStatus } from "./sample-snapshot-loader.js";
@@ -590,6 +591,13 @@ app.get("/api/agents/semantica/graph-summary", (_req, res) => {
 
 app.get("/api/agents/semantica/business-rules", (_req, res) => {
   res.json(getSemanticaBusinessRules());
+});
+
+app.get("/api/agents/semantica/search-graph", (req, res) => {
+  const query = String(req.query?.q ?? req.query?.query ?? "").trim();
+  const limit = Number(req.query?.limit ?? 6);
+  if (!query) return res.status(400).json({ ok: false, error: "q required", matches: [] });
+  res.json(searchSemanticaGraph(query, { limit: Number.isFinite(limit) ? limit : 6 }));
 });
 
 app.post("/api/agents/ttyd/resolve", (req, res) => {
