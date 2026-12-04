@@ -35,7 +35,7 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
-from cml_v2_common import env_for_api, http_json, resolve_project_id, strip_host
+from cml_v2_common import http_json, resolve_project_id, strip_host
 
 
 def _list_jobs(base: str, token: str, project_id: str, *, ca_cert: str | None) -> list[dict]:
