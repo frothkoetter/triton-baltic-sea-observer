@@ -86,6 +86,8 @@ Deploy **`classify.py`** with entry function **`classify`**. Request body:
 
 Run **`cdsw-build.sh`** (or install `requirements.txt`) before deploying so `laspy`, `boto3`, and `scikit-learn` are available. Build also copies **`bundled/model.pkl`** to **`model.pkl`** when you have not run `fit.py` yet (deploy without retraining).
 
+CML **model builds** must run that script: set **Build script** to `cai-workbench/lidar-vessel-classifier/cdsw-build.sh` (or use `scripts/cml/deploy_models.py`, or project-root `cdsw-build.sh` after `git pull`). Without it, deploy fails with `No module named 'joblib'`.
+
 To refresh the checked-in weights, replace `bundled/model.pkl` and `bundled/label_names.json` (train on sklearn **1.7.x** to match `requirements.txt`).
 
 ## Metrics

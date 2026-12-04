@@ -78,7 +78,11 @@ python3 scripts/cml/deploy_models.py --project triton
 python3 scripts/cml/deploy_models.py --project triton --only classify_vessel
 ```
 
-API flow: `POST …/models` → `POST …/models/{id}/builds` → `POST …/models/{id}/builds/{build_id}/deployments` (polls until `built` / `deployed`). See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
+API flow: `POST …/models` → `POST …/models/{id}/builds` → `POST …/models/{id}/builds/{build_id}/deployments` (polls until `built` / `deployed`). Each build sets `build_script_path` to the classifier’s `cdsw-build.sh` (installs `joblib`, `laspy`, …). Project root [`cdsw-build.sh`](../../cdsw-build.sh) is a fallback when the API cannot set a custom path.
+
+If deployment logs show `ModuleNotFoundError: joblib`, the build did not run `pip install` — **rebuild** after `git pull` (or set UI build script to `cai-workbench/lidar-vessel-classifier/cdsw-build.sh`).
+
+See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
 
 ## Prerequisites
 

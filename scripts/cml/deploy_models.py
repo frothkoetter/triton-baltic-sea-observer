@@ -36,6 +36,8 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
 _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
@@ -112,6 +114,10 @@ def _ensure_model(
     return mid
 
 
+def _model_component_dir(file_path: str) -> str:
+    return str(Path(file_path).parent).replace("\\", "/")
+
+
 def _build_body(
     spec: dict[str, Any],
     defaults: dict[str, Any],
@@ -120,12 +126,20 @@ def _build_body(
 ) -> dict[str, Any]:
     file_path = str(spec["file_path"])
     function_name = str(spec["function_name"])
+    model_root = str(spec.get("model_root_dir") or _model_component_dir(file_path))
+    build_script = str(
+        spec.get("build_script_path") or f"{model_root.rstrip('/')}/cdsw-build.sh"
+    )
     body: dict[str, Any] = {
         "filePath": file_path,
         "file_path": file_path,
         "functionName": function_name,
         "function_name": function_name,
         "comment": str(spec.get("comment") or defaults.get("build_comment") or "deploy_models.py"),
+        "modelRootDir": model_root,
+        "model_root_dir": model_root,
+        "buildScriptPath": build_script,
+        "build_script_path": build_script,
     }
     if runtime_identifier:
         body["runtimeIdentifier"] = runtime_identifier
@@ -368,6 +382,10 @@ def main() -> int:
         name = str(spec["name"])
         print(f"\n— {name}")
         print(f"  file={spec['file_path']} function={spec['function_name']}")
+        build_req_preview = _build_body(
+            spec, defaults, runtime_identifier=runtime if uses_runtime else None
+        )
+        print(f"  build_script_path={build_req_preview.get('buildScriptPath')}")
 
         model_id = _ensure_model(
             base, token, pid, spec, existing_by_name, ca_cert=ca, dry_run=args.dry_run
