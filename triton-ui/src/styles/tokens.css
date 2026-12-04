@@ -1633,6 +1633,16 @@ body.lagebild-map-fs-active {
   pointer-events: none;
 }
 
+.dsc-graph-node-hit {
+  cursor: pointer;
+}
+
+.dsc-graph-node-hit:focus-visible .dsc-graph-node,
+.dsc-graph-node-hit:hover .dsc-graph-node {
+  stroke: #4da3ff;
+  stroke-width: 2.4;
+}
+
 .dsc-graph-path {
   margin-top: 8px;
   font-size: 10px;

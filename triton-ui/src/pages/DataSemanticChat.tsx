@@ -7,6 +7,7 @@ import { AgentConsolePage } from "./AgentConsole";
 
 type TtydExample = { id: string; description_de?: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; payload?: TtydAskResponse };
+type GraphEntity = { id: string; label: string; type: string; metadata?: Record<string, unknown> };
 
 type TtydAskResponse = {
   ok?: boolean;
@@ -191,6 +192,20 @@ export function DataSemanticChatPage() {
     }
   }, [busy]);
 
+  const prefillFromGraphNode = useCallback((entity: GraphEntity) => {
+    const table = typeof entity.metadata?.table_name === "string" ? entity.metadata.table_name : null;
+    const nextDraft =
+      entity.type === "OntologyClass"
+        ? `Erkläre Konzept ${entity.label} und welche Evidence-Tabellen dafür in Trino genutzt werden.`
+        : entity.type === "SemanticEntity"
+          ? `Zeige die semantische Entität ${entity.label} und welche Trino-Tabellen / Joins dafür genutzt werden.`
+          : table
+            ? `Welche Fragen kann ich mit defense.${table} beantworten, und welche Spalten sind für ${entity.label} besonders relevant?`
+            : `Erkläre den KG-Knoten ${entity.label} im Kontext von Talk to your Data.`;
+    setDraft(nextDraft);
+    setError("");
+  }, []);
+
   if (showCrew) {
     return (
       <div>
@@ -263,7 +278,7 @@ export function DataSemanticChatPage() {
         </main>
 
         <aside>
-          <TtydKnowledgeGraphPanel graph={activeGraph} />
+          <TtydKnowledgeGraphPanel graph={activeGraph} onSelectNode={prefillFromGraphNode} />
         </aside>
       </div>
 

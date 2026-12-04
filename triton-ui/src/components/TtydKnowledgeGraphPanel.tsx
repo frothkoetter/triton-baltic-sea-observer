@@ -23,6 +23,7 @@ type GraphVizPayload = {
 
 type Props = {
   graph?: GraphVizPayload | null;
+  onSelectNode?: (entity: GraphEntity) => void;
 };
 
 const TYPE_ORDER = ["OntologyClass", "SemanticEntity", "DatabaseTable"];
@@ -37,7 +38,7 @@ function bucketIndex(type: string) {
   return idx >= 0 ? idx : TYPE_ORDER.length;
 }
 
-export function TtydKnowledgeGraphPanel({ graph }: Props) {
+export function TtydKnowledgeGraphPanel({ graph, onSelectNode }: Props) {
   if (!graph?.ok || !graph.entities?.length) {
     return (
       <section className="dsc-graph panel">
@@ -86,6 +87,9 @@ export function TtydKnowledgeGraphPanel({ graph }: Props) {
           {graph.entities.length} Knoten · {graph.relationships?.length ?? 0} Kanten
         </div>
       </div>
+      <div className="text-muted" style={{ fontSize: 10, marginBottom: 8 }}>
+        Knoten anklicken, um eine passende Folgefrage vorzubelegen.
+      </div>
 
       <svg className="dsc-graph-svg" viewBox={`0 0 ${width + 80} ${height + 20}`} role="img">
         {columns.map((column, index) => (
@@ -126,8 +130,23 @@ export function TtydKnowledgeGraphPanel({ graph }: Props) {
           const pos = positions.get(entity.id);
           if (!pos) return null;
           const active = highlightedNodes.has(entity.id);
+          const clickable = Boolean(onSelectNode);
           return (
-            <g key={entity.id} transform={`translate(${pos.x}, ${pos.y})`}>
+            <g
+              key={entity.id}
+              transform={`translate(${pos.x}, ${pos.y})`}
+              className={clickable ? "dsc-graph-node-hit" : undefined}
+              onClick={() => onSelectNode?.(entity)}
+              role={clickable ? "button" : undefined}
+              tabIndex={clickable ? 0 : undefined}
+              onKeyDown={(event) => {
+                if (!clickable) return;
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSelectNode?.(entity);
+                }
+              }}
+            >
               <circle className={active ? "dsc-graph-node dsc-graph-node--active" : "dsc-graph-node"} r="18" />
               <text textAnchor="middle" y="4" className="dsc-graph-node-text">
                 {entity.label.length > 16 ? `${entity.label.slice(0, 15)}…` : entity.label}
