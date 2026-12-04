@@ -299,3 +299,9 @@ TRITON-NIFI-J16  Deprecate Python upload bundle (optional)
 | D4 | State in `/tmp` beibehalten? | Ja (Parität) / Nein → später Stateful-Processor |
 
 Nach Freigabe von **D1–D4** kann Phase 0 als Sprint mit klarem Exit gestartet werden.
+
+---
+
+## 14. Alternative (Kurzvergleich)
+
+**Externe Python-Programme → NiFi `ListenHTTP`:** Simulationscode bleibt in Python; kein NAR, kein pip auf NiFi. Aufwand typisch **deutlich unter** vollem Java-NAR (siehe [`ALTERNATIVE_PYTHON_HTTP_INGEST.md`](ALTERNATIVE_PYTHON_HTTP_INGEST.md)). Sinnvoll, wenn Hauptproblem Extension-Disk/pip ist oder LiDAR/DAS ohne Port bleiben sollen.
