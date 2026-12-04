@@ -39,8 +39,12 @@ python3 scripts/cml/create_scheduled_jobs.py \
   --project your-cml-project \
   --upsert
 
-# ML Runtime project (no kernel — use runtime id from Project → Runtimes):
-# export CML_RUNTIME_IDENTIFIER='...'
+# ML Runtime project (no kernel — runtime id required):
+python3 scripts/cml/create_scheduled_jobs.py --project your-cml-project --list-runtimes
+# Auto-picks Python 3.12/3.11 Workbench Standard when omitted:
+python3 scripts/cml/create_scheduled_jobs.py --project your-cml-project --upsert
+# Or pin explicitly (manifest defaults.runtime_identifier or env):
+# export CML_RUNTIME_IDENTIFIER='docker.repository.cloudera.com/...'
 # python3 scripts/cml/create_scheduled_jobs.py --project ... --upsert --runtime-identifier "$CML_RUNTIME_IDENTIFIER"
 ```
 
