@@ -23,6 +23,23 @@ test("full pipeline fishing kiel mock", async () => {
   assert.ok(out.graph_search?.matches?.length > 0);
 });
 
+test("pipeline golden chip marineeinheit mock", async () => {
+  const mock = async () => ({
+    ok: true,
+    source: "mock",
+    rows: [{ unit_name: "FGS Bayern" }],
+    columns: ["unit_name"],
+  });
+  const out = await runTtydAsk({
+    text:
+      "Position einer deutschen Marineeinheit (german_navy_fleet + marine_vessel_status / AIS)",
+    queryWarehouse: mock,
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.agents.sql_executor.ok, true);
+  assert.equal(out.agents.sql_executor.execution_mode, "dynamic_ontology_sql");
+});
+
 test("pipeline fregatte bayern position mock", async () => {
   const mock = async () => ({
     ok: true,
