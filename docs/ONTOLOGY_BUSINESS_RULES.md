@@ -1,6 +1,6 @@
 # Ontologie: NATO Business Rules & Trino-Mapping
 
-Stand: November 2026 · Training / NATO UNCLASSIFIED
+Stand: Dezember 2026 · Training / NATO UNCLASSIFIED
 
 ## Zweck
 
@@ -12,6 +12,9 @@ Die Semantica-KG-Seed-Dateien verbinden **öffentlich zugängliche NATO-/UN-Text
 | [`baltic_business_rules.json`](../cai-workbench/next-best-action/data/baltic_business_rules.json) | BR-* Regeln, NATO-Quellen, Trino-Evidence-Templates |
 | [`baltic_trino_mapping.json`](../cai-workbench/next-best-action/data/baltic_trino_mapping.json) | Semantische Entitäten → Tabellen & APIs |
 | [`rules_playbook.json`](../cai-workbench/next-best-action/data/rules_playbook.json) | Deterministische NBA-Gates (COA-Flags) |
+| [`nato_aap06_glossary.json`](../cdw-analyse/ontology/nato_aap06_glossary.json) | Kuratiertes AAP-06-Vokabular → KG + TTYD-Intent (`kdm_classes`) |
+| [`nato_terminology_catalog.json`](../cdw-analyse/ontology/nato_terminology_catalog.json) | NATOTerm-/NSO-Metadaten, Publikationsregister, Domain-Terms, AAP-15-Auszug |
+| [`data/triton_defense_graph.json`](../cdw-analyse/ontology/data/triton_defense_graph.json) | Materialisierter Semantica-KG-Snapshot (regenerierbar) |
 
 ## NATO AAP-06 Glossar (Standardterminologie)
 
@@ -24,22 +27,85 @@ Showcase-Datei: [`cdw-analyse/ontology/nato_aap06_glossary.json`](../cdw-analyse
 
 Quelle: Paraphrase gemäß **NATO AAP-06** (Training, nicht operative Policy).
 
-## NATOTerm & Standardisierungs-Publikationen (Metadaten)
+## NATO-Terminologie: Schichten im Showcase
 
-Datei: [`nato_terminology_catalog.json`](../cdw-analyse/ontology/nato_terminology_catalog.json)
+Drei Ebenen — **ohne** Spiegelung der vollen Live-NATOTerm-Datenbank:
 
-| Quelle | Rolle im Repo |
-|--------|----------------|
-| **NATOTerm** (NTO) | `TerminologyDatabase`-Knoten; Abruf-Hinweis [nato.int](https://www.nato.int/) — kein Voll-Export der Live-DB |
-| **NSO Portal** | [nso.nato.int](https://nso.nato.int/) für Unclassified STANAG/AP |
-| **AAP-15** | Abkürzungs-Index (Auszug `aap15_abbreviations`) |
-| **AAP-39 / STANAG-2248** | Land Operations-Begriffe (Domain-Terms) |
-| **STANAG-1059** | Geo-Codes (`DEU`, `POL`, `DNK`) → KDM für Flag/Hafen-Kontext |
-| **AAP-42** | Standardisierungsprozess (Vokabular) |
-| **STANAG-3680** | Vereinbarung zu AAP-06 |
-| **AJP-01** | Allied Joint Doctrine (Domain-Terms) |
+| Ebene | Quelle (öffentlich) | Im Repo | SQL-Pfad |
+|-------|---------------------|---------|----------|
+| **Basis-Glossar** | AAP-06 (*Glossary of Terms and Definitions*), vereinbart via STANAG 3680 | `nato_aap06_glossary.json` | Nur Terme mit explizitem `kdm_classes` |
+| **Katalog & Publikationen** | NATOTerm (NTO), NSO-Portal, AAP/STANAG/AJP-Metadaten | `nato_terminology_catalog.json` | Domain-Terms + AAP-15 nur wie in JSON kuratiert |
+| **Live-Abfrage** | [NATOTerm auf nato.int](https://www.nato.int/) · [NSO nso.nato.int](https://nso.nato.int/) | URLs in `catalogs[].access` | Kein automatischer Import — manuelle Kuratierung nach Policy |
 
-API: `GET /api/agents/nato-terminology-catalog` · KG-Knoten `StandardPublication`, `TerminologyDatabase`.
+**Prinzip:** Doctrine- und Glossar-Treffer verbessern **Intent und KG-Suche**; **Trino-SQL** entsteht weiter nur über KDM-Klassen, R2RML, Templates und allowlistete `kg_query_id` — nie aus frei erfundenen Tabellen.
+
+### NATOTerm (NATO Terminology Database)
+
+Zentrale, öffentlich zugängliche Online-Datenbank der NATO (NATO Terminology Office, **NTO**) für vereinbarte militärische und nicht-militärische Fachbegriffe — primär **Englisch und Französisch**, teilweise weitere Sprachen. Enthält Begriffe aus **AAP**-Publikationen und aus einzelnen **STANAG**s.
+
+- Im KG: Knotentyp `TerminologyDatabase` (`id: NATOTerm`), Kanten `indexesPublication` zu registrierten AP/STANAG/AJP-Einträgen.
+- **Abruf:** NATO-Website → Navigation **NATOTerm**; für Unclassified-Inhalte **kein Login** (siehe `catalogs[].access` in der JSON-Datei).
+
+### AAP-15 (Abkürzungsverzeichnis)
+
+**NATO Glossary of Abbreviations Used in NATO Documents and Publications** — offizielles, frei verfügbares Verzeichnis standardisierter NATO-Abkürzungen.
+
+- Im Repo: Array `aap15_abbreviations` (Auszug). Einträge können optional `maps_term_id` auf einen AAP-06-Term setzen (z. B. `STANAG` → `StandardizationAgreement`), damit TTYD dieselben `kdm_classes` nutzt.
+- Kein vollständiger AAP-15-Export — bei Bedarf Einträge manuell aus NSO/NATOTerm nachziehen.
+
+### Fachspezifische Glossare & Standards (im Katalog registriert)
+
+Neben den allgemeinen Basis-Glossaren veröffentlicht die NATO domänenspezifische Terminologie; unklassifizierte Versionen sind über **NSO** bzw. **NATOTerm** einsehbar. Im Repo sind **Metadaten + kuratierte `domain_terms`** abgebildet:
+
+| Standard / Dokument | Titel | Inhaltlicher Schwerpunkt | Repo / KG |
+|---------------------|-------|--------------------------|-----------|
+| **AAP-06** | NATO Glossary of Terms and Definitions | Kernbegriffe der NATO-Terminologie | Vollständiger Trainingsauszug: `nato_aap06_glossary.json`; Publikationsknoten + `materializedAs`-Kante zum Glossar |
+| **AAP-15** | NATO Glossary of Abbreviations | Standardisierte Abkürzungen | `aap15_abbreviations` |
+| **AAP-39** | NATO Handbook of Land Operations Terminology | Landstreitkräfte / Bodenoperationen | Domain-Term `LandOperations` |
+| **AAP-42** | NATO Glossary of Standardization Terms and Definitions | Standardisierungsprozess | Domain-Term `StandardizationProcess` (ohne SQL-`kdm_classes`) |
+| **STANAG 1059** | Letter Codes for Geographical Entities | Länder-/Regionalcodes (z. B. DEU, USA, POL) | Geo-Entities `GeoEntityDEU/POL/DNK` → u. a. `MaritimePlatform`, `PortFacility` |
+| **STANAG 3680** | NATO Glossary of Terms and Definitions (AAP-06-Baseline) | Standardisierungsübereinkommen zu AAP-06 | `StandardPublication`; Kante `implementsStanag` von AAP-06 |
+| **STANAG 2248** | NATO Glossary of Land Terms and Definitions | Harmonisierung Land-Begriffe (ergänzt AAP-39) | Metadaten + Verweis in `LandOperations`-Definition |
+| **AJP-01** | Allied Joint Doctrine | Grundlegende verbündete Gefechtsführung inkl. Lexikon | Domain-Term `AlliedJointOperations`; optional `rulebook_refs` zu anderen AJP-Regelwerken |
+
+Publikationen erscheinen im KG als `StandardPublication` unter `TerminologyCatalogRoot` (`cataloguedUnder`).
+
+### Wo und wie abrufbar (Referenz für Kuratoren)
+
+| Kanal | Zugang | Nutzung im Projekt |
+|-------|--------|---------------------|
+| **NATO Terminology Office / NATOTerm** | [nato.int](https://www.nato.int/) → NATOTerm, ohne Login für Unclassified-Suche | Referenz beim Erweitern von `domain_terms` / Alias-Listen |
+| **NATO Standardization Office (NSO)** | [nso.nato.int](https://nso.nato.int/) — NATO **Unclassified** STANAGs und APs (PDF) | Metadaten `NSO_Portal` im Katalog; keine automatische PDF-Ingestion |
+
+### Knowledge-Graph-Kanten (Terminologie)
+
+| Kante | Bedeutung |
+|-------|-----------|
+| `cataloguedUnder` | Publikation → Terminology-Root |
+| `definedIn` | NATOTerm/NSO-Datenbank-Knoten → Root |
+| `indexesPublication` | NATOTerm-Knoten → registrierte Publikation |
+| `implementsStanag` | AP (AAP-06) → zugrunde liegender STANAG (3680) |
+| `materializedAs` | AAP-06-Ontologie-Knoten → Repo-Datei `nato_aap06_glossary.json` |
+| `definedInPublication` | Domain-Term / Glossar-Term → `StandardPublication` |
+| `mapsToKdmClass` | Nur wo `kdm_classes` gesetzt — Brücke zur Trino-Pipeline |
+
+Regenerieren: `python3 cdw-analyse/ontology/build_triton_defense_graph.py`.
+
+### APIs (TTYD / Agenten)
+
+| Endpoint | Inhalt |
+|----------|--------|
+| `GET /api/agents/nato-glossary` | AAP-06-Terme, Kategorien, Abkürzungen |
+| `GET /api/agents/nato-terminology-catalog` | Kataloge, Publikationen, Domain-Term-Übersicht, AAP-15-Zähler |
+
+Server: `scoreKdmFromNatoGlossary()` in `triton-ui/server/agent-ttyd-nato-glossary.js`.
+
+### Erweiterung ohne Halluzination
+
+1. Neuen Begriff in NATOTerm/NSO verifizieren (Unclassified).
+2. Entweder in `nato_aap06_glossary.json` (mit `kdm_classes` nur bei nachgewiesenem Trino-Mapping) **oder** als `domain_terms` / `aap15_abbreviations` in `nato_terminology_catalog.json` mit `publication_id` setzen.
+3. KG neu bauen; `node --test triton-ui/server/agent-ttyd-nato-glossary.test.mjs`.
+4. Doctrine-only (`kdm_classes: []`) ist erlaubt — verbessert Suche und Erklärungen, erzeugt **kein** dynamisches SQL.
 
 ## Öffentliche NATO-Quellen (Auswahl)
 
