@@ -1,0 +1,188 @@
+{
+  "version": "2026-12",
+  "source": {
+    "publication": "NATO AAP-06 (NATO Glossary of Terms and Definitions)",
+    "usage": "Training showcase paraphrase — not operational NATO policy. Terms anchor NL→KDM mapping; SQL only via mapped KDM classes.",
+    "namespace": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#"
+  },
+  "abbreviations": [
+    { "abbr": "AOR", "term_id": "AreaOfResponsibility" },
+    { "abbr": "CAS", "term_id": "CloseAirSupport" },
+    { "abbr": "C2", "term_id": "CommandAndControl" },
+    { "abbr": "GEOINT", "term_id": "GeospatialIntelligence" },
+    { "abbr": "HNS", "term_id": "HostNationSupport" },
+    { "abbr": "MILENG", "term_id": "MilitaryEngineering" },
+    { "abbr": "OPCON", "term_id": "OperationalControl" },
+    { "abbr": "ROE", "term_id": "RulesOfEngagement" },
+    { "abbr": "STANAG", "term_id": "StandardizationAgreement" },
+    { "abbr": "WEZ", "term_id": "WeaponEngagementZone" },
+    { "abbr": "JIPOE", "term_id": "JointIntelligencePreparationOE" },
+    { "abbr": "ASOC", "term_id": "AirSupportOperationsCentre" },
+    { "abbr": "MLC", "term_id": "MilitaryLoadClassification" },
+    { "abbr": "UXO", "term_id": "UnexplodedExplosiveOrdnance" },
+    { "abbr": "CDOS", "term_id": "CombatDayOfSupply" },
+    { "abbr": "IR", "term_id": "IntelligenceRequirement" },
+    { "abbr": "FULLCMD", "term_id": "FullCommand" }
+  ],
+  "categories": [
+    {
+      "id": "command_control_operations",
+      "label": "Command, Control & Operations",
+      "terms": [
+        {
+          "id": "CommandAndControl",
+          "label": "Command and Control (C2)",
+          "definition": "The exercise of authority and direction by a properly designated commander over assigned and attached forces in the accomplishment of the mission.",
+          "aliases": ["command and control", "c2", "führung"],
+          "kdm_classes": [],
+          "rulebook_refs": []
+        },
+        {
+          "id": "AreaOfResponsibility",
+          "label": "Area of Responsibility (AOR)",
+          "definition": "An operational area defined by the North Atlantic Council or a subordinate commander for the conduct of operations.",
+          "aliases": ["area of responsibility", "aor", "verantwortungsbereich", "einsatzgebiet"],
+          "kdm_classes": ["SurveillanceArea", "AreaViolationEvent"],
+          "rulebook_refs": ["BALTIC:CUI-pipeline-corridor"]
+        },
+        {
+          "id": "RulesOfEngagement",
+          "label": "Rules of Engagement (ROE)",
+          "definition": "Directives issued by competent military authority that define the circumstances and limitations under which NATO forces will initiate and/or continue combat engagement with other forces encountered.",
+          "aliases": ["rules of engagement", "roe", "rules of engagement", "engagement rules"],
+          "kdm_classes": [],
+          "business_rule_ids": ["BR-ROE-DEESCAL-003"],
+          "rulebook_refs": ["NATO:MC362-1-EXTRACT", "NATO:MC362-2"]
+        },
+        {
+          "id": "FullCommand",
+          "label": "Full Command (FULLCMD)",
+          "definition": "The military authority and responsibility of a superior officer to issue orders to subordinates, covering every aspect of military operations and administration.",
+          "aliases": ["full command", "fullcmd", "vollbefehl"]
+        },
+        {
+          "id": "OperationalControl",
+          "label": "Operational Control (OPCON)",
+          "definition": "The authority delegated to a commander to direct forces assigned so that the commander may accomplish specific missions or tasks.",
+          "aliases": ["operational control", "opcon", "operative kontrolle"]
+        },
+        {
+          "id": "JointIntelligencePreparationOE",
+          "label": "Joint Intelligence Preparation of the Operating Environment (JIPOE)",
+          "definition": "The analytical process used to produce intelligence assessments, estimates, and options in support of the joint force commander's decision-making process.",
+          "aliases": ["jipoe", "intelligence preparation", "operating environment preparation"],
+          "kdm_classes": ["SituationAwarenessSummary", "SituationPictureEntry"],
+          "rulebook_refs": []
+        }
+      ]
+    },
+    {
+      "id": "air_missile_defense",
+      "label": "Air & Missile Defense Operations",
+      "terms": [
+        {
+          "id": "CloseAirSupport",
+          "label": "Close Air Support (CAS)",
+          "definition": "Air action by fixed-wing and rotary-wing aircraft against hostile targets that are in close proximity to friendly forces and that require detailed integration of each air mission with the fire and movement of those forces.",
+          "aliases": ["close air support", "cas", "nahunterstützung"]
+        },
+        {
+          "id": "ActiveAirMissileDefence",
+          "label": "Active Air and Missile Defence",
+          "definition": "Direct defensive action taken to destroy, nullify, or reduce the effectiveness of hostile air and missile threats.",
+          "aliases": ["active air and missile defence", "air and missile defense", "amd"],
+          "kdm_classes": ["GPSElectronicWarfareIndicator"]
+        },
+        {
+          "id": "WeaponEngagementZone",
+          "label": "Weapon Engagement Zone (WEZ)",
+          "definition": "Airspace of defined dimensions within which the responsibility for engagement of air threats rests with a particular weapon system.",
+          "aliases": ["weapon engagement zone", "wez", "waffeneinsatzgebiet"],
+          "kdm_classes": ["SurveillanceArea"]
+        },
+        {
+          "id": "AirSupportOperationsCentre",
+          "label": "Air Support Operations Centre (ASOC)",
+          "definition": "The principal air control agency subordinate to the joint force air component commander responsible for the direction and control of air operations directly supporting ground forces.",
+          "aliases": ["air support operations centre", "asoc", "air support operations center"]
+        }
+      ]
+    },
+    {
+      "id": "intelligence_reconnaissance",
+      "label": "Intelligence & Reconnaissance",
+      "terms": [
+        {
+          "id": "GeospatialIntelligence",
+          "label": "Geospatial Intelligence (GEOINT)",
+          "definition": "Intelligence derived from the exploitation and analysis of imagery and geospatial information to describe, assess, and visually depict physical features and geographically referenced activities on the Earth.",
+          "aliases": ["geospatial intelligence", "geoint", "geo intel"],
+          "kdm_classes": ["SituationPictureEntry", "AISTrackReport"]
+        },
+        {
+          "id": "IntelligenceRequirement",
+          "label": "Intelligence Requirement (IR)",
+          "definition": "Any subject upon which there is a need for the collection of information, or the processing and production of intelligence.",
+          "aliases": ["intelligence requirement", "ir", "aufklärungsbedarf"]
+        },
+        {
+          "id": "Surveillance",
+          "label": "Surveillance",
+          "definition": "The systematic observation of aerospace, surface, or subsurface areas, places, persons, or things by visual, aural, electronic, photographic, or other means.",
+          "aliases": ["surveillance", "überwachung", "beobachtung", "systematic observation"],
+          "kdm_classes": ["SurveillanceArea", "AreaViolationEvent", "AISTrackReport"]
+        }
+      ]
+    },
+    {
+      "id": "logistics_engineering",
+      "label": "Logistics & Engineering",
+      "terms": [
+        {
+          "id": "HostNationSupport",
+          "label": "Host Nation Support (HNS)",
+          "definition": "Civil and military assistance rendered in peace, crisis, or war by a host nation to Allied forces and organizations located on, operating on, or transiting through the host nation's territory.",
+          "aliases": ["host nation support", "hns", "gaststaat"]
+        },
+        {
+          "id": "MilitaryEngineering",
+          "label": "Military Engineering (MILENG)",
+          "definition": "NATO military engineering discipline (standard abbreviation MILENG). Showcase: link to critical infrastructure / harbour contexts only.",
+          "aliases": ["military engineering", "mileng", "pionier"]
+        },
+        {
+          "id": "MilitaryLoadClassification",
+          "label": "Military Load Classification (MLC)",
+          "definition": "A standard system in which a route, bridge, or vehicle is assigned a class number representing the load capability or weight rating.",
+          "aliases": ["military load classification", "mlc", "lastklassifikation"]
+        },
+        {
+          "id": "UnexplodedExplosiveOrdnance",
+          "label": "Unexploded Explosive Ordnance (UXO)",
+          "definition": "Explosive ordnance that has been primed, fused, armed, or otherwise prepared for action, and that has been fired, dropped, launched, projected, or placed in such a manner as to constitute a hazard to operations, installations, personnel, or material, and remains unexploded.",
+          "aliases": ["unexploded explosive ordnance", "uxo", "blindgänger"]
+        },
+        {
+          "id": "CombatDayOfSupply",
+          "label": "Combat Day of Supply (CDOS)",
+          "definition": "A unit of measurement expressing the average daily consumption of supplies under specific operational conditions.",
+          "aliases": ["combat day of supply", "cdos", "tagesbedarf"]
+        }
+      ]
+    },
+    {
+      "id": "standardization",
+      "label": "Standardization",
+      "terms": [
+        {
+          "id": "StandardizationAgreement",
+          "label": "Standardization Agreement (STANAG)",
+          "definition": "NATO Standardization Agreement — formal NATO standardization documents (training: cite public STANAG-inspired messaging only).",
+          "aliases": ["stanag", "standardization agreement", "nato standard"],
+          "kdm_classes": ["FormattedTacticalMessage"],
+          "rulebook_refs": ["NATO:AJP-3.10.2"]
+        }
+      ]
+    }
+  ]
+}

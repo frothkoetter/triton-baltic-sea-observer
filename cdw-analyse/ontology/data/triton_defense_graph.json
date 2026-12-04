@@ -1,5 +1,5 @@
 {
-  "graph_id": "2462671f-b3a3-4ad3-b232-5858e80c0818",
+  "graph_id": "fc980dba-742f-4149-aca4-9ed0b52f0b82",
   "nodes": [
     {
       "id": "https://w3id.org/triton/baltic-sea-observer/defense#",
@@ -695,6 +695,275 @@
         "label": "Human approval before execution",
         "content": "OPSEC and collective OPSEC require protecting friendly intent. NBA COA activation and SAP force assignment remain human-gated; agents recommend only.",
         "source": "baltic_business_rules.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Ontology",
+      "type": "Ontology",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Ontology",
+        "label": "NATO AAP-06 (NATO Glossary of Terms and Definitions)",
+        "content": "NATO standardized terminology (training showcase)",
+        "source": "nato_aap06_glossary.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+      "type": "GlossaryCategory",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+        "label": "Command, Control & Operations",
+        "content": "Command, Control & Operations",
+        "source": "nato_aap06_glossary.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CommandAndControl",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CommandAndControl",
+        "label": "Command and Control (C2)",
+        "content": "The exercise of authority and direction by a properly designated commander over assigned and attached forces in the accomplishment of the mission.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "command and control, c2, führung"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#AreaOfResponsibility",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#AreaOfResponsibility",
+        "label": "Area of Responsibility (AOR)",
+        "content": "An operational area defined by the North Atlantic Council or a subordinate commander for the conduct of operations.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "area of responsibility, aor, verantwortungsbereich, einsatzgebiet"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#RulesOfEngagement",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#RulesOfEngagement",
+        "label": "Rules of Engagement (ROE)",
+        "content": "Directives issued by competent military authority that define the circumstances and limitations under which NATO forces will initiate and/or continue combat engagement with other forces encountered.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "rules of engagement, roe, rules of engagement, engagement rules"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#FullCommand",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#FullCommand",
+        "label": "Full Command (FULLCMD)",
+        "content": "The military authority and responsibility of a superior officer to issue orders to subordinates, covering every aspect of military operations and administration.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "full command, fullcmd, vollbefehl"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#OperationalControl",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#OperationalControl",
+        "label": "Operational Control (OPCON)",
+        "content": "The authority delegated to a commander to direct forces assigned so that the commander may accomplish specific missions or tasks.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "operational control, opcon, operative kontrolle"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#JointIntelligencePreparationOE",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#JointIntelligencePreparationOE",
+        "label": "Joint Intelligence Preparation of the Operating Environment (JIPOE)",
+        "content": "The analytical process used to produce intelligence assessments, estimates, and options in support of the joint force commander's decision-making process.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "jipoe, intelligence preparation, operating environment preparation"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/air_missile_defense",
+      "type": "GlossaryCategory",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/air_missile_defense",
+        "label": "Air & Missile Defense Operations",
+        "content": "Air & Missile Defense Operations",
+        "source": "nato_aap06_glossary.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CloseAirSupport",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CloseAirSupport",
+        "label": "Close Air Support (CAS)",
+        "content": "Air action by fixed-wing and rotary-wing aircraft against hostile targets that are in close proximity to friendly forces and that require detailed integration of each air mission with the fire and movement of those forces.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "close air support, cas, nahunterstützung"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#ActiveAirMissileDefence",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#ActiveAirMissileDefence",
+        "label": "Active Air and Missile Defence",
+        "content": "Direct defensive action taken to destroy, nullify, or reduce the effectiveness of hostile air and missile threats.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "active air and missile defence, air and missile defense, amd"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#WeaponEngagementZone",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#WeaponEngagementZone",
+        "label": "Weapon Engagement Zone (WEZ)",
+        "content": "Airspace of defined dimensions within which the responsibility for engagement of air threats rests with a particular weapon system.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "weapon engagement zone, wez, waffeneinsatzgebiet"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#AirSupportOperationsCentre",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#AirSupportOperationsCentre",
+        "label": "Air Support Operations Centre (ASOC)",
+        "content": "The principal air control agency subordinate to the joint force air component commander responsible for the direction and control of air operations directly supporting ground forces.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "air support operations centre, asoc, air support operations center"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/intelligence_reconnaissance",
+      "type": "GlossaryCategory",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/intelligence_reconnaissance",
+        "label": "Intelligence & Reconnaissance",
+        "content": "Intelligence & Reconnaissance",
+        "source": "nato_aap06_glossary.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#GeospatialIntelligence",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#GeospatialIntelligence",
+        "label": "Geospatial Intelligence (GEOINT)",
+        "content": "Intelligence derived from the exploitation and analysis of imagery and geospatial information to describe, assess, and visually depict physical features and geographically referenced activities on the Earth.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "geospatial intelligence, geoint, geo intel"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#IntelligenceRequirement",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#IntelligenceRequirement",
+        "label": "Intelligence Requirement (IR)",
+        "content": "Any subject upon which there is a need for the collection of information, or the processing and production of intelligence.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "intelligence requirement, ir, aufklärungsbedarf"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Surveillance",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Surveillance",
+        "label": "Surveillance",
+        "content": "The systematic observation of aerospace, surface, or subsurface areas, places, persons, or things by visual, aural, electronic, photographic, or other means.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "surveillance, überwachung, beobachtung, systematic observation"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/logistics_engineering",
+      "type": "GlossaryCategory",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/logistics_engineering",
+        "label": "Logistics & Engineering",
+        "content": "Logistics & Engineering",
+        "source": "nato_aap06_glossary.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#HostNationSupport",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#HostNationSupport",
+        "label": "Host Nation Support (HNS)",
+        "content": "Civil and military assistance rendered in peace, crisis, or war by a host nation to Allied forces and organizations located on, operating on, or transiting through the host nation's territory.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "host nation support, hns, gaststaat"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#MilitaryEngineering",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#MilitaryEngineering",
+        "label": "Military Engineering (MILENG)",
+        "content": "NATO military engineering discipline (standard abbreviation MILENG). Showcase: link to critical infrastructure / harbour contexts only.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "military engineering, mileng, pionier"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#MilitaryLoadClassification",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#MilitaryLoadClassification",
+        "label": "Military Load Classification (MLC)",
+        "content": "A standard system in which a route, bridge, or vehicle is assigned a class number representing the load capability or weight rating.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "military load classification, mlc, lastklassifikation"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#UnexplodedExplosiveOrdnance",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#UnexplodedExplosiveOrdnance",
+        "label": "Unexploded Explosive Ordnance (UXO)",
+        "content": "Explosive ordnance that has been primed, fused, armed, or otherwise prepared for action, and that has been fired, dropped, launched, projected, or placed in such a manner as to constitute a hazard to operations, installations, personnel, or material, and remains unexploded.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "unexploded explosive ordnance, uxo, blindgänger"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CombatDayOfSupply",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CombatDayOfSupply",
+        "label": "Combat Day of Supply (CDOS)",
+        "content": "A unit of measurement expressing the average daily consumption of supplies under specific operational conditions.",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "combat day of supply, cdos, tagesbedarf"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/standardization",
+      "type": "GlossaryCategory",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/standardization",
+        "label": "Standardization",
+        "content": "Standardization",
+        "source": "nato_aap06_glossary.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#StandardizationAgreement",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#StandardizationAgreement",
+        "label": "Standardization Agreement (STANAG)",
+        "content": "NATO Standardization Agreement — formal NATO standardization documents (training: cite public STANAG-inspired messaging only).",
+        "source": "nato_aap06_glossary.json",
+        "aliases": "stanag, standardization agreement, nato standard"
       }
     }
   ],
@@ -1573,6 +1842,289 @@
         "join_id": "violatesArea",
         "from_table": "area_violation",
         "to_table": "observation_areas"
+      }
+    },
+    {
+      "id": "glossCat:command_control_operations",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Ontology",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:CommandAndControl",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CommandAndControl",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:AreaOfResponsibility",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#AreaOfResponsibility",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossMapsKdm:AreaOfResponsibility:SurveillanceArea",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#AreaOfResponsibility",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SurveillanceArea",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossMapsKdm:AreaOfResponsibility:AreaViolationEvent",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#AreaOfResponsibility",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#AreaViolationEvent",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossTermInCat:RulesOfEngagement",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#RulesOfEngagement",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossMapsRule:RulesOfEngagement:BR-ROE-DEESCAL-003",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#RulesOfEngagement",
+      "target_id": "urn:triton:defense:rule:BR-ROE-DEESCAL-003",
+      "type": "alignedWithBusinessRule",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:FullCommand",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#FullCommand",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:OperationalControl",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#OperationalControl",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:JointIntelligencePreparationOE",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#JointIntelligencePreparationOE",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/command_control_operations",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossMapsKdm:JointIntelligencePreparationOE:SituationAwarenessSummary",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#JointIntelligencePreparationOE",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SituationAwarenessSummary",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossMapsKdm:JointIntelligencePreparationOE:SituationPictureEntry",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#JointIntelligencePreparationOE",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SituationPictureEntry",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossCat:air_missile_defense",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/air_missile_defense",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Ontology",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:CloseAirSupport",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CloseAirSupport",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/air_missile_defense",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:ActiveAirMissileDefence",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#ActiveAirMissileDefence",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/air_missile_defense",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossMapsKdm:ActiveAirMissileDefence:GPSElectronicWarfareIndicator",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#ActiveAirMissileDefence",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#GPSElectronicWarfareIndicator",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossTermInCat:WeaponEngagementZone",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#WeaponEngagementZone",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/air_missile_defense",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossMapsKdm:WeaponEngagementZone:SurveillanceArea",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#WeaponEngagementZone",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SurveillanceArea",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossTermInCat:AirSupportOperationsCentre",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#AirSupportOperationsCentre",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/air_missile_defense",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossCat:intelligence_reconnaissance",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/intelligence_reconnaissance",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Ontology",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:GeospatialIntelligence",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#GeospatialIntelligence",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/intelligence_reconnaissance",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossMapsKdm:GeospatialIntelligence:SituationPictureEntry",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#GeospatialIntelligence",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SituationPictureEntry",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossMapsKdm:GeospatialIntelligence:AISTrackReport",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#GeospatialIntelligence",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#AISTrackReport",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossTermInCat:IntelligenceRequirement",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#IntelligenceRequirement",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/intelligence_reconnaissance",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:Surveillance",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Surveillance",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/intelligence_reconnaissance",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossMapsKdm:Surveillance:SurveillanceArea",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Surveillance",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SurveillanceArea",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossMapsKdm:Surveillance:AreaViolationEvent",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Surveillance",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#AreaViolationEvent",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossMapsKdm:Surveillance:AISTrackReport",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Surveillance",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#AISTrackReport",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
+      }
+    },
+    {
+      "id": "glossCat:logistics_engineering",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/logistics_engineering",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Ontology",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:HostNationSupport",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#HostNationSupport",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/logistics_engineering",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:MilitaryEngineering",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#MilitaryEngineering",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/logistics_engineering",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:MilitaryLoadClassification",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#MilitaryLoadClassification",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/logistics_engineering",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:UnexplodedExplosiveOrdnance",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#UnexplodedExplosiveOrdnance",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/logistics_engineering",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:CombatDayOfSupply",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#CombatDayOfSupply",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/logistics_engineering",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossCat:standardization",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/standardization",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Ontology",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "glossTermInCat:StandardizationAgreement",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#StandardizationAgreement",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#Category/standardization",
+      "type": "inCategory",
+      "properties": {}
+    },
+    {
+      "id": "glossMapsKdm:StandardizationAgreement:FormattedTacticalMessage",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-aap06#StandardizationAgreement",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#FormattedTacticalMessage",
+      "type": "mapsToKdmClass",
+      "properties": {
+        "evidence": "curated_mapping"
       }
     }
   ],

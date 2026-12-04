@@ -17,7 +17,9 @@ BALTIC_RULES = REPO / "cai-workbench/next-best-action/data/baltic_business_rules
 R2RML = Path(__file__).resolve().parent / "defense_r2rml_db_mapping.yaml"
 RULES_YAML = Path(__file__).resolve().parent / "defense_business_rules.yaml"
 OUT = Path(__file__).resolve().parent / "data" / "triton_defense_graph.json"
+GLOSSARY = Path(__file__).resolve().parent / "nato_aap06_glossary.json"
 NS = "https://w3id.org/triton/baltic-sea-observer/defense#"
+GLOSS_NS = "https://w3id.org/triton/baltic-sea-observer/nato-aap06#"
 
 
 def _parse_yaml_tables(text: str) -> dict[str, str]:
@@ -341,6 +343,92 @@ def main() -> int:
                     },
                 }
             )
+
+    if GLOSSARY.exists():
+        glossary = json.loads(GLOSSARY.read_text(encoding="utf-8"))
+        gloss_onto = f"{GLOSS_NS}Ontology"
+        nodes.append(
+            {
+                "id": gloss_onto,
+                "type": "Ontology",
+                "properties": {
+                    "uri": gloss_onto,
+                    "label": glossary.get("source", {}).get("publication", "NATO AAP-06 Glossary"),
+                    "content": "NATO standardized terminology (training showcase)",
+                    "source": "nato_aap06_glossary.json",
+                },
+            }
+        )
+        for cat in glossary.get("categories") or []:
+            cat_uri = f"{GLOSS_NS}Category/{cat['id']}"
+            nodes.append(
+                {
+                    "id": cat_uri,
+                    "type": "GlossaryCategory",
+                    "properties": {
+                        "uri": cat_uri,
+                        "label": cat.get("label") or cat["id"],
+                        "content": cat.get("label") or cat["id"],
+                        "source": "nato_aap06_glossary.json",
+                    },
+                }
+            )
+            edges.append(
+                {
+                    "id": f"glossCat:{cat['id']}",
+                    "source_id": cat_uri,
+                    "target_id": gloss_onto,
+                    "type": "definedIn",
+                    "properties": {},
+                }
+            )
+            for term in cat.get("terms") or []:
+                tid = term["id"]
+                term_uri = f"{GLOSS_NS}{tid}"
+                nodes.append(
+                    {
+                        "id": term_uri,
+                        "type": "NATOGlossaryTerm",
+                        "properties": {
+                            "uri": term_uri,
+                            "label": term.get("label") or tid,
+                            "content": (term.get("definition") or "")[:500],
+                            "source": "nato_aap06_glossary.json",
+                            "aliases": ", ".join((term.get("aliases") or [])[:12]),
+                        },
+                    }
+                )
+                edges.append(
+                    {
+                        "id": f"glossTermInCat:{tid}",
+                        "source_id": term_uri,
+                        "target_id": cat_uri,
+                        "type": "inCategory",
+                        "properties": {},
+                    }
+                )
+                for cid in term.get("kdm_classes") or []:
+                    class_uri = f"{NS}{cid}"
+                    edges.append(
+                        {
+                            "id": f"glossMapsKdm:{tid}:{cid}",
+                            "source_id": term_uri,
+                            "target_id": class_uri,
+                            "type": "mapsToKdmClass",
+                            "properties": {"evidence": "curated_mapping"},
+                        }
+                    )
+                for rid in term.get("business_rule_ids") or []:
+                    rule_uri = f"urn:triton:defense:rule:{rid}"
+                    edges.append(
+                        {
+                            "id": f"glossMapsRule:{tid}:{rid}",
+                            "source_id": term_uri,
+                            "target_id": rule_uri,
+                            "type": "alignedWithBusinessRule",
+                            "properties": {},
+                        }
+                    )
 
     payload = {
         "graph_id": str(uuid.uuid4()),
