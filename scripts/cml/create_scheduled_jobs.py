@@ -41,9 +41,11 @@ from cml_v2_common import (
     http_json,
     list_runtimes,
     project_uses_ml_runtime,
+    project_engine_type,
     resolve_job_runtime_identifier,
     resolve_project_id,
     runtime_image_identifier,
+    runtime_required_error,
     strip_host,
 )
 
@@ -86,6 +88,7 @@ def _job_body(
 
     if runtime_identifier:
         body["runtimeIdentifier"] = runtime_identifier
+        body["runtime_identifier"] = runtime_identifier
     else:
         body["kernel"] = str(spec.get("kernel") or defaults.get("kernel") or "python3")
 
@@ -182,6 +185,11 @@ def main() -> int:
         help="Do not auto-pick a Python runtime on ML Runtime projects",
     )
     parser.add_argument(
+        "--legacy-engine",
+        action="store_true",
+        help="Force kernel (legacy_engine) even if the project uses ML Runtimes",
+    )
+    parser.add_argument(
         "--upsert",
         action="store_true",
         help="Update existing jobs with the same name; otherwise only create missing",
@@ -224,17 +232,24 @@ def main() -> int:
     project = fetch_project(base, token, pid, ca_cert=ca)
     print(f"Project: {pname} ({pid})")
     print(f"Manifest: {args.manifest} ({len(specs)} jobs)")
+    eng = project_engine_type(project)
+    if eng:
+        print(f"Project engine: {eng}")
+    elif not args.legacy_engine:
+        print("Project engine: (unset — site default, using ML Runtime / runtimeIdentifier)")
+
+    uses_runtime = project_uses_ml_runtime(project) and not args.legacy_engine
 
     existing_by_name: dict[str, dict] = {}
     existing_list: list[dict] = []
-    if args.upsert or project_uses_ml_runtime(project):
+    if args.upsert or uses_runtime:
         existing_list = _list_jobs(base, token, pid, ca_cert=ca)
         for j in existing_list:
             n = j.get("name")
             if n:
                 existing_by_name[str(n)] = j
 
-    if project_uses_ml_runtime(project) and not runtime:
+    if uses_runtime and not runtime:
         if args.no_auto_runtime:
             print(
                 "ML Runtime project requires runtimeIdentifier. "
@@ -271,15 +286,41 @@ def main() -> int:
             print("  dry-run (no API write)")
             continue
 
-        if args.upsert and name in existing_by_name:
-            jid = str(existing_by_name[name].get("id"))
-            _update_job(base, token, pid, jid, body, ca_cert=ca)
-            print(f"  updated job id={jid}")
-        elif name in existing_by_name:
-            print(f"  skip — job exists (use --upsert to update), id={existing_by_name[name].get('id')}")
-        else:
-            created = _create_job(base, token, pid, body, ca_cert=ca)
-            print(f"  created job id={created.get('id', '?')}")
+        try:
+            if args.upsert and name in existing_by_name:
+                jid = str(existing_by_name[name].get("id"))
+                _update_job(base, token, pid, jid, body, ca_cert=ca)
+                print(f"  updated job id={jid}")
+            elif name in existing_by_name:
+                print(
+                    f"  skip — job exists (use --upsert to update), id={existing_by_name[name].get('id')}"
+                )
+            else:
+                created = _create_job(base, token, pid, body, ca_cert=ca)
+                print(f"  created job id={created.get('id', '?')}")
+        except RuntimeError as exc:
+            if not runtime and runtime_required_error(exc):
+                runtime = resolve_job_runtime_identifier(
+                    base,
+                    token,
+                    explicit=None,
+                    manifest_defaults=defaults,
+                    existing_jobs=existing_list,
+                    ca_cert=ca,
+                )
+                if not runtime:
+                    raise
+                print(f"  retry with runtimeIdentifier={runtime}")
+                body = _job_body(spec, defaults, runtime_identifier=runtime)
+                if args.upsert and name in existing_by_name:
+                    jid = str(existing_by_name[name].get("id"))
+                    _update_job(base, token, pid, jid, body, ca_cert=ca)
+                    print(f"  updated job id={jid}")
+                else:
+                    created = _create_job(base, token, pid, body, ca_cert=ca)
+                    print(f"  created job id={created.get('id', '?')}")
+            else:
+                raise
 
     if args.dry_run:
         print("\nDry run complete.")
