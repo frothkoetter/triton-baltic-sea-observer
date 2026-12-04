@@ -1582,6 +1582,13 @@ body.lagebild-map-fs-active {
   margin-bottom: 10px;
 }
 
+.dsc-graph-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
 .dsc-graph-svg {
   width: 100%;
   height: auto;
@@ -1589,6 +1596,12 @@ body.lagebild-map-fs-active {
   background: rgba(0, 0, 0, 0.12);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.dsc-graph-svg:active {
+  cursor: grabbing;
 }
 
 .dsc-graph-col-label {
