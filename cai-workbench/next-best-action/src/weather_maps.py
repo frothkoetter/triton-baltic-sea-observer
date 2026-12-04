@@ -221,7 +221,7 @@ def resolve_weather_map(
         raw = _load_fixture_map()
         fallback = True
         notes.append(
-            "Baltic theater coarse weather map fixture (1° grid, 53.5–61.5°N / 10–30°E)."
+            "Baltic theater weather map fixture (~⅓° grid, 53.5–61.5°N / 10–30°E)."
         )
 
     if raw is None:
