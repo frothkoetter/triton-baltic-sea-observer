@@ -9,7 +9,7 @@ Prerequisites:
   - Project env (TRINO_*, LAGEBILD_*, NBA_*) via set_project_environment.py
   - Per-job env in manifest overrides project env (TRINO_JOB, DQ_PROFILE, …)
   - ML Runtime projects: pass --runtime-identifier, set CML_RUNTIME_IDENTIFIER,
-    or let the script auto-pick a Python Workbench runtime (--list-runtimes to inspect)
+    or let the script auto-pick a Python 3.13–3.10 Workbench runtime (--list-runtimes to inspect)
 
 Usage:
   export CML_HOST='https://ml-xxxx.cloudera.site'
