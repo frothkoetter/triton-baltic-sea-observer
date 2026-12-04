@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isMaritimeCoastalQuadkey } from "./coastal-tile-filter.js";
+import {
+  filterWeatherMap,
+  isMaritimeCoastalQuadkey,
+  isMaritimeCoastalWeatherCell,
+} from "./coastal-tile-filter.js";
 import { quadkeyBounds } from "./bing-quadkey.js";
 
 function qkAt(lat, lon, level = 11) {
@@ -40,4 +44,26 @@ test("Sweden interior away from coast is dropped", () => {
 test("quadkeyBounds parses", () => {
   const b = quadkeyBounds(qkAt(54.3, 10.1));
   assert.ok(b.north > b.south);
+});
+
+test("open Baltic weather cell is kept", () => {
+  assert.equal(isMaritimeCoastalWeatherCell(57.5, 20.0, 1 / 3), true);
+});
+
+test("Finland interior weather cell is dropped", () => {
+  assert.equal(isMaritimeCoastalWeatherCell(62.4, 25.7, 1 / 3), false);
+});
+
+test("filterWeatherMap removes inland theater cells", () => {
+  const map = {
+    resolution_deg: 1 / 3,
+    cells: [
+      { lat: 57.5, lon: 20.0 },
+      { lat: 62.4, lon: 25.7 },
+    ],
+  };
+  const out = filterWeatherMap(map);
+  assert.equal(out.cells.length, 1);
+  assert.equal(out.cells[0].lon, 20.0);
+  assert.equal(out.coastal_filter.applied, true);
 });
