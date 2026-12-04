@@ -174,29 +174,84 @@ function samplePointsForQuadkey(quadkey) {
   ];
 }
 
+/** @param {[number, number][]} points [lon, lat] samples (center first) */
+function evaluateMaritimePoints(points) {
+  if (!points?.length) return false;
+  const [cLon, cLat] = points[0];
+  if (!inBalticExtent(cLon, cLat)) return false;
+
+  const nearCoast = points.some(
+    ([lon, lat]) => distanceToCoastKm(lon, lat) <= COAST_BAND_KM
+  );
+  if (inInlandBox(cLon, cLat)) return nearCoast;
+
+  const onSea = points.some(([lon, lat]) => pointInSea(lon, lat));
+  if (onSea) return true;
+  if (nearCoast) return true;
+
+  return false;
+}
+
 /** @param {string} quadkey */
 export function isMaritimeCoastalQuadkey(quadkey) {
   const qk = String(quadkey || "").trim();
   if (!qk) return false;
   try {
     loadGeo();
-    const points = samplePointsForQuadkey(qk);
-    const [cLon, cLat] = points[0];
-    if (!inBalticExtent(cLon, cLat)) return false;
-
-    const nearCoast = points.some(
-      ([lon, lat]) => distanceToCoastKm(lon, lat) <= COAST_BAND_KM
-    );
-    if (inInlandBox(cLon, cLat)) return nearCoast;
-
-    const onSea = points.some(([lon, lat]) => pointInSea(lon, lat));
-    if (onSea) return true;
-    if (nearCoast) return true;
-
-    return false;
+    return evaluateMaritimePoints(samplePointsForQuadkey(qk));
   } catch {
     return false;
   }
+}
+
+/**
+ * DWD ICON / theater grid cell (lat/lon center + resolution).
+ * @param {number} lat
+ * @param {number} lon
+ * @param {number} [resolutionDeg]
+ */
+export function isMaritimeCoastalWeatherCell(lat, lon, resolutionDeg = 1 / 3) {
+  try {
+    loadGeo();
+    const latN = Number(lat);
+    const lonN = Number(lon);
+    if (!Number.isFinite(latN) || !Number.isFinite(lonN)) return false;
+    const res = Number(resolutionDeg);
+    const half = (Number.isFinite(res) && res > 0 ? res : 1 / 3) / 2;
+    const points = [
+      [lonN, latN],
+      [lonN - half, latN - half],
+      [lonN + half, latN - half],
+      [lonN - half, latN + half],
+      [lonN + half, latN + half],
+    ];
+    return evaluateMaritimePoints(points);
+  } catch {
+    return false;
+  }
+}
+
+/** Keep coastal band + open Baltic cells; drop pure inland theater grid. */
+export function filterWeatherMap(map) {
+  if (!map || typeof map !== "object" || !Array.isArray(map.cells)) {
+    return map;
+  }
+  const res = Number(map.resolution_deg);
+  const resolutionDeg = Number.isFinite(res) && res > 0 ? res : 1 / 3;
+  const before = map.cells.length;
+  const cells = map.cells.filter((c) =>
+    isMaritimeCoastalWeatherCell(c.lat, c.lon, resolutionDeg)
+  );
+  return {
+    ...map,
+    cells,
+    coastal_filter: {
+      applied: true,
+      coast_band_km: COAST_BAND_KM,
+      cell_count_before: before,
+      cell_count: cells.length,
+    },
+  };
 }
 
 export function filterCoastalTileRows(rows, quadkeyField = "quadkey") {

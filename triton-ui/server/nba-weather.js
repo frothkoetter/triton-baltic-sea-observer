@@ -1,3 +1,4 @@
+import { filterWeatherMap } from "./coastal-tile-filter.js";
 import { loadTheaterWeatherMap } from "./nba-weather-fixtures.js";
 
 export async function loadCurrentWeatherMap(lat = 55.0, lon = 17.0) {
@@ -16,7 +17,7 @@ export async function loadCurrentWeatherMap(lat = 55.0, lon = 17.0) {
       });
       clearTimeout(timer);
       if (res.ok) {
-        const map = await res.json();
+        const map = filterWeatherMap(await res.json());
         return { ok: true, source: "dwd-icon-live", map };
       }
     } catch {
@@ -29,7 +30,7 @@ export async function loadCurrentWeatherMap(lat = 55.0, lon = 17.0) {
     return {
       ok: true,
       source: "theater-fallback",
-      map: { ...theater, reference_point: { lat, lon } },
+      map: filterWeatherMap({ ...theater, reference_point: { lat, lon } }),
     };
   }
 

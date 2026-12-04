@@ -5,6 +5,7 @@ import decisionSample from "./data/nba-decision-record-sample.json" with { type:
 import governanceSample from "./data/nba-governance-bundle-sample.json" with { type: "json" };
 import semanticaSample from "./data/nba-semantica-record-sample.json" with { type: "json" };
 import playbookBundled from "./data/nba-rules-playbook.json" with { type: "json" };
+import { filterWeatherMap } from "./coastal-tile-filter.js";
 import { loadTheaterWeatherMap } from "./nba-weather-fixtures.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -95,7 +96,7 @@ export function loadWeatherMap(flowUuid) {
     return {
       ok: true,
       source: "artifacts",
-      map: JSON.parse(fs.readFileSync(file, "utf8")),
+      map: filterWeatherMap(JSON.parse(fs.readFileSync(file, "utf8"))),
     };
   }
   const audit = path.join(artifactsRoot(), flowUuid, "audit.json");
@@ -104,7 +105,7 @@ export function loadWeatherMap(flowUuid) {
       const a = JSON.parse(fs.readFileSync(audit, "utf8"));
       const wm = a.physics_gates?.weather_map;
       if (wm) {
-        return { ok: true, source: "audit", map: wm };
+        return { ok: true, source: "audit", map: filterWeatherMap(wm) };
       }
     } catch {
       /* ignore */
@@ -115,7 +116,10 @@ export function loadWeatherMap(flowUuid) {
     return {
       ok: true,
       source: "theater-fallback",
-      map: { ...theater, weather_scoring: { applied: false } },
+      map: filterWeatherMap({
+        ...theater,
+        weather_scoring: { applied: false },
+      }),
     };
   }
   return { ok: false, source: "missing" };
