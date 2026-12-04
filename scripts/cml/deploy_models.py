@@ -112,20 +112,37 @@ def _ensure_model(
     return mid
 
 
+def _validate_model_spec(spec: dict[str, Any]) -> None:
+    name = spec.get("name", "?")
+    for key in ("name", "file_path", "function_name", "model_root_dir", "build_script_path"):
+        if not str(spec.get(key) or "").strip():
+            raise SystemExit(
+                f"Model {name!r}: manifest must set {key!r} "
+                "(model_root_dir is required — repo-root /home/cdsw breaks imports and build context)."
+            )
+
+
 def _build_body(
     spec: dict[str, Any],
     defaults: dict[str, Any],
     *,
     runtime_identifier: str | None,
 ) -> dict[str, Any]:
+    _validate_model_spec(spec)
     file_path = str(spec["file_path"])
     function_name = str(spec["function_name"])
+    model_root = str(spec["model_root_dir"]).strip().rstrip("/")
+    build_script = str(spec["build_script_path"]).strip()
     body: dict[str, Any] = {
         "filePath": file_path,
         "file_path": file_path,
         "functionName": function_name,
         "function_name": function_name,
         "comment": str(spec.get("comment") or defaults.get("build_comment") or "deploy_models.py"),
+        "modelRootDir": model_root,
+        "model_root_dir": model_root,
+        "buildScriptPath": build_script,
+        "build_script_path": build_script,
     }
     if runtime_identifier:
         body["runtimeIdentifier"] = runtime_identifier
@@ -368,6 +385,11 @@ def main() -> int:
         name = str(spec["name"])
         print(f"\n— {name}")
         print(f"  file={spec['file_path']} function={spec['function_name']}")
+        build_req_preview = _build_body(
+            spec, defaults, runtime_identifier=runtime if uses_runtime else None
+        )
+        print(f"  model_root_dir={build_req_preview.get('modelRootDir')}")
+        print(f"  build_script_path={build_req_preview.get('buildScriptPath')}")
 
         model_id = _ensure_model(
             base, token, pid, spec, existing_by_name, ca_cert=ca, dry_run=args.dry_run

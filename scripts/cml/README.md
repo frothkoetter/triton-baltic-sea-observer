@@ -57,10 +57,12 @@ Swagger: `https://<CML_HOST>/api/v2/swagger.html` · Python client: `pip3 instal
 
 Manifest: [`triton-model-deployments.json`](triton-model-deployments.json) — maps to:
 
-| CML model name | Entry file | Function |
-|----------------|------------|----------|
-| `classify_vessel` | `cai-workbench/lidar-vessel-classifier/classify.py` | `classify` |
-| `predict_das_object` | `cai-workbench/das-cable-classifier/predict.py` | `predict` |
+| CML model name | **Model root directory** (required) | Entry file | Function |
+|----------------|-------------------------------------|------------|----------|
+| `classify_vessel` | `cai-workbench/lidar-vessel-classifier` | `classify.py` | `classify` |
+| `predict_das_object` | `cai-workbench/das-cable-classifier` | `predict.py` | `predict` |
+
+**Model root directory** is required in the UI and in the API (`model_root_dir`): it must be the classifier folder (contains `src/`, `model.pkl`, `requirements.txt`), **not** `/home/cdsw` repo root. Wrong root → missing `joblib` / `model.pkl` at runtime. **Build script:** same folder’s `cdsw-build.sh`.
 
 ```bash
 export CML_HOST='https://your-workbench.cloudera.site'
@@ -78,7 +80,11 @@ python3 scripts/cml/deploy_models.py --project triton
 python3 scripts/cml/deploy_models.py --project triton --only classify_vessel
 ```
 
-API flow: `POST …/models` → `POST …/models/{id}/builds` → `POST …/models/{id}/builds/{build_id}/deployments` (polls until `built` / `deployed`). See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
+API flow: `POST …/models` → `POST …/models/{id}/builds` → `POST …/models/{id}/builds/{build_id}/deployments` (polls until `built` / `deployed`). Each build sets `build_script_path` to the classifier’s `cdsw-build.sh` (installs `joblib`, `laspy`, …). Project root [`cdsw-build.sh`](../../cdsw-build.sh) is a fallback when the API cannot set a custom path.
+
+If deployment logs show `ModuleNotFoundError: joblib`, the build did not run `pip install` — **rebuild** after `git pull` (or set UI build script to `cai-workbench/lidar-vessel-classifier/cdsw-build.sh`).
+
+See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
 
 ## Prerequisites
 
