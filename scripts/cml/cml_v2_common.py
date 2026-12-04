@@ -203,6 +203,7 @@ def pick_python_runtime_identifier(
 ) -> str | None:
     """Pick a Workbench Standard Python runtime (newest minor first)."""
     search_candidates: list[dict[str, str]] = [
+        {"kernel": "Python 3.13", "edition": "Standard", "editor": "Workbench"},
         {"kernel": "Python 3.12", "edition": "Standard", "editor": "Workbench"},
         {"kernel": "Python 3.11", "edition": "Standard", "editor": "Workbench"},
         {"kernel": "Python 3.10", "edition": "Standard", "editor": "Workbench"},
