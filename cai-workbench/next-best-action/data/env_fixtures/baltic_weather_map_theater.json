@@ -1,0 +1,1723 @@
+{
+  "source": "DWD ICON-EU (theater fallback)",
+  "model": "icon-eu-coarse",
+  "valid_time": "2026-11-15T21:00:00Z",
+  "run_cycle": "2026-11-15T12:00:00Z",
+  "bbox": {
+    "south": 53.5,
+    "north": 61.5,
+    "west": 10.0,
+    "east": 30.0
+  },
+  "resolution_deg": 1.0,
+  "layers": [
+    "cloud_cover_total_pct",
+    "wind_speed_10m_ms",
+    "wind_speed_80m_ms",
+    "visibility_m",
+    "precipitation_mm_h"
+  ],
+  "cells": [
+    {
+      "lat": 53.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 80,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 7475,
+      "precipitation_mm_h": 0.16
+    },
+    {
+      "lat": 53.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 80,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7475,
+      "precipitation_mm_h": 0.16
+    },
+    {
+      "lat": 53.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 79,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7525,
+      "precipitation_mm_h": 0.15
+    },
+    {
+      "lat": 53.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 79,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7525,
+      "precipitation_mm_h": 0.15
+    },
+    {
+      "lat": 53.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 78,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7575,
+      "precipitation_mm_h": 0.14
+    },
+    {
+      "lat": 53.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 78,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7575,
+      "precipitation_mm_h": 0.14
+    },
+    {
+      "lat": 53.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 77,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7625,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 53.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 53.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 80,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 7475,
+      "precipitation_mm_h": 0.16
+    },
+    {
+      "lat": 54.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 79,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7525,
+      "precipitation_mm_h": 0.15
+    },
+    {
+      "lat": 54.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 79,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7525,
+      "precipitation_mm_h": 0.15
+    },
+    {
+      "lat": 54.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 78,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7575,
+      "precipitation_mm_h": 0.14
+    },
+    {
+      "lat": 54.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 78,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7575,
+      "precipitation_mm_h": 0.14
+    },
+    {
+      "lat": 54.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 78,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7575,
+      "precipitation_mm_h": 0.14
+    },
+    {
+      "lat": 54.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 77,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7625,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 54.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 54.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 55.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 79,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7525,
+      "precipitation_mm_h": 0.15
+    },
+    {
+      "lat": 55.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 79,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7525,
+      "precipitation_mm_h": 0.15
+    },
+    {
+      "lat": 55.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 79,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7525,
+      "precipitation_mm_h": 0.15
+    },
+    {
+      "lat": 55.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 78,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7575,
+      "precipitation_mm_h": 0.14
+    },
+    {
+      "lat": 55.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 78,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7575,
+      "precipitation_mm_h": 0.14
+    },
+    {
+      "lat": 55.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 77,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7625,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 55.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 77,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 7625,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 55.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 73,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6850,
+      "precipitation_mm_h": 0.14
+    },
+    {
+      "lat": 55.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 72,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6900,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 55.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 72,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6900,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 55.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 55.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 55.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 55.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 55.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 55.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 55.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 55.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 55.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 55.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 55.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 56.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 61,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8425,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 56.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 61,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8425,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 56.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 56.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 56.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 56.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 56.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 56.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 72,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6900,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 56.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 72,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6900,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 56.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 56.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 56.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 56.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 56.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 56.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 56.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 56.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 56.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 56.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 56.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 56.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 67,
+      "wind_speed_10m_ms": 11.8,
+      "wind_speed_80m_ms": 14.2,
+      "visibility_m": 7150,
+      "precipitation_mm_h": 0.06
+    },
+    {
+      "lat": 57.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 61,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8425,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 57.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 57.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 57.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 57.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 57.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 57.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 57.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 72,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6900,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 57.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 72,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6900,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 57.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 57.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 57.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 57.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 57.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 57.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 57.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 57.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 57.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 57.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 57.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 57.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 67,
+      "wind_speed_10m_ms": 11.8,
+      "wind_speed_80m_ms": 14.2,
+      "visibility_m": 7150,
+      "precipitation_mm_h": 0.06
+    },
+    {
+      "lat": 58.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 58.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 58.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 58.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 58.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 58.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 58.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 58.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 72,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6900,
+      "precipitation_mm_h": 0.12
+    },
+    {
+      "lat": 58.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 58.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 58.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 58.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 58.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 58.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 58.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 58.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 58.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 58.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 58.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 58.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 67,
+      "wind_speed_10m_ms": 11.8,
+      "wind_speed_80m_ms": 14.2,
+      "visibility_m": 7150,
+      "precipitation_mm_h": 0.06
+    },
+    {
+      "lat": 58.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 67,
+      "wind_speed_10m_ms": 11.8,
+      "wind_speed_80m_ms": 14.2,
+      "visibility_m": 7150,
+      "precipitation_mm_h": 0.06
+    },
+    {
+      "lat": 59.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 59.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 59.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 59.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 59.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 59.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 59.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 59.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 59.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 59.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 71,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 6950,
+      "precipitation_mm_h": 0.11
+    },
+    {
+      "lat": 59.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 59.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 70,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7000,
+      "precipitation_mm_h": 0.1
+    },
+    {
+      "lat": 59.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 12.0,
+      "wind_speed_80m_ms": 14.4,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 59.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 59.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 69,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7050,
+      "precipitation_mm_h": 0.09
+    },
+    {
+      "lat": 59.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 59.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 59.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 68,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7100,
+      "precipitation_mm_h": 0.08
+    },
+    {
+      "lat": 59.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 67,
+      "wind_speed_10m_ms": 11.9,
+      "wind_speed_80m_ms": 14.3,
+      "visibility_m": 7150,
+      "precipitation_mm_h": 0.06
+    },
+    {
+      "lat": 59.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 67,
+      "wind_speed_10m_ms": 11.8,
+      "wind_speed_80m_ms": 14.2,
+      "visibility_m": 7150,
+      "precipitation_mm_h": 0.06
+    },
+    {
+      "lat": 59.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 67,
+      "wind_speed_10m_ms": 11.8,
+      "wind_speed_80m_ms": 14.2,
+      "visibility_m": 7150,
+      "precipitation_mm_h": 0.06
+    },
+    {
+      "lat": 60.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 60,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8475,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 53,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8825,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 53,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8825,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 53,
+      "wind_speed_10m_ms": 9.2,
+      "wind_speed_80m_ms": 10.7,
+      "visibility_m": 8825,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 53,
+      "wind_speed_10m_ms": 9.2,
+      "wind_speed_80m_ms": 10.7,
+      "visibility_m": 8825,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 60.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 52,
+      "wind_speed_10m_ms": 9.2,
+      "wind_speed_80m_ms": 10.7,
+      "visibility_m": 8875,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 10.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 11.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 12.0,
+      "cloud_cover_total_pct": 59,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8525,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 13.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 14.0,
+      "cloud_cover_total_pct": 58,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8575,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 15.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 16.0,
+      "cloud_cover_total_pct": 57,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8625,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 17.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 18.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 19.0,
+      "cloud_cover_total_pct": 56,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8675,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 20.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 21.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.4,
+      "wind_speed_80m_ms": 11.0,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 22.0,
+      "cloud_cover_total_pct": 55,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8725,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 23.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 24.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 25.0,
+      "cloud_cover_total_pct": 54,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8775,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 26.0,
+      "cloud_cover_total_pct": 53,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8825,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 27.0,
+      "cloud_cover_total_pct": 53,
+      "wind_speed_10m_ms": 9.3,
+      "wind_speed_80m_ms": 10.9,
+      "visibility_m": 8825,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 28.0,
+      "cloud_cover_total_pct": 53,
+      "wind_speed_10m_ms": 9.2,
+      "wind_speed_80m_ms": 10.7,
+      "visibility_m": 8825,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 29.0,
+      "cloud_cover_total_pct": 52,
+      "wind_speed_10m_ms": 9.2,
+      "wind_speed_80m_ms": 10.7,
+      "visibility_m": 8875,
+      "precipitation_mm_h": 0
+    },
+    {
+      "lat": 61.5,
+      "lon": 30.0,
+      "cloud_cover_total_pct": 52,
+      "wind_speed_10m_ms": 9.2,
+      "wind_speed_80m_ms": 10.7,
+      "visibility_m": 8875,
+      "precipitation_mm_h": 0
+    }
+  ]
+}

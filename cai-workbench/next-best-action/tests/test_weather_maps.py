@@ -18,8 +18,19 @@ class TestWeatherMaps(unittest.TestCase):
         wm = resolve_weather_map(54.55, 14.10, datetime.now(timezone.utc), settings)
         self.assertIsNotNone(wm)
         assert wm is not None
-        self.assertGreater(wm.theater.cloud_cover_mean_pct, 75)
+        self.assertGreater(wm.theater.cloud_cover_mean_pct, 70)
         self.assertGreaterEqual(wm.theater.cell_count, 1)
+        self.assertIn("theater", " ".join(wm.notes).lower())
+        self.assertGreaterEqual(len(wm.cells), 100)
+
+    def test_theater_fallback_covers_baltic_bbox(self):
+        settings = Settings()
+        settings.weather_map_enabled = True
+        wm = resolve_weather_map(57.0, 18.0, datetime.now(timezone.utc), settings)
+        assert wm is not None
+        bb = wm.bbox
+        self.assertLessEqual(bb.get("south", 99), 54.0)
+        self.assertGreaterEqual(bb.get("east", 0), 25.0)
 
     def test_merge_updates_cloud_cover(self):
         settings = Settings()
