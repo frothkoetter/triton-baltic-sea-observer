@@ -23,6 +23,22 @@ test("full pipeline fishing kiel mock", async () => {
   assert.ok(out.graph_search?.matches?.length > 0);
 });
 
+test("pipeline fregatte bayern position mock", async () => {
+  const mock = async () => ({
+    ok: true,
+    source: "mock",
+    rows: [{ unit_name: "FGS Bayern", latitude: 54.3, longitude: 10.1 }],
+    columns: ["unit_name", "latitude", "longitude"],
+  });
+  const out = await runTtydAsk({
+    text: "wo befindet sich die Fregatte Bayern",
+    queryWarehouse: mock,
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.agents.sql_executor.execution_mode, "dynamic_ontology_sql");
+  assert.equal(out.agents.sql_executor.query_id, "dynamic_naval_unit_position");
+});
+
 test("dynamic ontology sql civilian kiel count", async () => {
   const mock = async () => ({
     ok: true,

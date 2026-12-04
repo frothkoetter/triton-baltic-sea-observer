@@ -88,6 +88,15 @@ export function resolveByOntologyClasses(text) {
   }
   if (slots.sanctioned) scored.push({ class_id: "SanctionedMaritimePlatform", score: 5 });
 
+  const navalHay =
+    /\bfregatte\b|\bkorvette\b|\bfgs\b|\bdeutsche\s+marine\b|\bmarine\b.*\bschiff\b/.test(hay);
+  const positionHay = /\bwo\b.*\bbefindet\b|\bbefindet\s+sich\b|\bposition\b|\bstandort\b/.test(hay);
+  if (navalHay || slots.unit_search || (positionHay && slots.naval_unit_query)) {
+    scored.push({ class_id: "NavalUnit", score: 6 });
+    scored.push({ class_id: "AISTrackReport", score: 3 });
+    scored.push({ class_id: "PlatformStatusReport", score: 2 });
+  }
+
   const byClass = new Map();
   for (const s of scored) {
     byClass.set(s.class_id, Math.max(byClass.get(s.class_id) ?? 0, s.score));
@@ -105,7 +114,7 @@ export function resolveByOntologyClasses(text) {
     id: "dynamic_ontology_intent",
     classes: classIds,
     kg_query_id: null,
-    description_de: `Dynamisches Mapping (${classIds.join(", ")})${slots.harbour_name ? ` · Hafen ${slots.harbour_name}` : ""}`,
+    description_de: `Dynamisches Mapping (${classIds.join(", ")})${slots.harbour_name ? ` · Hafen ${slots.harbour_name}` : ""}${slots.unit_search ? ` · Einheit ${slots.unit_search}` : ""}`,
     prompts: [],
     dynamic: true,
   };
