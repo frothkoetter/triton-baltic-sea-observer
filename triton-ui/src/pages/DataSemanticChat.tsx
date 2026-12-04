@@ -13,6 +13,10 @@ type TtydAskResponse = {
   ok?: boolean;
   summary_de?: string;
   ontology_bindings?: { ontology_class: string; table: string; columns: string[] }[];
+  graph_search?: {
+    ok?: boolean;
+    matches?: GraphEntity[];
+  };
   graph_viz?: {
     ok?: boolean;
     entities?: { id: string; label: string; type: string; metadata?: Record<string, unknown> }[];
@@ -140,6 +144,9 @@ export function DataSemanticChatPage() {
   const activeGraph = [...turns]
     .reverse()
     .find((turn) => turn.role === "assistant" && turn.payload?.graph_viz?.entities?.length)?.payload?.graph_viz;
+  const activeGraphSearch = [...turns]
+    .reverse()
+    .find((turn) => turn.role === "assistant" && turn.payload?.graph_search?.matches?.length)?.payload?.graph_search;
 
   useEffect(() => {
     void (async () => {
@@ -279,6 +286,26 @@ export function DataSemanticChatPage() {
 
         <aside>
           <TtydKnowledgeGraphPanel graph={activeGraph} onSelectNode={prefillFromGraphNode} />
+          {activeGraphSearch?.matches?.length ? (
+            <section className="panel dsc-graph-search">
+              <h2 className="panel-title" style={{ marginBottom: 6 }}>
+                KG-Suchtreffer
+              </h2>
+              <p className="text-muted" style={{ marginTop: 0, fontSize: 11 }}>
+                Treffer aus Semantica `search_graph` zur letzten Frage
+              </p>
+              <ul className="agent-ontology-list">
+                {activeGraphSearch.matches.slice(0, 6).map((match) => (
+                  <li key={match.id}>
+                    <button type="button" className="linkish" onClick={() => prefillFromGraphNode(match)}>
+                      <span className="mono">{match.label}</span>
+                    </button>
+                    <div className="text-muted" style={{ fontSize: 10 }}>{match.type}</div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </aside>
       </div>
 

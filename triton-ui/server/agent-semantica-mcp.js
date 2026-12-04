@@ -167,6 +167,88 @@ export function getSemanticaBusinessRules() {
   };
 }
 
+function scoreSearchMatch(node, terms) {
+  const props = node.properties || {};
+  const haystack = [
+    node.id,
+    props.uri,
+    props.label,
+    props.content,
+    props.table_name,
+    props.schema,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  let score = 0;
+  for (const term of terms) {
+    if (!term) continue;
+    if (haystack.includes(term)) score += term.length > 4 ? 3 : 2;
+    if (String(props.label || "").toLowerCase().includes(term)) score += 2;
+    if (String(props.table_name || "").toLowerCase().includes(term)) score += 2;
+  }
+  return score;
+}
+
+function fallbackSearchGraph(query, limit = 6) {
+  const loaded = readContextGraph();
+  if (!loaded.ok) return { ok: false, error: loaded.error, matches: [] };
+  const terms = String(query || "")
+    .toLowerCase()
+    .split(/[^a-z0-9_#]+/i)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 3);
+  const matches = (loaded.graph.nodes || [])
+    .map((node) => ({
+      node,
+      score: scoreSearchMatch(node, terms),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || String(a.node.id).localeCompare(String(b.node.id)))
+    .slice(0, limit)
+    .map(({ node, score }) => ({
+      id: node.id,
+      label: toVizEntity(node).label,
+      type: node.type || "Entity",
+      score,
+      metadata: node.properties || {},
+    }));
+  return {
+    ok: true,
+    backend: "node-kg-snapshot",
+    query,
+    matches,
+    tool: "search_graph",
+  };
+}
+
+export function searchSemanticaGraph(query, { limit = 6 } = {}) {
+  const trimmed = String(query || "").trim();
+  if (!trimmed) return { ok: false, error: "query required", matches: [] };
+  const py = invokePythonTool("search_graph", { query: trimmed, limit });
+  if (Array.isArray(py.results) || Array.isArray(py.matches)) {
+    const rawMatches = py.matches || py.results || [];
+    return {
+      ok: true,
+      backend: py.backend || "semantica-mcp-python",
+      query: trimmed,
+      matches: rawMatches.slice(0, limit).map((match) => ({
+        id: match.id || match.node_id || match.uri || match.entity_id,
+        label: match.label || match.name || localName(match.uri || match.id || match.node_id),
+        type: match.type || match.node_type || "Entity",
+        score: match.score ?? null,
+        metadata: match.properties || match.metadata || {},
+      })),
+      tool: "search_graph",
+    };
+  }
+  const fallback = fallbackSearchGraph(trimmed, limit);
+  return {
+    ...fallback,
+    python_fallback_reason: py.error,
+  };
+}
+
 /** Attach Semantica context to TTYD mapper (MCP-style grounding). */
 export function semanticaGroundingForClasses(classIds) {
   const summary = getSemanticaGraphSummary();

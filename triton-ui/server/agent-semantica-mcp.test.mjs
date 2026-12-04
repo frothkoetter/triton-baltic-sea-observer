@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildTtydGraphViz,
   getSemanticaGraphSummary,
+  searchSemanticaGraph,
   snapshotKgFile,
   semanticaEnvPaths,
 } from "./agent-semantica-mcp.js";
@@ -42,4 +43,11 @@ test("graph summary fallback ok", () => {
   const s = getSemanticaGraphSummary();
   assert.equal(s.ok, true);
   assert.ok(s.node_count > 40);
+});
+
+test("search graph finds sanctioned concept and table", () => {
+  const out = searchSemanticaGraph("sanctioned vessels", { limit: 5 });
+  assert.equal(out.ok, true);
+  assert.ok(out.matches.length > 0);
+  assert.ok(out.matches.some((match) => String(match.label).toLowerCase().includes("sanction")));
 });

@@ -10,7 +10,7 @@ import {
 } from "./agent-ttyd.js";
 import { getKgSqlQuery } from "./agent-kg.js";
 import { semanticMappingForClasses, validateSqlMapping } from "./agent-ontology-schema.js";
-import { buildTtydGraphViz, semanticaGroundingForClasses } from "./agent-semantica-mcp.js";
+import { buildTtydGraphViz, searchSemanticaGraph, semanticaGroundingForClasses } from "./agent-semantica-mcp.js";
 
 function agentMapper(text, example) {
   const resolved = example ? { ok: true, example, score: 99 } : resolveGoldenExample(text);
@@ -140,6 +140,7 @@ export async function runTtydAsk({ text, queryWarehouse }) {
         kgCompare,
       })
     : null;
+  const graph_search = searchSemanticaGraph(trimmed, { limit: 6 });
   const analytic = await agentAnalytic(mapper, queryWarehouse);
   const sql_validation =
     mapper.ok && analytic.sql
@@ -154,6 +155,7 @@ export async function runTtydAsk({ text, queryWarehouse }) {
     ontology_bindings,
     semantica_mcp,
     graph_viz,
+    graph_search,
     sql_validation,
     agents: {
       ontology_mapper: mapper,

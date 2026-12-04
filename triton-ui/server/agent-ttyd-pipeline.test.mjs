@@ -19,4 +19,6 @@ test("full pipeline fishing kiel mock", async () => {
   assert.equal(out.graph_viz?.ok, true);
   assert.ok(out.graph_viz?.entities?.length > 0);
   assert.ok(out.graph_viz?.relationships?.length > 0);
+  assert.equal(out.graph_search?.ok, true);
+  assert.ok(out.graph_search?.matches?.length > 0);
 });
