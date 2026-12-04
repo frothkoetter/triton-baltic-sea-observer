@@ -86,6 +86,30 @@ If deployment logs show `ModuleNotFoundError: joblib`, the build did not run `pi
 
 See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
 
+## Applications via API (`triton-ui`)
+
+Manifest: [`triton-applications.json`](triton-applications.json)
+
+| Application | Script | Subdomain |
+|---------------|--------|-----------|
+| `triton-ui` | `triton-ui/entry.py` | `triton-ui` |
+
+TRINO / S3 secrets: set on the **project** with [`set_project_environment.py`](set_project_environment.py) (`triton-project.env.local`). The manifest only sets non-secret defaults (`CDSW_APP_POLLING_ENDPOINT=/healthz`, data-engine flags).
+
+```bash
+export CML_HOST='https://your-workbench.cloudera.site'
+export CML_API_KEY='...'
+export CML_RUNTIME_IDENTIFIER='docker.repository.cloudera.com/...python3.13-standard:...'
+
+# Persist dist/ + node_modules in project storage (once, or after UI deps change):
+bash triton-ui/cdsw-build.sh
+
+python3 scripts/cml/deploy_applications.py --project triton --dry-run
+python3 scripts/cml/deploy_applications.py --project triton --upsert
+```
+
+API: `POST /api/v2/projects/{id}/applications` (create + start), or `PATCH` + `POST …/restart` with `--upsert`. See [`triton-ui/README.md`](../../triton-ui/README.md) and [`triton-ui/APPLICATION_TROUBLESHOOTING.md`](../../triton-ui/APPLICATION_TROUBLESHOOTING.md).
+
 ## Prerequisites
 
 1. **API key:** Cloudera AI → User Settings → **API Keys** → Create (Audience: **API**).
