@@ -186,3 +186,135 @@ export function semanticaGroundingForClasses(classIds) {
     repo: DEFAULT_PATHS.invoke ? "https://github.com/frothkoetter/semantica.git" : null,
   };
 }
+
+function readContextGraph() {
+  const kgPath = semanticaEnvPaths().SEMANTICA_KG_PATH;
+  if (!fs.existsSync(kgPath)) {
+    return { ok: false, error: `KG not found: ${kgPath}` };
+  }
+  const raw = JSON.parse(fs.readFileSync(kgPath, "utf8"));
+  return { ok: true, graph: raw };
+}
+
+function toVizEntity(node) {
+  const props = node.properties || {};
+  return {
+    id: node.id,
+    label: props.label || props.table_name || props.content || localName(props.uri || node.id),
+    type: node.type || "Entity",
+    metadata: {
+      ...props,
+      source: props.source,
+    },
+  };
+}
+
+function toVizRelationship(edge) {
+  return {
+    id: edge.id,
+    source: edge.source_id,
+    target: edge.target_id,
+    label: edge.type,
+    metadata: edge.properties || {},
+  };
+}
+
+function iriForClassId(classId) {
+  const g = readContextGraph();
+  if (!g.ok) return null;
+  const needle = String(classId || "").toLowerCase();
+  const match = (g.graph.nodes || []).find((node) => {
+    if (node.type !== "OntologyClass") return false;
+    const props = node.properties || {};
+    return [node.id, props.uri, props.label, props.content].some(
+      (value) => String(value || "").toLowerCase().endsWith(needle)
+    );
+  });
+  return match?.id || null;
+}
+
+function scoreNode(node) {
+  const type = node.type || "Entity";
+  if (type === "OntologyClass") return 1;
+  if (type === "SemanticEntity") return 2;
+  if (type === "DatabaseTable") return 3;
+  return 4;
+}
+
+export function buildTtydGraphViz({ classIds = [], ontologyBindings = [], kgCompare = null } = {}) {
+  const loaded = readContextGraph();
+  if (!loaded.ok) {
+    return { ok: false, error: loaded.error };
+  }
+
+  const graph = loaded.graph;
+  const nodes = graph.nodes || [];
+  const edges = graph.edges || [];
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const outgoing = new Map();
+  for (const edge of edges) {
+    if (!outgoing.has(edge.source_id)) outgoing.set(edge.source_id, []);
+    outgoing.get(edge.source_id).push(edge);
+  }
+
+  const classNodeIds = classIds.map(iriForClassId).filter(Boolean);
+  const boundTables = new Set((ontologyBindings || []).map((binding) => binding.table).filter(Boolean));
+  for (const table of kgCompare?.tables_in_both || []) boundTables.add(table);
+
+  const selectedNodeIds = new Set(classNodeIds);
+  const selectedEdgeIds = new Set();
+  const highlightedNodeIds = new Set(classNodeIds);
+  const highlightedEdgeIds = new Set();
+  const highlightPath = [];
+
+  for (const classNodeId of classNodeIds) {
+    if (!highlightPath.includes(classNodeId)) highlightPath.push(classNodeId);
+    for (const edge of outgoing.get(classNodeId) || []) {
+      if (edge.type !== "mapsToPhysicalTable") continue;
+      const target = nodeById.get(edge.target_id);
+      const tableName = target?.properties?.table_name;
+      if (!boundTables.has(tableName)) continue;
+      selectedEdgeIds.add(edge.id);
+      highlightedEdgeIds.add(edge.id);
+      selectedNodeIds.add(edge.target_id);
+      highlightedNodeIds.add(edge.target_id);
+      if (!highlightPath.includes(edge.target_id)) highlightPath.push(edge.target_id);
+    }
+  }
+
+  for (const node of nodes) {
+    if (node.type !== "SemanticEntity") continue;
+    const entityEdges = (outgoing.get(node.id) || []).filter((edge) => {
+      if (edge.type !== "mapsToPhysicalTable") return false;
+      const target = nodeById.get(edge.target_id);
+      return boundTables.has(target?.properties?.table_name);
+    });
+    if (!entityEdges.length) continue;
+    selectedNodeIds.add(node.id);
+    highlightedNodeIds.add(node.id);
+    if (!highlightPath.includes(node.id)) highlightPath.push(node.id);
+    for (const edge of entityEdges) {
+      selectedEdgeIds.add(edge.id);
+      highlightedEdgeIds.add(edge.id);
+      selectedNodeIds.add(edge.target_id);
+      highlightedNodeIds.add(edge.target_id);
+      if (!highlightPath.includes(edge.target_id)) highlightPath.push(edge.target_id);
+    }
+  }
+
+  const selectedNodes = [...selectedNodeIds]
+    .map((id) => nodeById.get(id))
+    .filter(Boolean)
+    .sort((a, b) => scoreNode(a) - scoreNode(b) || String(a.id).localeCompare(String(b.id)));
+  const selectedEdges = edges.filter((edge) => selectedEdgeIds.has(edge.id));
+
+  return {
+    ok: true,
+    schema: "triton-ttyd-graph-viz/1",
+    entities: selectedNodes.map(toVizEntity),
+    relationships: selectedEdges.map(toVizRelationship),
+    highlighted_node_ids: [...highlightedNodeIds],
+    highlighted_edge_ids: [...highlightedEdgeIds],
+    highlight_path: highlightPath,
+  };
+}

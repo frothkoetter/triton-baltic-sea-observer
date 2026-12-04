@@ -108,6 +108,7 @@ After NBA run: `artifacts/nba/<flow_uuid>/semantica_record.json` — use fields 
 
 - **Semantica-Kurator** agent: SHACL + MCP bridge narrative.
 - Side panel **KG-Graph**: concept ↔ table edges.
+- **TTYD / Daten (Semantica)**: graphical **KG-Evidenz** panel shows the mapped ontology class → semantic entity / table subgraph for the latest answer, with highlighted evidence path.
 - **Trino Evidence**: one-click runs allowlisted queries; results table below chat.
 
 Agents do **not** emit arbitrary SQL; operators use KG-SQL buttons or CML CLI.

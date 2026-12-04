@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchJson } from "../api";
 import { SpeechInputButton } from "../components/SpeechInputButton";
+import { TtydKnowledgeGraphPanel } from "../components/TtydKnowledgeGraphPanel";
 import { TtydResultCharts } from "../components/TtydResultCharts";
 import { AgentConsolePage } from "./AgentConsole";
 
@@ -11,6 +12,14 @@ type TtydAskResponse = {
   ok?: boolean;
   summary_de?: string;
   ontology_bindings?: { ontology_class: string; table: string; columns: string[] }[];
+  graph_viz?: {
+    ok?: boolean;
+    entities?: { id: string; label: string; type: string; metadata?: Record<string, unknown> }[];
+    relationships?: { id?: string; source: string; target: string; label: string }[];
+    highlighted_node_ids?: string[];
+    highlighted_edge_ids?: string[];
+    highlight_path?: string[];
+  };
   semantica_mcp?: {
     graph_summary?: { graph_ready_for_sql?: boolean; backend?: string; ontology_class_count?: number };
     sql_agent_hints?: string | null;
@@ -127,6 +136,9 @@ export function DataSemanticChatPage() {
   const [kgCount, setKgCount] = useState({ nodes: 0, edges: 0 });
   const [mcpReady, setMcpReady] = useState<boolean | null>(null);
   const tailRef = useRef<HTMLDivElement | null>(null);
+  const activeGraph = [...turns]
+    .reverse()
+    .find((turn) => turn.role === "assistant" && turn.payload?.graph_viz?.entities?.length)?.payload?.graph_viz;
 
   useEffect(() => {
     void (async () => {
@@ -225,29 +237,35 @@ export function DataSemanticChatPage() {
         ))}
       </div>
 
-      <main className="panel dsc-thread">
-        {turns.length === 0 ? (
-          <p className="text-muted" style={{ padding: 12 }}>
-            Stellen Sie eine Frage in NATO/KDM-Begriffen (Text oder Spracheingabe 🎤). Das System mappt auf
-            Tabellen und Spalten (`/api/agents/ontology-map`), führt nur freigegebenes SQL aus und zeigt die
-            Trino-Antwort.
-          </p>
-        ) : (
-          turns.map((turn, i) => (
-            <div key={i} className={`agent-bubble agent-bubble-${turn.role}`}>
-              <span className="agent-bubble-label">{turn.role === "user" ? "Sie" : "Semantica-Pipeline"}</span>
-              {turn.role === "user" ? (
-                <div className="agent-bubble-body">{turn.content}</div>
-              ) : turn.payload ? (
-                <AssistantCard payload={turn.payload} />
-              ) : (
-                <div className="agent-bubble-body">{turn.content}</div>
-              )}
-            </div>
-          ))
-        )}
-        <div ref={tailRef} />
-      </main>
+      <div className="dsc-main">
+        <main className="panel dsc-thread">
+          {turns.length === 0 ? (
+            <p className="text-muted" style={{ padding: 12 }}>
+              Stellen Sie eine Frage in NATO/KDM-Begriffen (Text oder Spracheingabe 🎤). Das System mappt auf
+              Tabellen und Spalten (`/api/agents/ontology-map`), führt nur freigegebenes SQL aus und zeigt die
+              Trino-Antwort.
+            </p>
+          ) : (
+            turns.map((turn, i) => (
+              <div key={i} className={`agent-bubble agent-bubble-${turn.role}`}>
+                <span className="agent-bubble-label">{turn.role === "user" ? "Sie" : "Semantica-Pipeline"}</span>
+                {turn.role === "user" ? (
+                  <div className="agent-bubble-body">{turn.content}</div>
+                ) : turn.payload ? (
+                  <AssistantCard payload={turn.payload} />
+                ) : (
+                  <div className="agent-bubble-body">{turn.content}</div>
+                )}
+              </div>
+            ))
+          )}
+          <div ref={tailRef} />
+        </main>
+
+        <aside>
+          <TtydKnowledgeGraphPanel graph={activeGraph} />
+        </aside>
+      </div>
 
       {error ? <div className="error-box">{error}</div> : null}
 

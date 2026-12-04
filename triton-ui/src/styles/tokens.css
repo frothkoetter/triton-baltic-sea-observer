@@ -1487,6 +1487,13 @@ body.lagebild-map-fs-active {
   max-height: min(55vh, 560px);
 }
 
+.dsc-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 8px;
+  align-items: start;
+}
+
 .dsc-compose {
   display: flex;
   gap: 8px;
@@ -1563,10 +1570,85 @@ body.lagebild-map-fs-active {
   font-weight: 600;
 }
 
+.dsc-graph {
+  padding: 10px;
+}
+
+.dsc-graph-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dsc-graph-svg {
+  width: 100%;
+  height: auto;
+  min-height: 300px;
+  background: rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.dsc-graph-col-label {
+  fill: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.dsc-graph-edge {
+  stroke: #5f6f81;
+  stroke-width: 1.2;
+  opacity: .6;
+}
+
+.dsc-graph-edge--active {
+  stroke: #ffb020;
+  stroke-width: 2.4;
+  opacity: 1;
+}
+
+.dsc-graph-edge-label {
+  fill: var(--text-muted);
+  font-size: 8px;
+}
+
+.dsc-graph-node {
+  fill: #233242;
+  stroke: #7a8ca1;
+  stroke-width: 1.4;
+}
+
+.dsc-graph-node--active {
+  fill: #3a2a08;
+  stroke: #ffb020;
+  stroke-width: 2.4;
+}
+
+.dsc-graph-node-text {
+  fill: var(--text-primary);
+  font-size: 7px;
+  pointer-events: none;
+}
+
+.dsc-graph-path {
+  margin-top: 8px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .dsc-bindings {
   margin: 6px 0 0;
   padding-left: 16px;
   list-style: disc;
+}
+
+@media (max-width: 1100px) {
+  .dsc-main {
+    grid-template-columns: 1fr;
+  }
 }
 
 .dsc-sql {
