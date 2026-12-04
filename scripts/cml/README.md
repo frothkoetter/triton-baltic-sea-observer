@@ -93,6 +93,12 @@ python3 scripts/cml/deploy_models.py --project triton --only classify_vessel \
 
 Or use the latest `built` build: `--deploy-only` (omit `--build-id`). Use `--build-only` to stop after a successful build.
 
+If retries end with HTTP 500 and **`deployModelNotFound`**, the workbench no longer has a deploy artifact for that **build id** (often after an earlier timeout). Do **not** keep calling `--deploy-only --build-id` for the same UUID. Check the model in the UI for a deployment still coming up; if there is none, run a **new** build and deploy:
+
+```bash
+python3 scripts/cml/deploy_models.py --project triton --only classify_vessel
+```
+
 See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
 
 ## Applications via API (`triton-ui`)

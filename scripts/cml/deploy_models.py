@@ -308,6 +308,40 @@ def _pick_built_build_id(
     return None
 
 
+def _deploy_post_error_kind(msg: str) -> str:
+    lower = msg.lower()
+    if "deploymodelnotfound" in lower.replace("_", ""):
+        return "build_not_deployable"
+    if "deadline exceeded" in lower:
+        return "transient_timeout"
+    return "other"
+
+
+def _find_deployment_on_model(
+    base: str,
+    token: str,
+    project_id: str,
+    model_id: str,
+    *,
+    ca_cert: str | None,
+    builds: list[dict[str, Any]] | None = None,
+) -> tuple[dict[str, Any], str] | None:
+    """Return (deployment, build_id) for an in-flight or live deployment, if any."""
+    active = {"deploying", "deployed", "scheduled", "starting"}
+    if builds is None:
+        builds = _list_model_builds(base, token, project_id, model_id, ca_cert=ca_cert)
+    for b in builds:
+        bid = str(_get_field(b, "id", "Id") or "")
+        if not bid:
+            continue
+        for dep in _list_deployments_for_build(
+            base, token, project_id, model_id, bid, ca_cert=ca_cert
+        ):
+            if _status(dep) in active:
+                return dep, bid
+    return None
+
+
 def _create_deployment(
     base: str,
     token: str,
@@ -329,15 +363,33 @@ def _create_deployment(
         except RuntimeError as exc:
             last_exc = exc
             msg = str(exc)
-            transient = "HTTP 500" in msg and (
-                "deadline exceeded" in msg.lower() or "failed to forward" in msg.lower()
-            )
+            kind = _deploy_post_error_kind(msg)
             existing = _list_deployments_for_build(
                 base, token, project_id, model_id, build_id, ca_cert=ca_cert
             )
             if existing:
                 print("  deployment already exists after API error — reusing")
                 return existing[0]
+            elsewhere = _find_deployment_on_model(
+                base, token, project_id, model_id, ca_cert=ca_cert
+            )
+            if elsewhere:
+                dep, other_build = elsewhere
+                dep_id = str(_get_field(dep, "id", "Id") or "?")
+                print(
+                    f"  deployment found on build {other_build} "
+                    f"(id={dep_id} status={_status(dep) or '?'}) — reusing"
+                )
+                return dep
+            if kind == "build_not_deployable":
+                raise RuntimeError(
+                    f"{msg}\n"
+                    "  Workbench reports deployModelNotFound for this build — common after "
+                    "a timed-out deploy attempt. Do not retry --deploy-only on the same build-id.\n"
+                    "  Next: check the model in the UI for a deploying replica; "
+                    "if none, run a full build+deploy (omit --deploy-only and --build-id)."
+                ) from exc
+            transient = kind == "transient_timeout" and "HTTP 500" in msg
             if not transient or attempt >= retries - 1:
                 raise
             wait = 45 * (attempt + 1)
@@ -534,7 +586,39 @@ def main() -> int:
             if not build_id:
                 print("  no built model build found — pass --build-id", file=sys.stderr)
                 return 2
-            print(f"  deploy-only build id={build_id}")
+            build = _get_build(base, token, pid, model_id, build_id, ca_cert=ca)
+            print(
+                f"  deploy-only build id={build_id} status={_status(build) or '?'}"
+            )
+            found = _find_deployment_on_model(
+                base, token, pid, model_id, ca_cert=ca, builds=builds
+            )
+            if found:
+                dep, dep_build = found
+                dep_id = str(_get_field(dep, "id", "Id") or "?")
+                print(
+                    f"  existing deployment id={dep_id} on build {dep_build} "
+                    f"status={_status(dep) or '?'}"
+                )
+                wait_build = dep_build
+                if not args.skip_wait:
+                    dep = _wait_deployment(
+                        base,
+                        token,
+                        pid,
+                        model_id,
+                        wait_build,
+                        dep_id,
+                        ca_cert=ca,
+                        poll_seconds=deploy_poll,
+                        timeout_seconds=deploy_timeout,
+                    )
+                    url = _get_field(dep, "url", "modelUrl", "model_url")
+                    if url:
+                        print(f"  deployed url={url}")
+                    else:
+                        print(f"  deployed status={_status(dep)}")
+                continue
         else:
             build = _create_build(base, token, pid, model_id, build_req, ca_cert=ca)
             build_id = str(_get_field(build, "id", "Id") or "?")
