@@ -82,16 +82,34 @@ def _list_models(
     return models
 
 
-def _delete_model(
+def _try_delete_model(
     base: str,
     token: str,
     project_id: str,
     model_id: str,
     *,
     ca_cert: str | None,
-) -> None:
+) -> str:
+    """Return 'deleted', 'not_implemented', or 'missing'. Raise on other errors."""
     url = f"{base}/api/v2/projects/{project_id}/models/{model_id}"
-    http_json("DELETE", url, token, ca_cert=ca_cert)
+    try:
+        http_json("DELETE", url, token, ca_cert=ca_cert)
+        return "deleted"
+    except RuntimeError as exc:
+        msg = str(exc)
+        if "HTTP 501" in msg:
+            return "not_implemented"
+        if "HTTP 404" in msg:
+            return "missing"
+        raise
+
+
+def _allocate_alt_model_name(base_name: str, existing_by_name: dict[str, dict]) -> str:
+    for n in range(2, 50):
+        candidate = f"{base_name}_v{n}"
+        if candidate not in existing_by_name:
+            return candidate
+    raise RuntimeError(f"No free alternate name for {base_name!r} (_v2 … _v49 taken)")
 
 
 def _api_model_missing(msg: str) -> bool:
@@ -108,8 +126,9 @@ def _ensure_model(
     *,
     ca_cert: str | None,
     dry_run: bool,
+    register_name: str | None = None,
 ) -> str:
-    name = str(spec["name"])
+    name = (register_name or str(spec["name"])).strip()
     if name in existing_by_name:
         mid = str(_get_field(existing_by_name[name], "id", "Id"))
         print(f"  model exists id={mid}")
@@ -518,6 +537,11 @@ def main() -> int:
         action="store_true",
         help="Delete existing model by name and register a new one before build (fixes buildModelNotFound)",
     )
+    parser.add_argument(
+        "--register-as",
+        metavar="NAME",
+        help="CML model name to create when --recreate-model cannot DELETE (HTTP 501); default: <name>_v2, _v3, …",
+    )
     parser.add_argument("--legacy-engine", action="store_true", help="Use kernel=python3 on builds")
     parser.add_argument("--ca-cert", default=os.environ.get("CML_CA_CERT", ""))
     args = parser.parse_args()
@@ -599,13 +623,26 @@ def main() -> int:
             f"build_script_path={build_req_preview.get('buildScriptPath')}"
         )
 
+        register_name: str | None = None
         if args.recreate_model and not args.deploy_only:
             if name in existing_by_name:
                 old_id = str(_get_field(existing_by_name[name], "id", "Id"))
                 print(f"  --recreate-model: deleting {name!r} id={old_id}")
                 if not args.dry_run:
-                    _delete_model(base, token, pid, old_id, ca_cert=ca)
-                existing_by_name.pop(name, None)
+                    outcome = _try_delete_model(base, token, pid, old_id, ca_cert=ca)
+                    if outcome in ("deleted", "missing"):
+                        existing_by_name.pop(name, None)
+                    elif outcome == "not_implemented":
+                        register_name = (args.register_as or "").strip() or _allocate_alt_model_name(
+                            name, existing_by_name
+                        )
+                        print(
+                            "  DELETE model not supported on this workbench (HTTP 501) — "
+                            f"will register a new model as {register_name!r}. "
+                            f"Remove orphan {name!r} in the UI when convenient."
+                        )
+                else:
+                    register_name = args.register_as or f"{name}_v2"
 
         if args.deploy_only:
             if name not in existing_by_name:
@@ -614,8 +651,17 @@ def main() -> int:
             model_id = str(_get_field(existing_by_name[name], "id", "Id"))
         else:
             model_id = _ensure_model(
-                base, token, pid, spec, existing_by_name, ca_cert=ca, dry_run=args.dry_run
+                base,
+                token,
+                pid,
+                spec,
+                existing_by_name,
+                ca_cert=ca,
+                dry_run=args.dry_run,
+                register_name=register_name,
             )
+            if register_name:
+                print(f"  using CML model name {register_name!r} (manifest entry {name!r})")
         build_req = _build_body(spec, defaults, runtime_identifier=runtime if uses_runtime else None)
         if args.dry_run:
             print(f"  dry-run build {json.dumps(build_req, ensure_ascii=False)}")

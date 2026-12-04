@@ -105,7 +105,13 @@ If **POST …/builds** fails with **`buildModelNotFound`**, the model name exist
 python3 scripts/cml/deploy_models.py --project triton --only classify_vessel --recreate-model
 ```
 
-This removes the old `classify_vessel` model in CML (including its builds/deployments) and creates a new one with the same name.
+When DELETE is supported, this removes the old model and reuses the same name. On sandboxes that return **HTTP 501** for DELETE, the script registers **`classify_vessel_v2`** (or the next free `_vN` name) and leaves the broken entry in the UI for manual cleanup. Override with `--register-as my_model_name`.
+
+Manual alternative: **Models → classify_vessel → Delete** in the UI, then run without `--recreate-model`:
+
+```bash
+python3 scripts/cml/deploy_models.py --project triton --only classify_vessel
+```
 
 See [`lidar-vessel-classifier/README.md`](../../cai-workbench/lidar-vessel-classifier/README.md) and [`das-cable-classifier/README.md`](../../cai-workbench/das-cable-classifier/README.md).
 
