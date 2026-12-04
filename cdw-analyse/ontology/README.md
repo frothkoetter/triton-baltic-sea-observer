@@ -12,6 +12,30 @@ Ontology, knowledge graph, and business rules for [frothkoetter/semantica](https
 | `nato_aap06_glossary.json` | NATO AAP-06 training glossary → `NATOGlossaryTerm` nodes + KDM `mapsToKdmClass` |
 | `nato_terminology_catalog.json` | NATOTerm / NSO metadata, AAP-15/39/42, STANAG-1059/2248/3680, AJP-01 domain terms |
 | `build_triton_defense_graph.py` | Regenerate KG after KDM/mapping edits |
+
+## NATO terminology standards (bundled)
+
+Human-readable policy and source tables: [`docs/ONTOLOGY_BUSINESS_RULES.md`](../../docs/ONTOLOGY_BUSINESS_RULES.md) (sections *NATO AAP-06* and *NATO-Terminologie: Schichten*).
+
+| Public NATO source | Repo artifact | KG node types |
+|--------------------|---------------|---------------|
+| **NATOTerm** (NTO, [nato.int](https://www.nato.int/)) | `catalogs[]` id `NATOTerm` | `TerminologyDatabase` |
+| **NSO portal** ([nso.nato.int](https://nso.nato.int/)) | `catalogs[]` id `NSO_Portal` | `TerminologyDatabase` |
+| **AAP-06** + **STANAG 3680** | `nato_aap06_glossary.json` + `publications` | `StandardPublication`, `NATOGlossaryTerm`, `implementsStanag` |
+| **AAP-15** abbreviations | `aap15_abbreviations` | Scored in Node; optional link to AAP-06 via `maps_term_id` |
+| **AAP-39 / STANAG 2248** land ops | `domain_terms` (e.g. `LandOperations`) | `NATOGlossaryTerm` + `definedInPublication` |
+| **STANAG 1059** geo codes | `domain_terms` `GeoEntity*` | `mapsToKdmClass` for Baltic showcase columns (`ships.flag`, harbours) |
+| **AAP-42** standardization vocab | `StandardizationProcess` | Doctrine-only unless `kdm_classes` added |
+| **AJP-01** joint doctrine lexicon | `AlliedJointOperations` | Tied to `FormattedTacticalMessage` / lagebild-style KDM where curated |
+
+The live NATOTerm corpus is **not** mirrored. Add terms only to the JSON files above, then rebuild the graph.
+
+```bash
+python3 cdw-analyse/ontology/build_triton_defense_graph.py
+node --test triton-ui/server/agent-ttyd-nato-glossary.test.mjs
+```
+
+UI: `GET /api/agents/nato-glossary`, `GET /api/agents/nato-terminology-catalog`.
 | `semantica_mcp_invoke.py` | CLI for Node bridge → `get_graph_summary` / `get_business_rules` |
 
 ## Regenerate graph

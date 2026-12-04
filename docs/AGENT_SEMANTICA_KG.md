@@ -32,6 +32,22 @@ NATO UI tab **#agents** (Agenten) binds conversational agents to a **lightweight
 
 Bundled ontology: [`cdw-analyse/ontology/README.md`](../cdw-analyse/ontology/README.md) — same env vars as Semantica MCP (`SEMANTICA_KG_PATH`, `SEMANTICA_MAPPING_CONFIG`, `SEMANTICA_BUSINESS_RULES`).
 
+NATO terminology (AAP-06, NATOTerm catalog metadata, AAP-15/STANAG/AJP publications): [`ONTOLOGY_BUSINESS_RULES.md`](./ONTOLOGY_BUSINESS_RULES.md#nato-terminologie-schichten-im-showcase).
+
+### KG node types (NATO vocabulary layer)
+
+Beyond `IncidentConcept` / `SemanticEntity` / `TrinoTable`, the defense graph snapshot includes:
+
+| Type | Source file | Purpose |
+|------|-------------|---------|
+| `NATOGlossaryTerm` | `nato_aap06_glossary.json`, `domain_terms` in catalog | Searchable labels/aliases; SQL only via `mapsToKdmClass` |
+| `GlossaryCategory` | AAP-06 categories | Groups terms |
+| `TerminologyCatalogRoot` | `nato_terminology_catalog.json` | Umbrella for NATO pub metadata |
+| `TerminologyDatabase` | `catalogs` (NATOTerm, NSO_Portal) | Where to look up live terminology (URLs, no scrape) |
+| `StandardPublication` | `publications` (AAP-*, STANAG-*, AJP-01) | Document registry for traceability |
+
+TTYD merges glossary scores with KDM class scoring before `buildMappingPlan` / dynamic SQL templates.
+
 **UI:** Tab **Daten (Semantica)** = Talk to your Data. `ttyd/ask` includes `semantica_mcp` grounding, **KG-Evidenz** graph, and **KG-Suchtreffer** from `search_graph`. Crew-Apps unter „Legacy“. **Spracheingabe:** Mikrofon-Button neben dem Eingabefeld (Web Speech API, `de-DE`; Chrome/Edge).
 
 Same read-only rules as `/api/query` (`sql-validator.js`): no DDL/DML.
