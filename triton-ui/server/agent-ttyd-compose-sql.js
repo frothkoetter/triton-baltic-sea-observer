@@ -2,7 +2,7 @@
  * Ontology-driven dynamic Trino SQL (templates + slots), aligned with queries.js / business rules.
  */
 
-import { buildAisLatestSnapshotCte } from "./queries.js";
+import { buildAisLatestSnapshotCte, PREDEFINED } from "./queries.js";
 import { validateReadOnlySql } from "./sql-validator.js";
 import {
   GERMAN_NAVAL_UNIT_NAME_HINTS,
@@ -33,12 +33,16 @@ export function extractNavalUnitSearchTerm(text) {
 export function parseQuerySlots(text, thresholds = {}) {
   const hay = norm(text);
   const navalContext =
-    /\bfregatte\b|\bkorvette\b|\bfgs\b|\bzerstorer\b|\bzerstörer\b|\beinheit\b/.test(hay) ||
-    /\bmarine\b|\bnaval\b|\bdeutsche\s+marine\b/.test(hay);
-  const unitPositionQuery =
-    /\bwo\b.*\bbefindet\b|\bbefindet\s+sich\b|\bposition\b|\bstandort\b|\bwhere\s+is\b|\blocation\b/.test(
+    /\bfregatte\b|\bkorvette\b|\bfgs\b|\bzerstorer\b|\bzerstörer\b|\beinheit\b|\bmarineeinheit\b/.test(
       hay,
-    ) && (navalContext || extractNavalUnitSearchTerm(text));
+    ) ||
+    /\bgerman_navy_fleet\b|\bnavalunit\b/.test(hay) ||
+    /\bmarine\b|\bnaval\b|\bdeutsche\s+marine\b|\bdeutschen\s+marine\b/.test(hay);
+  const positionCue = /\bwo\b.*\bbefindet\b|\bbefindet\s+sich\b|\bposition\b|\bstandort\b|\bwhere\s+is\b|\blocation\b/.test(
+    hay,
+  );
+  const unitPositionQuery =
+    positionCue && (navalContext || Boolean(extractNavalUnitSearchTerm(text)));
 
   const slots = {
     harbour_name: null,
@@ -301,9 +305,17 @@ function composeGpsJammingSql(thresholds) {
   return { ok: true, template_id: "dynamic_gps_jamming_nic", sql: sql.trim() };
 }
 
+function composeNavalUnitFleetSql() {
+  return {
+    ok: true,
+    template_id: "dynamic_naval_fleet_positions",
+    sql: PREDEFINED.germanFleetPositions.trim(),
+  };
+}
+
 function composeNavalUnitPositionSql(slots) {
   const term = slots.unit_search;
-  if (!term) return { ok: false, error: "unit_search required for naval position" };
+  if (!term) return composeNavalUnitFleetSql();
   const lit = term.replace(/'/g, "''");
   const sql = `
       WITH fleet AS (
@@ -351,8 +363,8 @@ function composeNavalUnitPositionSql(slots) {
           a.event_timestamp,
           a.latitude,
           a.longitude,
-          a.sog AS speed,
-          a.cog AS course,
+          a.speed,
+          a.course,
           a.status,
           f.name AS unit_name,
           f.class AS unit_class,
@@ -365,7 +377,7 @@ function composeNavalUnitPositionSql(slots) {
             ) DESC
           ) AS rn
         FROM defense.ais_events_ice a
-        INNER JOIN fleet f ON a.mmsi = f.mmsi
+        INNER JOIN fleet f ON cast(a.mmsi AS varchar) = f.mmsi
         WHERE a.latitude IS NOT NULL AND a.longitude IS NOT NULL
       )
       SELECT
@@ -436,11 +448,12 @@ export function tryComposeDynamicSql({ text, mappingPlan, classIds, slots: slots
   let composed = { ok: false, error: "no template matched" };
 
   const wantsNavalPosition =
-    slots.unit_search &&
-    (slots.unit_position_query ||
-      slots.naval_unit_query ||
-      classes.includes("NavalUnit") ||
-      (mappingPlan?.tables || []).includes("german_navy_fleet"));
+    classes.includes("NavalUnit") ||
+    mappingPlan?.example_id === "gq_naval_unit_position" ||
+    (mappingPlan?.tables || []).includes("german_navy_fleet") ||
+    slots.naval_unit_query ||
+    slots.unit_position_query ||
+    Boolean(slots.unit_search);
 
   if (wantsNavalPosition) {
     composed = composeNavalUnitPositionSql(slots);

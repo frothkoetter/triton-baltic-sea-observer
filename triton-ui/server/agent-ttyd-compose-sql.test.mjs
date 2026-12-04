@@ -37,6 +37,25 @@ test("parseQuerySlots Fregatte Bayern position", () => {
   assert.equal(slots.harbour_name, null);
 });
 
+test("golden chip description ohne Einheitsname", () => {
+  const chip =
+    "Position einer deutschen Marineeinheit (german_navy_fleet + marine_vessel_status / AIS)";
+  const resolved = resolveOntologyIntent(chip);
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.example.id, "gq_naval_unit_position");
+  const out = tryComposeDynamicSql({
+    text: chip,
+    mappingPlan: {
+      example_id: "gq_naval_unit_position",
+      tables: ["german_navy_fleet", "marine_vessel_status"],
+      kdm_classes: resolved.example.classes,
+    },
+    classIds: resolved.example.classes,
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.template_id, "dynamic_naval_fleet_positions");
+});
+
 test("tryComposeDynamicSql naval unit bayern", () => {
   const text = "wo befindet sich die Fregatte Bayern";
   const resolved = resolveOntologyIntent(text);

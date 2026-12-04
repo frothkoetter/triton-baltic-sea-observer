@@ -205,7 +205,9 @@
         "Standort",
         "german_navy_fleet",
         "NavalUnit",
-        "deutsche Marine"
+        "deutsche Marine",
+        "Marineeinheit",
+        "german_navy_fleet + marine_vessel_status"
       ],
       "classes": ["NavalUnit", "AISTrackReport", "PlatformStatusReport"],
       "kg_query_id": null,
