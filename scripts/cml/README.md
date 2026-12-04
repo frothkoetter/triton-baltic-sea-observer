@@ -15,7 +15,7 @@ Cloudera AI **API v2** `CreateJobRequest` matches the job wizard: `name`, `scrip
 | Python script path (under `/home/cdsw`) | `script` |
 | Kernel Python 3 | `kernel`: `python3` **or** `runtimeIdentifier` |
 | Cron | `schedule` e.g. `58 * * * *` |
-| Job environment overrides | `environment` (JSON string on wire) |
+| Job environment overrides | `environment` object `{ "KEY": "value" }` (not the project-env JSON string) |
 | Shared TRINO / LAGEBILD secrets | **Project** env via `set_project_environment.py` |
 
 Manifest (aligned with `CML_UC_JOBS_SETUP.md` §3): [`triton-scheduled-jobs.json`](triton-scheduled-jobs.json)
