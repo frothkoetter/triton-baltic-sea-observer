@@ -1,6 +1,6 @@
 {
   "version": "0.2.4",
-  "build": "0.2.39-app6-milsymbol-dist",
+  "build": "0.2.40-lagebild-legend-overlay",
   "features": {
     "dataModeFooterToggle": true,
     "agentConsole": true,

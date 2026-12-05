@@ -21,7 +21,7 @@ import { LAGEBILD_KPI_DEFS } from "../lib/lagebild-kpis";
 import type { DataQualitySummary } from "../lib/dq-score";
 import { dqScoreClass } from "../lib/dq-score";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/fleet-labels";
-import { App6SymbologyLegend } from "../components/App6SymbologyLegend";
+import type { LagebildLegendLayers } from "../lib/nato-app6";
 import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
 import type { WeatherMapData } from "../lib/nba-weather-map";
 
@@ -299,6 +299,19 @@ export function LagebildPage({ filters }: Props) {
     [russianFleet, filters.russianUnits]
   );
 
+  const lagebildLegendLayers = useMemo((): LagebildLegendLayers => {
+    return {
+      ais: layers.ais,
+      germanFleet: layers.germanFleet,
+      russianFleet: layers.russianFleet,
+      sanctions: layers.sanctions,
+      areas: layers.areas,
+      infrastructure: layers.infrastructure,
+      outliers: layers.outliers,
+      nba: layers.nba,
+    };
+  }, [layers]);
+
   const trackLegend = useMemo(() => {
     const aisN = tracks.filter((t) => t.kind === "ais").length;
     const deN = tracks.filter((t) => t.kind === "deu_fleet").length;
@@ -447,7 +460,6 @@ export function LagebildPage({ filters }: Props) {
             {mapFullscreen ? "Vollbild beenden" : "Karte Vollbild"}
           </button>
         </div>
-        <App6SymbologyLegend compact className="lagebild-app6-legend" />
         <TacticalMap
           ships={layers.ais ? filteredAis : []}
           areas={areas}
@@ -464,6 +476,7 @@ export function LagebildPage({ filters }: Props) {
           showInfrastructure={layers.infrastructure}
           weatherMap={weatherMap}
           showWeatherMap={layers.weatherMap}
+          lagebildLegendLayers={lagebildLegendLayers}
         />
       </section>
 

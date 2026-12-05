@@ -12,8 +12,9 @@ import { DwdIconWeatherOverlay } from "./DwdIconWeatherOverlay";
 import { GpsJammerGeohashLayer } from "./GpsJammerGeohashLayer";
 import { MapInvalidateSize } from "./MapInvalidateSize";
 import type { WeatherMapData } from "../lib/nba-weather-map";
-import { APP6_PUBLICATION } from "../lib/nato-app6";
 import { aisAffiliation } from "../lib/app6-surface-symbols";
+import type { LagebildLegendLayers } from "../lib/nato-app6";
+import { App6SymbologyLegend } from "./App6SymbologyLegend";
 import { resolveUnitClassSidc, sidcForAisShip } from "../lib/app6-milsymbol";
 import { App6SurfaceMarker } from "./App6SurfaceMarker";
 
@@ -107,6 +108,8 @@ type Props = {
   showWeatherMap?: boolean;
   /** APP-6-inspired surface frames for fleets & AIS (training). */
   useApp6VesselSymbols?: boolean;
+  /** Compact bottom-right map legend (Lagebild); when set, infra legend is merged here. */
+  lagebildLegendLayers?: LagebildLegendLayers;
 };
 
 export function TacticalMap({
@@ -128,6 +131,7 @@ export function TacticalMap({
   weatherMap = null,
   showWeatherMap = false,
   useApp6VesselSymbols = true,
+  lagebildLegendLayers,
 }: Props) {
   const center: [number, number] = [55.5, 17.5];
 
@@ -157,9 +161,13 @@ export function TacticalMap({
           ) : null}
         </div>
       ) : null}
-      <div className="map-app6-badge mono" aria-label={`${APP6_PUBLICATION.id} ${APP6_PUBLICATION.focusDe}`}>
-        {APP6_PUBLICATION.id} · {APP6_PUBLICATION.focusDe}
-      </div>
+      {lagebildLegendLayers ? (
+        <App6SymbologyLegend overlay mini layers={lagebildLegendLayers} />
+      ) : (
+        <div className="map-app6-badge mono" aria-hidden>
+          APP-6
+        </div>
+      )}
       <MapContainer center={center} zoom={6} style={{ height: "100%", width: "100%" }}>
         <BasemapTileLayer />
         <MapInvalidateSize />
@@ -448,7 +456,7 @@ export function TacticalMap({
           );
         })}
       </MapContainer>
-      {(showInfrastructure || showAreas || showGpsJammer) && (
+      {!lagebildLegendLayers && (showInfrastructure || showAreas || showGpsJammer) ? (
         <div className="map-legend map-legend-infra" aria-hidden>
           <span className="map-legend-item">
             <i className="map-legend-swatch" style={{ background: "#FF6F00" }} /> Pipeline / Gas
@@ -469,7 +477,7 @@ export function TacticalMap({
             Tier A military / defence zones
           </span>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

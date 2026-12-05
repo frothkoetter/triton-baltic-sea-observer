@@ -57,3 +57,62 @@ export const APP6_LAGEBILD_LEGEND = [
     app6Hint: "Incident / point of interest (simplified)",
   },
 ] as const;
+
+/** Overlay legend rows for EMODnet / restriction layers on Lagebild (TacticalMap styling). */
+export const APP6_LAGEBILD_INFRA_LEGEND = [
+  {
+    key: "pipeline-gas",
+    labelDe: "Pipeline / Gas",
+    swatch: "#FF6F00",
+    swatchKind: "line" as const,
+    layerKey: "infrastructure" as const,
+  },
+  {
+    key: "seekabel",
+    labelDe: "Seekabel",
+    swatch: "#26C6DA",
+    swatchKind: "line" as const,
+    layerKey: "infrastructure" as const,
+  },
+  {
+    key: "tier-a-zone",
+    labelDe: "Tier A military / defence zones",
+    swatch: "rgba(255, 213, 79, 0.45)",
+    frame: "#f9a825",
+    swatchKind: "area" as const,
+    layerKey: "areas" as const,
+  },
+  {
+    key: "gps-jammer",
+    labelDe: "GPS jammer (geohash)",
+    swatch: "#E040FB",
+    swatchKind: "line" as const,
+    layerKey: "gpsJammer" as const,
+  },
+] as const;
+
+export type LagebildLegendLayerKey =
+  | "ais"
+  | "germanFleet"
+  | "russianFleet"
+  | "sanctions"
+  | "areas"
+  | "infrastructure"
+  | "outliers"
+  | "nba"
+  | "gpsJammer";
+
+/** Which APP-6 symbology row appears for which Lagebild layer toggle. */
+export const APP6_LAGEBILD_ROW_LAYERS: Record<
+  (typeof APP6_LAGEBILD_LEGEND)[number]["key"],
+  readonly LagebildLegendLayerKey[]
+> = {
+  "friendly-surface": ["germanFleet"],
+  "hostile-surface": ["russianFleet", "sanctions"],
+  "neutral-civil-ais": ["ais"],
+  "restricted-area": ["areas"],
+  anomaly: ["outliers"],
+  incident: ["nba"],
+};
+
+export type LagebildLegendLayers = Partial<Record<LagebildLegendLayerKey, boolean>>;
