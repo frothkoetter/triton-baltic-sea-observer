@@ -1,9 +1,10 @@
 {
   "version": "0.2.4",
-  "build": "0.2.38-analysen-load-steps",
+  "build": "0.2.39-app6-milsymbol-dist",
   "features": {
     "dataModeFooterToggle": true,
     "agentConsole": true,
-    "dasSpectrogramAudio": true
+    "dasSpectrogramAudio": true,
+    "app6MilsymbolLagebild": true
   }
 }
