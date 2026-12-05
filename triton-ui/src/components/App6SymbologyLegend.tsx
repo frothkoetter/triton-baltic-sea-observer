@@ -16,8 +16,10 @@ export function App6SymbologyLegend({ compact = false, className = "" }: Props) 
       </h2>
       {!compact ? (
         <p className="text-muted" style={{ fontSize: 11, marginTop: 0 }}>
-          {APP6_PUBLICATION.category} — {APP6_PUBLICATION.title}. Seefahrzeuge auf der Karte als
-          vereinfachte APP-6-Oberflächenrahmen (Freund/Raute/Quadrat); keine zertifizierte Vollsymbologie.
+          {APP6_PUBLICATION.category} — {APP6_PUBLICATION.title}. Seefahrzeuge werden per{" "}
+          <span className="mono">milsymbol</span> aus SIDC-Stammdaten (
+          <span className="mono">app6-fleet-sidc.json</span>, Klasse aus{" "}
+          <span className="mono">german_navy_fleet.class</span>) gerendert; Fallback auf vereinfachte Rahmen.
         </p>
       ) : (
         <p className="text-muted" style={{ fontSize: 10, marginTop: 0 }}>

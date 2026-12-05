@@ -14,6 +14,7 @@ import { MapInvalidateSize } from "./MapInvalidateSize";
 import type { WeatherMapData } from "../lib/nba-weather-map";
 import { APP6_PUBLICATION } from "../lib/nato-app6";
 import { aisAffiliation } from "../lib/app6-surface-symbols";
+import { resolveUnitClassSidc, sidcForAisShip } from "../lib/app6-milsymbol";
 import { App6SurfaceMarker } from "./App6SurfaceMarker";
 
 export type ObservationArea = {
@@ -239,20 +240,27 @@ export function TacticalMap({
             );
           })}
 
-        {germanFleet.map((u) =>
-          useApp6VesselSymbols ? (
+        {germanFleet.map((u) => {
+          const deSidc = resolveUnitClassSidc(u.unit_class, "friend");
+          return useApp6VesselSymbols ? (
             <App6SurfaceMarker
               key={`de-${u.mmsi}-${u.event_timestamp}`}
               position={[u.latitude, u.longitude]}
               affiliation="friend"
               course={u.course}
-              size={28}
+              size={36}
+              sidc={deSidc.sidc}
+              symbolType={deSidc.symbol_type}
+              uniqueDesignation={u.unit_name ?? String(u.mmsi)}
               tooltip={
                 <span className="mono">
                   <strong>APP-6 · Blue · {u.unit_name ?? u.mmsi}</strong>
                   <br />
                   {u.unit_class}
                   {u.operational_status ? ` · ${u.operational_status}` : ""}
+                  <br />
+                  SIDC {deSidc.sidc}
+                  {deSidc.symbol_type ? ` · ${deSidc.symbol_type}` : ""}
                   <br />
                   SOG {Number(u.speed ?? 0).toFixed(1)} kn
                 </span>
@@ -281,22 +289,29 @@ export function TacticalMap({
                 </span>
               </Tooltip>
             </CircleMarker>
-          ),
-        )}
-        {russianFleet.map((u) =>
-          useApp6VesselSymbols ? (
+          );
+        })}
+        {russianFleet.map((u) => {
+          const ruSidc = resolveUnitClassSidc(u.unit_class, "hostile");
+          return useApp6VesselSymbols ? (
             <App6SurfaceMarker
               key={`ru-${u.mmsi}-${u.event_timestamp}`}
               position={[u.latitude, u.longitude]}
               affiliation="hostile"
               course={u.course}
-              size={28}
+              size={36}
+              sidc={ruSidc.sidc}
+              symbolType={ruSidc.symbol_type}
+              uniqueDesignation={u.unit_name ?? String(u.mmsi)}
               tooltip={
                 <span className="mono">
                   <strong>APP-6 · Red · {u.unit_name ?? u.mmsi}</strong>
                   <br />
                   {u.unit_class}
                   {u.home_base ? ` · ${u.home_base}` : ""}
+                  <br />
+                  SIDC {ruSidc.sidc}
+                  {ruSidc.symbol_type ? ` · ${ruSidc.symbol_type}` : ""}
                   <br />
                   SOG {Number(u.speed ?? 0).toFixed(1)} kn
                 </span>
@@ -325,12 +340,13 @@ export function TacticalMap({
                 </span>
               </Tooltip>
             </CircleMarker>
-          ),
-        )}
+          );
+        })}
         {ships.map((s) => {
           const aff = aisAffiliation(s, showSanctions);
           const size = aff === "hostile" ? 24 : 20;
           if (useApp6VesselSymbols) {
+            const sidc = sidcForAisShip(s, showSanctions);
             return (
               <App6SurfaceMarker
                 key={`${s.mmsi}-${s.event_timestamp}`}
@@ -338,13 +354,15 @@ export function TacticalMap({
                 affiliation={aff}
                 course={s.course}
                 size={size}
+                sidc={sidc}
+                uniqueDesignation={s.ship_name ?? String(s.mmsi)}
                 tooltip={
                   <span className="mono">
                     {s.ship_name ?? s.mmsi}
                     <br />
                     {s.vessel_type} · {s.flag}
                     <br />
-                    <span className="text-muted">APP-6 surface · {aff}</span>
+                    <span className="text-muted">APP-6 · {aff} · {sidc}</span>
                   </span>
                 }
               />
