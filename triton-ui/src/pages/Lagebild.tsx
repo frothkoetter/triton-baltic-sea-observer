@@ -136,7 +136,7 @@ export function LagebildPage({ filters }: Props) {
     russianFleet: true,
     nba: false,
     routeTracks: false,
-    weatherMap: true,
+    weatherMap: false,
   });
   const [mapFullscreen, setMapFullscreen] = useState(false);
 
