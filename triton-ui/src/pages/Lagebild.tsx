@@ -19,8 +19,8 @@ import {
 } from "../lib/lagebild-filters";
 import { setAppHash } from "../lib/app-nav-hash";
 import { LAGEBILD_KPI_DEFS } from "../lib/lagebild-kpis";
-import type { DataQualitySummary } from "../lib/dq-score";
-import { dqScoreClass } from "../lib/dq-score";
+import { fetchDataQualitySummary } from "../lib/data-quality-api";
+import { dqScoreClass, type DataQualitySummary } from "../lib/dq-score";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/fleet-labels";
 import type { LagebildLegendLayers } from "../lib/nato-app6";
 import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
@@ -210,7 +210,7 @@ export function LagebildPage({ filters }: Props) {
         }>("/api/fleet-positions"),
         fetchJson<Kpis & { ok: boolean }>("/api/kpis"),
         fetchJson<{ rows?: NbaIncident[]; source?: string }>("/api/nba/incidents"),
-        fetchJson<DataQualitySummary & { ok?: boolean }>("/api/data-quality"),
+        fetchDataQualitySummary(),
       ]);
       setDq(dqRes);
       setNbaIncidents(nbaRes.rows ?? []);

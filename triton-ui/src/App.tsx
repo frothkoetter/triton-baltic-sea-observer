@@ -15,8 +15,9 @@ import { SocmintPage } from "./pages/Socmint";
 import { introAlreadySeen, TritonIntroSplash } from "./components/TritonIntroSplash";
 import { DataQualityScore } from "./components/DataQualityScore";
 import type { DataQualitySummary } from "./lib/dq-score";
+import { zoneFromLocationHash, type AppZone } from "./lib/app-routing";
 
-type Zone = "lagebild" | "analysen" | "lidar" | "das" | "socmint" | "sitrep" | "agents" | "nba";
+type Zone = AppZone;
 
 const ZONE_HASH: Record<Zone, string> = {
   lagebild: "",
@@ -30,22 +31,7 @@ const ZONE_HASH: Record<Zone, string> = {
 };
 
 function zoneFromHash(): Zone {
-  const h = window.location.hash.replace(/^#/, "");
-  if (h === "proximity") return "lagebild";
-  if (
-    h === "analysen" ||
-    h.startsWith("analysen/") ||
-    h === "lidar" ||
-    h === "das" ||
-    h === "socmint" ||
-    h === "sitrep" ||
-    h === "agents" ||
-    h === "sql" /* legacy hash → agents */ ||
-    h === "nba"
-  )
-    if (h === "sql") return "agents";
-    return h;
-  return "lagebild";
+  return zoneFromLocationHash(window.location.hash);
 }
 
 type Health = {
