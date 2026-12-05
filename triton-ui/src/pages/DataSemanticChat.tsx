@@ -4,7 +4,6 @@ import { SpeechInputButton } from "../components/SpeechInputButton";
 import { TtydKnowledgeGraphPanel } from "../components/TtydKnowledgeGraphPanel";
 import { TtydResultCharts } from "../components/TtydResultCharts";
 import { AgentConsolePage } from "./AgentConsole";
-import { App6SymbologyLegend } from "../components/App6SymbologyLegend";
 import { APP6_PUBLICATION } from "../lib/nato-app6";
 
 type TtydExample = { id: string; description_de?: string };
@@ -339,7 +338,6 @@ export function DataSemanticChatPage() {
               </ul>
             </section>
           ) : null}
-          <App6SymbologyLegend compact />
         </aside>
       </div>
 
