@@ -1,3 +1,9 @@
+export type DqCheckResult = {
+  name?: string;
+  passed?: boolean;
+  severity?: string;
+};
+
 export type DqProfileScore = {
   profile: string;
   contract_id?: string | null;
@@ -9,6 +15,7 @@ export type DqProfileScore = {
   criticalFailure?: boolean;
   finished_at?: string | null;
   engine?: string | null;
+  checks?: DqCheckResult[];
 };
 
 export type DataQualitySummary = {
@@ -22,6 +29,7 @@ export type DataQualitySummary = {
     uc1?: DqProfileScore;
     uc2?: DqProfileScore;
   };
+  artifactsDir?: string;
 };
 
 export function dqScoreTone(score: number | null | undefined): "ok" | "warn" | "alert" | "muted" {

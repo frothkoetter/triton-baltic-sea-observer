@@ -17,11 +17,12 @@ import {
   filtersActive,
   type LagebildFilters,
 } from "../lib/lagebild-filters";
+import { setAppHash } from "../lib/app-nav-hash";
 import { LAGEBILD_KPI_DEFS } from "../lib/lagebild-kpis";
 import type { DataQualitySummary } from "../lib/dq-score";
 import { dqScoreClass } from "../lib/dq-score";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/fleet-labels";
-import { App6SymbologyLegend } from "../components/App6SymbologyLegend";
+import type { LagebildLegendLayers } from "../lib/nato-app6";
 import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
 import type { WeatherMapData } from "../lib/nba-weather-map";
 
@@ -135,7 +136,7 @@ export function LagebildPage({ filters }: Props) {
     russianFleet: true,
     nba: false,
     routeTracks: false,
-    weatherMap: true,
+    weatherMap: false,
   });
   const [mapFullscreen, setMapFullscreen] = useState(false);
 
@@ -299,6 +300,19 @@ export function LagebildPage({ filters }: Props) {
     [russianFleet, filters.russianUnits]
   );
 
+  const lagebildLegendLayers = useMemo((): LagebildLegendLayers => {
+    return {
+      ais: layers.ais,
+      germanFleet: layers.germanFleet,
+      russianFleet: layers.russianFleet,
+      sanctions: layers.sanctions,
+      areas: layers.areas,
+      infrastructure: layers.infrastructure,
+      outliers: layers.outliers,
+      nba: layers.nba,
+    };
+  }, [layers]);
+
   const trackLegend = useMemo(() => {
     const aisN = tracks.filter((t) => t.kind === "ais").length;
     const deN = tracks.filter((t) => t.kind === "deu_fleet").length;
@@ -332,17 +346,14 @@ export function LagebildPage({ filters }: Props) {
               : def.detail;
           const valueClass = `kpi-value${def.alert ? " status-alert" : ""}`;
 
-          if (def.key === "nbaIncidents") {
+          if (def.linkHash) {
             return (
               <button
                 key={def.key}
                 type="button"
                 className="kpi kpi--link"
-                title={tooltip}
-                onClick={() => {
-                  window.location.hash = "nba";
-                  window.dispatchEvent(new HashChangeEvent("hashchange"));
-                }}
+                title={`${tooltip} — Klick: ${def.linkHash}`}
+                onClick={() => setAppHash(def.linkHash!)}
               >
                 <div className={valueClass}>{display}</div>
                 <div className="kpi-label">{def.title}</div>
@@ -359,13 +370,15 @@ export function LagebildPage({ filters }: Props) {
             </div>
           );
         })}
-        <div
-          className="kpi kpi-dq"
+        <button
+          type="button"
+          className="kpi kpi-dq kpi--link"
           title={
             dq?.profiles?.uc1?.contract_id
-              ? `Data contract ${dq.profiles.uc1.contract_id} · CML DQ (${dq.source ?? "—"})`
-              : "Data-Contract Quality Score (UC1/UC2)"
+              ? `Data contract ${dq.profiles.uc1.contract_id} · CML DQ (${dq.source ?? "—"}) — Klick: analysen/data-quality`
+              : "Data-Contract Quality Score (UC1/UC2) — Klick: analysen/data-quality"
           }
+          onClick={() => setAppHash("analysen/data-quality")}
         >
           <div className={`kpi-value ${dqScoreClass(dq?.overallScore)}`}>
             {dq?.overallScore != null ? `${Math.round(dq.overallScore)}%` : "—"}
@@ -375,7 +388,7 @@ export function LagebildPage({ filters }: Props) {
             UC1 {dq?.profiles?.uc1?.score != null ? `${dq.profiles.uc1.score}%` : "—"} · UC2{" "}
             {dq?.profiles?.uc2?.score != null ? `${dq.profiles.uc2.score}%` : "—"}
           </div>
-        </div>
+        </button>
       </div>
       {kpis?.source ? (
         <p className="kpi-source-line mono" title="Datenquelle der KPI-Abfragen">
@@ -447,7 +460,6 @@ export function LagebildPage({ filters }: Props) {
             {mapFullscreen ? "Vollbild beenden" : "Karte Vollbild"}
           </button>
         </div>
-        <App6SymbologyLegend compact className="lagebild-app6-legend" />
         <TacticalMap
           ships={layers.ais ? filteredAis : []}
           areas={areas}
@@ -464,6 +476,7 @@ export function LagebildPage({ filters }: Props) {
           showInfrastructure={layers.infrastructure}
           weatherMap={weatherMap}
           showWeatherMap={layers.weatherMap}
+          lagebildLegendLayers={lagebildLegendLayers}
         />
       </section>
 

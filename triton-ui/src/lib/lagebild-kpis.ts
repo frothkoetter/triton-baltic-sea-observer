@@ -14,6 +14,8 @@ export type LagebildKpiDef = {
   alert?: boolean;
   /** Pull primary number from GET /api/kpis (e.g. outliers → alerts aggregate). */
   kpiField?: KpisApiFields;
+  /** In-app hash route when the KPI tile is clicked (e.g. analysen/outliers). */
+  linkHash?: string;
 };
 
 export const LAGEBILD_KPI_DEFS: LagebildKpiDef[] = [
@@ -33,6 +35,7 @@ export const LAGEBILD_KPI_DEFS: LagebildKpiDef[] = [
     detail:
       "COUNT aus defense.vessel_outliers — gleiche Schwelle wie früheres KPI „Alerts“ (Pipeline outlier_detection_trino.sql).",
     alert: true,
+    linkHash: "analysen/outliers",
   },
   {
     key: "nbaIncidents",
@@ -40,5 +43,6 @@ export const LAGEBILD_KPI_DEFS: LagebildKpiDef[] = [
     hint: "nba_incidents · Next Best Action / HITL",
     detail:
       "Offene bzw. persistierte NBA-Fälle aus Trino iceberg.defense.nba_incidents — gleiche Quelle wie Kartenebene „NBA incidents“.",
+    linkHash: "nba",
   },
 ];

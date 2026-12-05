@@ -33,18 +33,32 @@ import {
   RED_FLEET_LABEL,
   RED_FLEET_STAMMDATEN,
 } from "../lib/fleet-labels";
+import { setAppHash } from "../lib/app-nav-hash";
+import { DataQualityScore } from "../components/DataQualityScore";
+import { DataQualityProfileCard } from "../components/DataQualityProfileCard";
+import type { DataQualitySummary } from "../lib/dq-score";
 
 const TABS = [
   { id: "fleet", label: BLUE_FLEET_LABEL },
   { id: "rus", label: RED_FLEET_LABEL },
   { id: "ais", label: "AIS" },
   { id: "outliers", label: "AIS Outliers" },
+  { id: "data-quality", label: "Data Quality" },
   { id: "sanctions", label: "Sanctions" },
   { id: "buoys", label: "Buoys" },
   { id: "restricted", label: "Restricted Areas" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
+
+const TAB_IDS = new Set<TabId>(TABS.map((t) => t.id));
+
+function analysenTabFromHash(): TabId | null {
+  const h = window.location.hash.replace(/^#/, "");
+  if (!h.startsWith("analysen/")) return null;
+  const sub = h.slice("analysen/".length).split("/")[0];
+  return TAB_IDS.has(sub as TabId) ? (sub as TabId) : null;
+}
 
 const CHART_COLORS = ["#4DA3FF", "#8B9CAB", "#3DDC84", "#FFB020", "#E53935", "#FFD54F"];
 
@@ -272,7 +286,7 @@ async function runAnalysenLoadBatch(
 }
 
 export function AnalysenPage({ filters }: AnalysenPageProps) {
-  const [tab, setTab] = useState<TabId>("fleet");
+  const [tab, setTab] = useState<TabId>(() => analysenTabFromHash() ?? "fleet");
   const [loadProgress, setLoadProgress] = useState<AnalysenLoadProgress>({
     active: false,
     steps: [],
@@ -290,6 +304,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
   const [rusFleetAnalytics, setRusFleetAnalytics] = useState<RusFleetAnalyticsPayload | null>(null);
   const [rusFleetRegistry, setRusFleetRegistry] = useState<QueryResult | null>(null);
   const [outlierAnalytics, setOutlierAnalytics] = useState<VesselOutlierAnalyticsPayload | null>(null);
+  const [dataQuality, setDataQuality] = useState<DataQualitySummary | null>(null);
 
   const filterQs = aisAnalyticsQuery(filters);
 
@@ -348,6 +363,12 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
         apply: (r) => setOutlierAnalytics(r as VesselOutlierAnalyticsPayload),
       },
       {
+        key: "data-quality",
+        label: "Data contract quality",
+        run: () => fetchJson<DataQualitySummary>("/api/data-quality"),
+        apply: (r) => setDataQuality(r as DataQualitySummary),
+      },
+      {
         key: "sanctioned-analytics",
         label: "Sanctions analytics",
         run: () => fetchJson<SanctionedAnalyticsPayload>("/api/analyses/sanctioned-analytics"),
@@ -379,6 +400,16 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
     const gen = ++loadGen.current;
     void runAnalysenLoadBatch(gen, loadGen, buildAisJobs(filterQs), setLoadProgress);
   }, [filterQs]);
+
+  useEffect(() => {
+    const syncTabFromHash = () => {
+      const fromHash = analysenTabFromHash();
+      if (fromHash) setTab(fromHash);
+    };
+    syncTabFromHash();
+    window.addEventListener("hashchange", syncTabFromHash);
+    return () => window.removeEventListener("hashchange", syncTabFromHash);
+  }, []);
 
   const p = fleetAnalytics?.panels;
   const bp = buoyAnalytics?.panels;
@@ -452,7 +483,10 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             key={t.id}
             type="button"
             className={`nav-btn ${tab === t.id ? "active" : ""}`}
-            onClick={() => setTab(t.id)}
+            onClick={() => {
+              setTab(t.id);
+              setAppHash(`analysen/${t.id}`);
+            }}
           >
             {t.label}
           </button>
@@ -820,6 +854,48 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             <h2 className="panel-title">Top-MMSI — Detail</h2>
             <DataTable columns={op?.topMmsi?.columns ?? []} rows={op?.topMmsi?.rows ?? []} />
           </section>
+        </div>
+      )}
+
+      {tab === "data-quality" && (
+        <div className="analyses-data-quality">
+          <p className="kpi-source-line mono" style={{ marginTop: 0 }}>
+            Data-Contract-Qualität (UC1 Lagebild / UC2 NBA) — Artefakte aus{" "}
+            <code>cai-workbench/data-contract-dq</code> (
+            <code>cml_job.py</code>, Cron siehe{" "}
+            <code>cai-workbench/CML_UC_JOBS_SETUP.md</code>). Quelle: {dataQuality?.source ?? "…"}
+            {dataQuality?.demoMode ? ` — Demo (${dataQuality.sampleReason ?? "bundled"})` : ""}
+            {dataQuality?.artifactsDir ? (
+              <>
+                {" "}
+                · <span className="mono">{dataQuality.artifactsDir}</span>
+              </>
+            ) : null}
+          </p>
+          <div className="analyses-dq-summary">
+            <DataQualityScore summary={dataQuality} />
+          </div>
+          <div className="analyses-grid analyses-dq-grid">
+            <DataQualityProfileCard
+              title="UC1 — Lagebild"
+              subtitle="dp-lagebild-unified · lagebild, vessel_outliers"
+              profile={dataQuality?.profiles?.uc1}
+            />
+            <DataQualityProfileCard
+              title="UC2 — NBA / HITL"
+              subtitle="Next Best Action data product · COA / incidents gate"
+              profile={dataQuality?.profiles?.uc2}
+            />
+          </div>
+          {!dataQuality?.passed && dataQuality && !dataQuality.demoMode ? (
+            <section className="panel" style={{ marginTop: 8 }}>
+              <h2 className="panel-title">Contract gate</h2>
+              <p className="panel-subtitle">
+                UC1/UC2-Stünde können UC-Pipelines blockieren (<code>DQ_CONTRACT_GATE</code> in situation-awareness /
+                next-best-action).
+              </p>
+            </section>
+          ) : null}
         </div>
       )}
 

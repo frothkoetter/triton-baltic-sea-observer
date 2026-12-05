@@ -5,6 +5,7 @@
   "passed": true,
   "profiles": {
     "uc1": {
+      "profile": "uc1",
       "contract_id": "triton-dp-lagebild-uc1",
       "version": "1.0.0",
       "score": 92,
@@ -13,9 +14,14 @@
       "checksTotal": 2,
       "criticalFailure": false,
       "finished_at": "2026-12-03T10:58:00+00:00",
-      "engine": "trino"
+      "engine": "trino",
+      "checks": [
+        { "name": "lagebild_has_rows", "passed": true, "severity": "critical" },
+        { "name": "outliers_fresh_24h", "passed": true, "severity": "major" }
+      ]
     },
     "uc2": {
+      "profile": "uc2",
       "contract_id": "triton-dp-nba-uc2",
       "version": "1.0.0",
       "score": 83,
@@ -24,7 +30,12 @@
       "checksTotal": 3,
       "criticalFailure": false,
       "finished_at": "2026-12-03T11:04:00+00:00",
-      "engine": "trino"
+      "engine": "trino",
+      "checks": [
+        { "name": "nba_incidents_present", "passed": true, "severity": "critical" },
+        { "name": "nba_coa_coverage", "passed": true, "severity": "major" },
+        { "name": "nba_hitl_latency_24h", "passed": false, "severity": "minor" }
+      ]
     }
   }
 }
