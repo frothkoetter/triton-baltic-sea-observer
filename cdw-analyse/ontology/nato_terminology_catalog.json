@@ -16,7 +16,7 @@
           "login_required": false
         }
       ],
-      "related_publications": ["AAP-06", "AAP-15", "AAP-39", "AAP-42", "STANAG-3680", "STANAG-2248", "STANAG-1059", "AJP-01"]
+      "related_publications": ["AAP-06", "AAP-15", "AAP-39", "AAP-42", "APP-6", "STANAG-3680", "STANAG-2248", "STANAG-1059", "AJP-01"]
     },
     {
       "id": "NSO_Portal",
@@ -91,6 +91,14 @@
       "focus": "Fundamental allied joint doctrine; includes embedded lexicon.",
       "in_natoterm": true,
       "rulebook_refs": ["NATO:AJP-3.10.2"]
+    },
+    {
+      "id": "APP-6",
+      "type": "APP",
+      "title": "NATO Joint Military Symbology",
+      "focus": "Allied Procedural Publication — standardized military symbols for situation maps and operational graphics (UI: Lagebild / TTYD legend).",
+      "in_natoterm": true,
+      "ui_surfaces": ["lagebild", "data_semantic_chat"]
     }
   ],
   "aap15_abbreviations": [
@@ -99,7 +107,8 @@
     { "abbr": "AP", "expansion": "Allied Publication", "publication_id": "AAP-15" },
     { "abbr": "NTO", "expansion": "NATO Terminology Office", "publication_id": "AAP-15" },
     { "abbr": "NSO", "expansion": "NATO Standardization Office", "publication_id": "AAP-15" },
-    { "abbr": "STANAG", "expansion": "Standardization Agreement", "publication_id": "AAP-15", "maps_term_id": "StandardizationAgreement" }
+    { "abbr": "STANAG", "expansion": "Standardization Agreement", "publication_id": "AAP-15", "maps_term_id": "StandardizationAgreement" },
+    { "abbr": "APP", "expansion": "Allied Procedural Publication", "publication_id": "AAP-15" }
   ],
   "domain_terms": [
     {
@@ -147,6 +156,24 @@
       "publication_id": "STANAG-1059",
       "aliases": ["dnk", "denmark", "dänemark"],
       "kdm_classes": ["PortFacility", "SurveillanceArea"]
+    },
+    {
+      "id": "MilitaryMapSymbology",
+      "label": "Military symbols on situation maps",
+      "publication_id": "APP-6",
+      "definition": "NATO APP-6 joint military symbology for operational graphics on situation maps (training paraphrase; simplified UI legend).",
+      "aliases": [
+        "app-6",
+        "app 6",
+        "military symbology",
+        "joint military symbology",
+        "lagekarte symbole",
+        "militärische symbole",
+        "situation map symbols",
+        "operational graphics",
+        "symbology"
+      ],
+      "kdm_classes": ["SituationPictureEntry", "NavalUnit", "MaritimePlatform"]
     }
   ]
 }

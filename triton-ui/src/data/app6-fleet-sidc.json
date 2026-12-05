@@ -1,0 +1,56 @@
+{
+  "version": "2026-12",
+  "standard": "MIL-STD-2525C letter SIDC via milsymbol 3 (STANAG APP-6 family)",
+  "source": "Curated milsymbol-valid letter SIDCs + unit_class from german_navy_fleet; extend per hull in DB later",
+  "by_unit_class": {
+    "Fregatten": {
+      "friend": "SFSPCL-----*****",
+      "hostile": "SHSPCL-----*****",
+      "symbol_type": "FRIGATE",
+      "label": "Frigate"
+    },
+    "Frigate": {
+      "friend": "SFSPCL-----*****",
+      "hostile": "SHSPCL-----*****",
+      "symbol_type": "FRIGATE",
+      "label": "Frigate"
+    },
+    "Korvetten": {
+      "friend": "SFSPCL-----*****",
+      "hostile": "SHSPCL-----*****",
+      "symbol_type": "CORVETTE",
+      "label": "Corvette"
+    },
+    "Corvette": {
+      "friend": "SFSPCL-----*****",
+      "hostile": "SHSPCL-----*****",
+      "symbol_type": "CORVETTE",
+      "label": "Corvette"
+    },
+    "U-Boote": {
+      "friend": "SFUPSC-----*****",
+      "hostile": "SHUPSC-----*****",
+      "symbol_type": "SUBMARINE",
+      "label": "Submarine"
+    },
+    "Minenjäger": {
+      "friend": "SFSPCL-----*****",
+      "hostile": "SHSPCL-----*****",
+      "symbol_type": "MINE",
+      "label": "Mine countermeasure"
+    },
+    "Landing Ship": {
+      "friend": "SFSPCL-----*****",
+      "hostile": "SHSPCL-----*****",
+      "symbol_type": "LANDING",
+      "label": "Landing / amphibious"
+    }
+  },
+  "defaults": {
+    "friend_surface": "SFSPCL-----*****",
+    "hostile_surface": "SHSPCL-----*****",
+    "neutral_surface": "SNSPCL-----*****",
+    "unknown_surface": "SUSPCL-----*****",
+    "friend_naval_ais": "SFSPCL-----*****"
+  }
+}

@@ -12,6 +12,13 @@ test("terminology catalog lists NATOTerm and publications", () => {
   assert.ok(c.catalogs.some((x) => x.id === "NATOTerm"));
   assert.ok(c.publications.some((p) => p.id === "AAP-15"));
   assert.ok(c.publications.some((p) => p.id === "STANAG-1059"));
+  assert.ok(c.publications.some((p) => p.id === "APP-6"));
+});
+
+test("APP-6 symbology maps to situation picture classes", () => {
+  const hit = scoreKdmFromNatoGlossary("militärische symbole auf der Lagekarte APP-6");
+  const ids = hit.class_scores.map((c) => c.class_id);
+  assert.ok(ids.includes("SituationPictureEntry") || ids.includes("NavalUnit"));
 });
 
 test("STANAG 1059 DEU maps to platform classes", () => {
