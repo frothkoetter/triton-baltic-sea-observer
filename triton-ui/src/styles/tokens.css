@@ -917,6 +917,19 @@ body.lagebild-map-fs-active {
   overflow: hidden;
 }
 
+.app6-leaflet-divicon {
+  background: transparent !important;
+  border: none !important;
+}
+
+.app6-marker-shell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
 .map-app6-badge {
   position: absolute;
   left: 10px;

@@ -1,6 +1,7 @@
 /**
  * NATO APP-6 (Allied Procedural Publication) — training showcase map symbology legend.
- * Simplified screen graphics; not a full APP-6 / MIL-STD-2525 renderer.
+ * Simplified screen graphics; Lagebild renders APP-6-style surface frames for vessels
+ * (see app6-surface-symbols.ts). Not a certified MIL-STD-2525 renderer.
  */
 
 export const APP6_PUBLICATION = {
@@ -15,24 +16,24 @@ export const APP6_PUBLICATION = {
 export const APP6_LAGEBILD_LEGEND = [
   {
     key: "friendly-surface",
-    labelDe: "Verbündete Seetruppe / Einheit",
+    labelDe: "Verbündete Seetruppe / Einheit (Rahmen + Kiel)",
     swatch: "#42A5F5",
     frame: "#0D47A1",
-    app6Hint: "Surface / friendly (simplified)",
+    app6Hint: "Surface friendly frame on map",
   },
   {
     key: "hostile-surface",
-    labelDe: "Gegnerische / Rot-Darstellung",
-    swatch: "#AB47BC",
-    frame: "#4A148C",
-    app6Hint: "Hostile / exercise red (simplified)",
+    labelDe: "Gegnerische / Rot-Darstellung (Raute)",
+    swatch: "#E53935",
+    frame: "#B71C1C",
+    app6Hint: "Hostile diamond on map",
   },
   {
     key: "neutral-civil-ais",
-    labelDe: "Zivile AIS-Plattform",
-    swatch: "#3DDC84",
+    labelDe: "Zivile AIS-Plattform (Quadrat)",
+    swatch: "#66BB6A",
     frame: "#2E7D32",
-    app6Hint: "Neutral / unknown merchant (simplified)",
+    app6Hint: "Neutral square on map",
   },
   {
     key: "restricted-area",

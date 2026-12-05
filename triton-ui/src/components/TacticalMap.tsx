@@ -13,6 +13,8 @@ import { GpsJammerGeohashLayer } from "./GpsJammerGeohashLayer";
 import { MapInvalidateSize } from "./MapInvalidateSize";
 import type { WeatherMapData } from "../lib/nba-weather-map";
 import { APP6_PUBLICATION } from "../lib/nato-app6";
+import { aisAffiliation } from "../lib/app6-surface-symbols";
+import { App6SurfaceMarker } from "./App6SurfaceMarker";
 
 export type ObservationArea = {
   area_id: string;
@@ -102,6 +104,8 @@ type Props = {
   showInfrastructure: boolean;
   weatherMap?: WeatherMapData | null;
   showWeatherMap?: boolean;
+  /** APP-6-inspired surface frames for fleets & AIS (training). */
+  useApp6VesselSymbols?: boolean;
 };
 
 export function TacticalMap({
@@ -122,6 +126,7 @@ export function TacticalMap({
   showInfrastructure,
   weatherMap = null,
   showWeatherMap = false,
+  useApp6VesselSymbols = true,
 }: Props) {
   const center: [number, number] = [55.5, 17.5];
 
@@ -234,61 +239,118 @@ export function TacticalMap({
             );
           })}
 
-        {germanFleet.map((u) => (
-          <CircleMarker
-            key={`de-${u.mmsi}-${u.event_timestamp}`}
-            center={[u.latitude, u.longitude]}
-            radius={10}
-            pathOptions={{
-              color: "#0D47A1",
-              fillColor: "#42A5F5",
-              fillOpacity: 0.9,
-              weight: 2,
-            }}
-          >
-            <Tooltip>
-              <span className="mono">
-                <strong>Blue · {u.unit_name ?? u.mmsi}</strong>
-                <br />
-                {u.unit_class}
-                {u.operational_status ? ` · ${u.operational_status}` : ""}
-                <br />
-                SOG {Number(u.speed ?? 0).toFixed(1)} kn
-              </span>
-            </Tooltip>
-          </CircleMarker>
-        ))}
-        {russianFleet.map((u) => (
-          <CircleMarker
-            key={`ru-${u.mmsi}-${u.event_timestamp}`}
-            center={[u.latitude, u.longitude]}
-            radius={10}
-            pathOptions={{
-              color: "#4A148C",
-              fillColor: "#AB47BC",
-              fillOpacity: 0.92,
-              weight: 2,
-            }}
-          >
-            <Tooltip>
-              <span className="mono">
-                <strong>Red · {u.unit_name ?? u.mmsi}</strong>
-                <br />
-                {u.unit_class}
-                {u.home_base ? ` · ${u.home_base}` : ""}
-                <br />
-                SOG {Number(u.speed ?? 0).toFixed(1)} kn
-              </span>
-            </Tooltip>
-          </CircleMarker>
-        ))}
+        {germanFleet.map((u) =>
+          useApp6VesselSymbols ? (
+            <App6SurfaceMarker
+              key={`de-${u.mmsi}-${u.event_timestamp}`}
+              position={[u.latitude, u.longitude]}
+              affiliation="friend"
+              course={u.course}
+              size={28}
+              tooltip={
+                <span className="mono">
+                  <strong>APP-6 · Blue · {u.unit_name ?? u.mmsi}</strong>
+                  <br />
+                  {u.unit_class}
+                  {u.operational_status ? ` · ${u.operational_status}` : ""}
+                  <br />
+                  SOG {Number(u.speed ?? 0).toFixed(1)} kn
+                </span>
+              }
+            />
+          ) : (
+            <CircleMarker
+              key={`de-${u.mmsi}-${u.event_timestamp}`}
+              center={[u.latitude, u.longitude]}
+              radius={10}
+              pathOptions={{
+                color: "#0D47A1",
+                fillColor: "#42A5F5",
+                fillOpacity: 0.9,
+                weight: 2,
+              }}
+            >
+              <Tooltip>
+                <span className="mono">
+                  <strong>Blue · {u.unit_name ?? u.mmsi}</strong>
+                  <br />
+                  {u.unit_class}
+                  {u.operational_status ? ` · ${u.operational_status}` : ""}
+                  <br />
+                  SOG {Number(u.speed ?? 0).toFixed(1)} kn
+                </span>
+              </Tooltip>
+            </CircleMarker>
+          ),
+        )}
+        {russianFleet.map((u) =>
+          useApp6VesselSymbols ? (
+            <App6SurfaceMarker
+              key={`ru-${u.mmsi}-${u.event_timestamp}`}
+              position={[u.latitude, u.longitude]}
+              affiliation="hostile"
+              course={u.course}
+              size={28}
+              tooltip={
+                <span className="mono">
+                  <strong>APP-6 · Red · {u.unit_name ?? u.mmsi}</strong>
+                  <br />
+                  {u.unit_class}
+                  {u.home_base ? ` · ${u.home_base}` : ""}
+                  <br />
+                  SOG {Number(u.speed ?? 0).toFixed(1)} kn
+                </span>
+              }
+            />
+          ) : (
+            <CircleMarker
+              key={`ru-${u.mmsi}-${u.event_timestamp}`}
+              center={[u.latitude, u.longitude]}
+              radius={10}
+              pathOptions={{
+                color: "#4A148C",
+                fillColor: "#AB47BC",
+                fillOpacity: 0.92,
+                weight: 2,
+              }}
+            >
+              <Tooltip>
+                <span className="mono">
+                  <strong>Red · {u.unit_name ?? u.mmsi}</strong>
+                  <br />
+                  {u.unit_class}
+                  {u.home_base ? ` · ${u.home_base}` : ""}
+                  <br />
+                  SOG {Number(u.speed ?? 0).toFixed(1)} kn
+                </span>
+              </Tooltip>
+            </CircleMarker>
+          ),
+        )}
         {ships.map((s) => {
-          const hostile =
-            showSanctions &&
-            (s.sanctioned ||
-              s.flag === "Russia" ||
-              s.flag === "Liberia" ||
-              String(s.ship_name).includes("HS "));
+          const aff = aisAffiliation(s, showSanctions);
+          const size = aff === "hostile" ? 24 : 20;
+          if (useApp6VesselSymbols) {
+            return (
+              <App6SurfaceMarker
+                key={`${s.mmsi}-${s.event_timestamp}`}
+                position={[s.latitude, s.longitude]}
+                affiliation={aff}
+                course={s.course}
+                size={size}
+                tooltip={
+                  <span className="mono">
+                    {s.ship_name ?? s.mmsi}
+                    <br />
+                    {s.vessel_type} · {s.flag}
+                    <br />
+                    <span className="text-muted">APP-6 surface · {aff}</span>
+                  </span>
+                }
+              />
+            );
+          }
+          const hostile = aff === "hostile";
           const color = hostile ? "#E53935" : "#3DDC84";
           return (
             <CircleMarker
