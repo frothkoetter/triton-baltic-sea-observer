@@ -1,0 +1,346 @@
+# Implementierungsplan: Datenzentrierte Sicherheit (DCS) nach NATO-DCS-Architektur auf Triton / CDP
+
+Stand: Dezember 2026 · Repository: **Triton Baltic Sea Observer**  
+Normatives Zielbild: **NATO DCS Architektur- und Implementierungskonzept** (Apache Atlas + Apache Ranger, STANAG 4774/4778, C-M(2002)49) — Projektdokument, Grundlage dieses Plans.  
+Verwandte Pläne: [NBA UC2](../cai-workbench/next-best-action/IMPLEMENTIERUNGSPLAN.md) · [Mission SAP](./IMPLEMENTIERUNGSPLAN_MISSION_SAP.md) · [NATO UI](../triton-ui/docs/UI_OVERVIEW.md) · [Ontology / Business Rules](./ONTOLOGY_BUSINESS_RULES.md)
+
+## 1. Executive Summary
+
+Triton betreibt heute ein **gemeinsames Lakehouse** (`iceberg.defense`: AIS, Flotten, STANAG-Surveillance, Buoys, LiDAR-Metadaten, NBA) mit **einheitlichem Lesezugriff** über Trino/Impala und die **triton-ui**-API — **ohne** MLS, Releasability, Mission Caveats oder DQ-Gates auf Plattformebene.
+
+Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherheit (DCS)** gemäß NATO-DCS-Konzept:
+
+1. **Ingress/Egress** — STANAG 4778 an der Datenkante (NiFi), Extraktion 4774 + DQ in Spalten und Atlas-Tags.  
+2. **Governance** — Vier Atlas-Classifications (`NATO_CLASSIFICATION`, `NATO_RELEASABILITY`, `NATO_MISSION`, `NATO_DATA_QUALITY`) inkl. Lineage-Propagation.  
+3. **Enforcement** — Ranger Tag-Policies (Deny-First, High-Water-Mark), Row-Level Filter und Column Masking über **cm_trino**, **cm_hive** und **Spark Native FGAC**; RAZ für direkten Object-Storage.
+
+**Leitprinzip:** Policies werden **einmal in Ranger** definiert und **an jeder Engine** durchgesetzt. Die **triton-ui** konsumiert Trino **mit Endnutzer-Identität** (kein technischer Superuser für Lagebild), damit Masking und RLS nicht umgangen werden.
+
+---
+
+## 2. Ist-Zustand Triton (Relevant für DCS)
+
+| Schicht | Komponente | Pfad / Artefakt | DCS-Lücke |
+| :---- | :---- | :---- | :---- |
+| Ingest | NiFi Python / Flows | `nifi-processors/`, `nifi-flow/proj_triton*` | Keine 4778-Prüfung; keine normalisierten Sicherheits-Spalten |
+| Lakehouse | Iceberg `defense` | `cdw-analyse/create_db_tables_*.sql`, `sql/nba_schema_*.sql` | Keine MLS-Spalten für Row-Filter; volle Lat/Lon in AIS |
+| Streaming | Flink CSA | `csa-flink/` | Keine Tag-Übernahme in abgeleitete Tabellen |
+| Konsum | triton-ui API | `triton-ui/server/queries.js` | JDBC oft als Service-Account → Ranger sieht einen Nutzer |
+| Konsum | CDV | `cdv/` | Dataset-scoped, keine Atlas-Tags |
+| UC2 | NBA Pipeline | `cai-workbench/next-best-action/` | DQ-Scores UI-seitig; kein `qualityTier` vs C2-Gate in Ranger |
+| Semantik | Ontology | `ontology/`, `cai-workbench/.../baltic_ontology.json` | Kein Mapping auf Atlas-Classifications |
+
+---
+
+## 3. Zielarchitektur (Drei Zonen — Triton-Mapping)
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ZONE 1 — INGRESS / EGRESS (NiFi + optional API-Proxy)                        │
+│  • ValidateResourceBundle (STANAG 4778 / SPIF) — neuer Processor oder Java-NAR │
+│  • Parse 4774 → FlowFile-Attrs + Iceberg-Spalten (Row-Level-Felder)         │
+│  • DQ: admiraltyCode, qualityTier, validationStatus (STANAG 2591 / NCMS)      │
+│  • Atlas REST: classify entity (table/column) nach erfolgreichem Load         │
+│  • Quarantine: defense_staging.* → Promote nach defense.* nur mit Pflicht-Tags │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      v
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ZONE 2 — ATLAS (Cloudera SDX)                                                │
+│  • Typedefs: NATO_* Classifications (wie NATO-DCS-Doc §4.1)                 │
+│  • Tags auf iceberg.defense.<table> + sensitive columns                       │
+│  • Lineage: NiFi → Iceberg, Flink → Iceberg, Trino CTAS → propagateTags       │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                      │ Ranger TagSync (Kafka)
+                                      v
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ZONE 3 — RANGER (cm_trino, cm_hive, Spark FGAC, RAZ)                         │
+│  • User attrs: natoNationality, natoClearanceLevel, natoMissions,            │
+│    natoMinDqTier, natoAssignedRegion (IdP UserSync oder Role Retriever)      │
+│  • Deny-First Tag Policies: Clearance, Releasability, Mission, DQ             │
+│  • Row-Level Filter auf gemischten MLS-Tabellen                               │
+│  • Column Masking: Koordinaten, ELINT, Roh-Sensor bei Clearance/DQ-Mismatch    │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 3.1 Schema-Erweiterung: Staging vs Produktion
+
+| Katalog / Schema | Zweck | Default-Zugriff |
+| :---- | :---- | :---- |
+| `iceberg.defense_staging` | Neue/partielle Loads, CTAS-Intermediate | **Deny all** (nur Ingest-Service) |
+| `iceberg.defense` | Freigegebene operative Tabellen | Analysten nach Ranger-Policies |
+
+Promotion-Job (NiFi oder CML): `INSERT INTO defense.<t> SELECT … FROM defense_staging.<t>` nur wenn Atlas-API meldet: Pflicht-Classifications auf Tabelle **und** kritischen Spalten gesetzt.
+
+---
+
+## 4. Kritische Tabellen und Tag-Defaults (Triton)
+
+### 4.1 Tabellen mit MLS-Relevanz
+
+| Tabelle | Inhalt | Tabellen-Tag (Initial) | Spalten-Gruppen (Column-Group ABAC) |
+| :---- | :---- | :---- | :---- |
+| `ais_events_ice` | Zivil/militärisch AIS | `NC`, `REL NATO,DEU,…`, Mission Übung | `latitude`, `longitude` + `mmsi` + `event_timestamp` + `speed` + `course` |
+| `rus_naval_fleet_positions` | Synthetische Rot-Flotte | `NS`, nationale REL enger | Wie AIS |
+| `maritime_surveillance_reports` | STANAG-ähnliche Lage | `NC`–`NS` je Simulator-Label | POSITION-Felder + Berichtstext |
+| `nba_incidents` | HITL-Fälle | dynamisch pro Incident | `decision_record_json`, Koordinaten aus Alert |
+| `nba_coa_runs` | COA-Matrix | ≥ Incident-Level | Sim-Parameter mit präziser Geo |
+| `lidar_simulation_metadata` | LAS-Metadaten | `NR`–`NC` | Footprint / Koordinaten |
+| `bojen_*` / Sensor | MAD-Bojen | `NR`, `DQ=2` | `geo_position_lat`, `geo_position_lon` |
+| `sanctioned_vessels` | Sanktionslisten | `NR`, `REL NATO` | weniger Geo-sensitiv |
+
+### 4.2 Row-Level-Spalten (denormalisiert für Ranger RLS)
+
+Für gemischte MLS in **einer** Iceberg-Tabelle (NATO-DCS §6.4) additive Spalten — befüllt beim Ingest aus 4774/DQ:
+
+| Spalte | Typ (Trino/Iceberg) | Quelle |
+| :---- | :---- | :---- |
+| `row_classification_level` | `integer` | `NATO_CLASSIFICATION.classificationLevel` (0–4) |
+| `row_releasable_to` | `varchar` | kommagetrennte STANAG-1059-Codes |
+| `row_mission_code` | `varchar` | `NATO_MISSION.missionCode` oder NULL |
+| `row_quality_tier` | `integer` | `NATO_DATA_QUALITY.qualityTier` (1–3) |
+| `row_binding_valid` | `boolean` | Ergebnis 4778 an der Ingress-Kante |
+| `row_admiralty_code` | `varchar` | z. B. `B2` |
+
+**Indexierung:** Trino/Iceberg Hidden Partition oder Sortierung auf `row_mission_code`, `row_classification_level` wo Abfragen häufig filtern (Lagebild-Zeitfenster).
+
+DDL-Lieferort (geplant): `cdw-analyse/sql/dcs_row_security_columns.sql`.
+
+### 4.3 Deduction / Inferenzschutz (Geo)
+
+Umsetzung **ausschließlich über Ranger Column Masking** (NATO-DCS §7), nicht über clientseitiges Runden:
+
+| Situation | Masking-Strategie |
+| :---- | :---- |
+| Clearance &lt; Spalten-`classificationLevel` | `Nullify` auf Lat/Lon (und korrelierende Telemetrie in derselben Column-Group) |
+| `qualityTier` &lt; `natoMinDqTier` des Nutzers | `Nullify` oder Custom UDF **Koordinaten auf 0,1°** (nur wenn Policy explizit „deduct“ statt „hide“ verlangt) |
+| Hash-Masking auf STANAG-1059-Codes | **Verboten** (Rainbow-Risiko) → `Nullify` oder gesalzene UDF |
+
+**Column-Group:** In Atlas dieselben `NATO_CLASSIFICATION` / `NATO_DATA_QUALITY`-Tags auf `latitude`, `longitude`, `speed`, `course`, `event_timestamp`, `mmsi` der gleichen Entität — verhindert Triangulation nach Nullify nur einer Spalte.
+
+---
+
+## 5. Identität und Benutzerattribute
+
+### 5.1 Produktion (empfohlen)
+
+Ranger UserSync aus IdP (`ranger.usersync.ldap.user.otherattributes`):
+
+`natoNationality`, `natoClearanceLevel`, `natoMissions`, `natoMinDqTier`, `natoAssignedRegion`
+
+Mapping STANAG 1059: `DEU`, `SWE`, `DNK`, … — konsistent mit `Releasable To` in Labels.
+
+### 5.2 Demo / Lab (Triton Showcase)
+
+Ranger **Role Retriever** (`RangerMultiSourceUserStoreRetriever`, Ranger ≥ 2.8.0):
+
+| Ranger-Rolle | Attribut | Demo-Persona |
+| :---- | :---- | :---- |
+| `natoNationality.DEU` | `natoNationality=DEU` | Vollanalyst DEU |
+| `natoNationality.SWE` | `natoNationality=SWE` | Koalitionspartner |
+| `natoClearanceLevel.3` | Clearance NS | |
+| `natoMinDqTier.2` | sieht ab CORRELATED | C2-Lagebild |
+| `natoMissions.TRITON-BALTIC-26` | Übungs-Caveat | analog `nba-decision-record-sample` |
+
+**Vier-Augen:** Rollen `natoClearanceLevel.*` nur über Sicherheitsprozess — im Repo nur Dokumentation + Lab-Rollen.
+
+### 5.3 triton-ui
+
+| Heute | Ziel |
+| :---- | :---- |
+| `TRINO_USER` / Passwort technisch | **OIDC/LDAP-Delegation**: Trino JDBC mit **Endnutzer** + Passwort/Token; oder Trino **impersonation** mit Ranger-Audit |
+| Keine Attributübergabe | Session → gleiche Identität wie Ranger UserSync |
+
+Akzeptanz: Gleiche SQL-Abfrage als `DEU`-Analyst vs `SWE`-Partner liefert **unterschiedliche** Zeilenanzahl und **maskierte** Koordinaten — ohne UI-Code-Änderung außer Auth.
+
+---
+
+## 6. Ranger-Policies (Implementierungsartefakte)
+
+### 6.1 Service-Definitionen
+
+| Service | Triton-Nutzung |
+| :---- | :---- |
+| `cm_trino` | triton-ui, CDV (Trino), CML JDBC, NBA-Pipeline |
+| `cm_hive` | Legacy Impala/CDV-Fallback |
+| Spark FGAC | CML Spark / große Materialisierungen `nba_schema_phase6_*` |
+| `cm_tag` | Alle Tag-Based Deny/Mask Policies |
+| RAZ | Block direkter S3/HDFS auf Iceberg-Pfad ohne Engine |
+
+### 6.2 Policy-Paket (Export unter Repo)
+
+Geplante Vorlagen (manuell in Ranger importieren oder über Ranger REST in CI):
+
+`cdw-analyse/ranger/policies/`
+
+| Datei | Inhalt |
+| :---- | :---- |
+| `tag_deny_classification.json` | NATO-DCS Beispiel §6.2 — Clearance Deny |
+| `tag_deny_releasability.json` | STANAG 1059 Schnittmenge + Region |
+| `tag_deny_mission.json` | Mission Caveat |
+| `tag_deny_data_quality.json` | `qualityTier` vs `natoMinDqTier` |
+| `mask_classification_coordinates.json` | `ctx.tagAttr` + `Math.max` High-Water-Mark |
+| `row_filter_maritime_tracks.sql` | Parameter `USER.nato*` für `ais_events_ice` |
+
+Policy-Namen mit Präfix `01_`, `02_` für lexikographische Masking-Priorität (NATO-DCS §6.3).
+
+### 6.3 High-Water-Mark bei Joins
+
+NBA-Pipeline und Lagebild-SQL, die AIS mit Outliers/ELINT joinen:
+
+- Atlas-Lineage muss Tags auf Ergebnis-Spalten vererben (`propagateTags`).  
+- Ranger evaluiert **jedes** anliegende `NATO_CLASSIFICATION`-Tag → Deny-First verhindert „schwächstes Tag gewinnt“.
+
+Testfall (Pflicht): `SELECT` mit Join `ais_events_ice` + hochklassifizierte Spalte → Partner ohne Clearance sieht **keine** partiellen Leaks.
+
+---
+
+## 7. Ingress: NiFi und STANAG-Simulatoren
+
+### 7.1 Bestehende Bausteine
+
+| Modul | Nutzung für DCS |
+| :---- | :---- |
+| `STANAGSimulator.py` / `stanag_message_engine.py` | Erweiterung: 4774-Label-Fragment im FlowFile |
+| `proj_triton` Surveillance Report | AttributesToJSON → später Label + 4778-Signatur (Demo: Stub-Validator) |
+| Iceberg Writer | Ziel `defense_staging` → Promotion |
+
+### 7.2 Neue / erweiterte Processors (Backlog)
+
+1. **`Stanag4774Extract`**: XML/JSON Label → Attributes `dcs.classificationLevel`, `dcs.releasableTo`, `dcs.missionCode`.  
+2. **`Stanag4778Verify`**: binding_valid; bei Fail Route to `quarantine` Relationship.  
+3. **`AtlasClassifyEntity`**: Nach erfolgreichem PutIceberg REST `POST .../entity/classifications`.  
+4. **`DcsPromoteToProd`**: Prüft Atlas, kopiert nach `defense.*`.
+
+Lab-Modus: Signaturprüfung mit Testkeystore; Produktion: HSM / nationale PKI-Anbindung (außerhalb Repo).
+
+### 7.3 DQ beim Ingest
+
+| Quelle | `qualityTier` | `admiraltyCode` |
+| :---- | :---- | :---- |
+| NiFi Simulator | 1 `RAW_UNVERIFIED` | `D4` / `F6` |
+| Flink Outlier (korreliert) | 2 `CORRELATED` | `B3` |
+| NBA HITL approve + zweite Quelle | 3 `VERIFIED_GOLD` | `A1` |
+
+NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 nur nach HITL-Workflow (bestehendes `approved_coa_id` als Gate).
+
+---
+
+## 8. Konsumenten: UI, CDV, NBA, Agenten
+
+| Konsument | DCS-Maßnahme |
+| :---- | :---- |
+| **Lagebild** (`triton-ui`) | Endnutzer-Trino; `hide-inaccessible-columns=true` in Trino-Session |
+| **NBA HITL** | Incidents mit `row_*`; COA-Approve nur wenn `row_binding_valid` und DQ ≥ Schwelle |
+| **CDV** | Connection als **personalisiertes** CDP-Konto; keine geteilten Admin-Creds |
+| **CML / CrewAI** | Spark FGAC für Materialize-Jobs; Agents nur `natoMinDqTier` ≥ konfiguriert |
+| **Egress** (SITREP PDF, Semantica) | Export-Service neu: 4778-Encapsulated Bundle; filtert vor Export wie Ranger |
+
+**Agenten-Tab:** Kein Bypass — Tools (`mcp iceberg query`) mit **gleicher** Ranger-identität; keine Roh-AIS in LLM ohne DQ/Clearance (bestehendes Gate aus Phase 8 verschärfen).
+
+---
+
+## 9. Phasenplan (Implementierung)
+
+### Phase DCS-0 — Foundation (1 Sprint, rein dokumentarisch + Lab-Checkliste)
+
+| # | Arbeitspaket | Deliverable |
+| :-- | :---- | :---- |
+| 0.1 | CDP-Versionen prüfen (Ranger 2.8+, Trino Atlas-Plugin, Spark FGAC) | `docs/DCS_PLATFORM_PREREQUISITES.md` (Kurzcheck) |
+| 0.2 | Inventar `iceberg.defense` Tabellen → DCS-Kritikalität | Abschnitt 4 dieses Dokuments (pflegen) |
+| 0.3 | Service-Accounts inventarisieren (NiFi, UI, CML) | Tabelle „technical vs human“ |
+
+### Phase DCS-1 — Atlas-Taxonomie & Staging (2 Sprints)
+
+| # | Arbeitspaket | Deliverable |
+| :-- | :---- | :---- |
+| 1.1 | Atlas typedef REST (NATO_* Classifications) | `cdw-analyse/atlas/nato_dcs_typedefs.json` |
+| 1.2 | Schema `defense_staging` + Promotion-Prozess | DDL + Runbook |
+| 1.3 | DDL Row-Level-Spalten auf `ais_events_ice`, `nba_incidents` | `sql/dcs_row_security_columns.sql` |
+| 1.4 | Manuell: Tags auf 2 Pilot-Tabellen in Lab-Atlas | Testreport |
+
+### Phase DCS-2 — Ranger Policies & Identität (2–3 Sprints)
+
+| # | Arbeitspaket | Deliverable |
+| :-- | :---- | :---- |
+| 2.1 | UserSync oder Role Retriever Demo-Rollen | Ranger-Screenshot + Export JSON |
+| 2.2 | Deny-Policies Clearance, REL, Mission, DQ | `cdw-analyse/ranger/policies/*` |
+| 2.3 | Row-Level Filter + Coordinate Masking Pilot | SQL + Mask auf `latitude`/`longitude` |
+| 2.4 | Trino-Regression: DEU vs SWE vs C2-Persona | `cdw-analyse/sql/dcs_policy_regression.sql` |
+
+### Phase DCS-3 — Ingress 4774/4778 (2 Sprints)
+
+| # | Arbeitspaket | Deliverable |
+| :-- | :---- | :---- |
+| 3.1 | NiFi 4774-Extract + Spaltenbefüllung | Processor + Flow-Änderung `proj_triton` |
+| 3.2 | 4778 Verify (Lab-Stub) + Quarantine-Queue | Topic oder Tabelle `defense_quarantine` |
+| 3.3 | Atlas classify nach Load | Automatisierung |
+
+### Phase DCS-4 — Konsumenten-Härtung (2 Sprints)
+
+| # | Arbeitspaket | Deliverable |
+| :-- | :---- | :---- |
+| 4.1 | triton-ui: Endnutzer-Trino-Auth | Env-Doku + Code in `triton-ui/server/trino*.js` |
+| 4.2 | NBA: `row_binding_valid` / DQ in Gates | `scoring.py`, `alert_detector.py` |
+| 4.3 | Flink/Iceberg-Sinks: Tags/Spalten in abgeleiteten Tabellen | CSA-Job-Review |
+| 4.4 | Egress-SITREP: Vorfilter | `situation-awareness` Pipeline |
+
+### Phase DCS-5 — Produktion & Audit (laufend)
+
+Checkliste aus NATO-DCS §9 (STANAG-4778-Boundary, Staging→Prod, Deny-First, Multi-Engine-Tests, RAZ).
+
+---
+
+## 10. Abnahmescenario (drei Rollen — Triton-Daten)
+
+Abfrage (vereinfacht):
+
+```sql
+SELECT mmsi, latitude, longitude, row_admiralty_code, elint_placeholder
+FROM iceberg.defense.ais_events_ice
+WHERE row_mission_code = 'TRITON-BALTIC-26';
+```
+
+| Persona | Attribute | Erwartung |
+| :---- | :---- | :---- |
+| **Analyst DEU** | Clr 3, Mission TRITON-BALTIC-26, MinDq 1 | Zeilen mit REL DEU/NATO; Koordinaten Klartext; Roh-ELINT sichtbar wenn Spalte NS und User NS |
+| **Partner SWE** | Clr 3, MinDq 2 | Keine Zeilen mit REL nur DEU; ELINT `NULL`; Koordinaten nur wenn DQ≥2 und REL SWE/NATO |
+| **C2 NOR** | Clr 2, MinDq 3 | Nur Gold-Tracks; Koordinaten nur bei `row_quality_tier=3` und ≤ NC |
+
+Automatisierung: `dcs_policy_regression.sql` mit festen Testidentitäten (Trino impersonation oder Service-Tests in CDP).
+
+---
+
+## 11. Risiken und Mitigation
+
+| Risiko | Mitigation |
+| :---- | :---- |
+| Zero-Day zwischen CREATE TABLE und TagSync | Staging + Promotion (§3.1) |
+| UI umgeht Ranger mit Admin-JDBC | Phase DCS-4.1 Pflicht; RAZ auf Bucket |
+| Inferenz über Telemetrie | Column-Group ABAC (§4.3) |
+| Simulatoren ohne echte 4778-Signatur | Lab `binding_valid=true` nur in `defense_staging`; Prod-Gate |
+| CDP 7.3.1 ohne MultiSourceUserStoreRetriever | Fallback `RangerAdminUserStoreRetriever` (NATO-DCS §5.2) |
+| Policy-Drift Trino vs Impala | Zentrale Exporte + gleiche `row_*`-Spalten |
+
+---
+
+## 12. Nächste konkrete Repository-Schritte
+
+1. `cdw-analyse/sql/dcs_row_security_columns.sql` — additive Spalten (kein Breaking Change).  
+2. `cdw-analyse/atlas/nato_dcs_typedefs.json` — 1:1 aus NATO-DCS-Doc §4.1.  
+3. `cdw-analyse/ranger/policies/` — JSON-Vorlagen Deny + Mask.  
+4. `cdw-analyse/sql/dcs_policy_regression.sql` — Abnahme-Queries.  
+5. `triton-ui/README.md` — Verweis auf Endnutzer-Trino für DCS.
+
+**Bewusst nicht im Scope dieses Plans:** Cross-Domain-Guards außerhalb CDP, nationales SPIF-Management, HSM-Betrieb — nur Schnittstellenbeschreibung Ingress/Egress.
+
+---
+
+## 13. Referenzen
+
+| Thema | Referenz |
+| :---- | :---- |
+| NATO-DCS-Zielbild | Upload: `NATO_DCS_Architektur-_und_Implementierungskonzept_792f.md` |
+| Triton-Architektur | [README.md](../README.md) |
+| STANAG-Sim ingest | `nifi-processors/STANAGSimulator.py` |
+| NBA Persistenz | `cdw-analyse/sql/nba_schema_*.sql` |
