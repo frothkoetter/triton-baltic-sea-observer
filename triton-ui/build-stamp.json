@@ -1,6 +1,6 @@
 {
   "version": "0.2.4",
-  "build": "0.2.41-lagebild-outliers-link",
+  "build": "0.2.42-analysen-data-quality",
   "features": {
     "dataModeFooterToggle": true,
     "agentConsole": true,

@@ -370,13 +370,15 @@ export function LagebildPage({ filters }: Props) {
             </div>
           );
         })}
-        <div
-          className="kpi kpi-dq"
+        <button
+          type="button"
+          className="kpi kpi-dq kpi--link"
           title={
             dq?.profiles?.uc1?.contract_id
-              ? `Data contract ${dq.profiles.uc1.contract_id} · CML DQ (${dq.source ?? "—"})`
-              : "Data-Contract Quality Score (UC1/UC2)"
+              ? `Data contract ${dq.profiles.uc1.contract_id} · CML DQ (${dq.source ?? "—"}) — Klick: analysen/data-quality`
+              : "Data-Contract Quality Score (UC1/UC2) — Klick: analysen/data-quality"
           }
+          onClick={() => setAppHash("analysen/data-quality")}
         >
           <div className={`kpi-value ${dqScoreClass(dq?.overallScore)}`}>
             {dq?.overallScore != null ? `${Math.round(dq.overallScore)}%` : "—"}
@@ -386,7 +388,7 @@ export function LagebildPage({ filters }: Props) {
             UC1 {dq?.profiles?.uc1?.score != null ? `${dq.profiles.uc1.score}%` : "—"} · UC2{" "}
             {dq?.profiles?.uc2?.score != null ? `${dq.profiles.uc2.score}%` : "—"}
           </div>
-        </div>
+        </button>
       </div>
       {kpis?.source ? (
         <p className="kpi-source-line mono" title="Datenquelle der KPI-Abfragen">

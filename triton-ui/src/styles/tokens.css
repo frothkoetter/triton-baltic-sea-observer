@@ -358,6 +358,37 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+.analyses-dq-summary {
+  max-width: 360px;
+  margin-bottom: 8px;
+}
+
+.analyses-dq-grid {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.dq-profile-card .dq-score-value {
+  margin-top: 8px;
+}
+
+.dq-checks-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.dq-checks-table th,
+.dq-checks-table td {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dq-checks-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
 .dq-score-sub {
   font-size: 11px;
   color: var(--text-muted);

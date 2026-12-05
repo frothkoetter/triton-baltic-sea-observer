@@ -34,12 +34,16 @@ import {
   RED_FLEET_STAMMDATEN,
 } from "../lib/fleet-labels";
 import { setAppHash } from "../lib/app-nav-hash";
+import { DataQualityScore } from "../components/DataQualityScore";
+import { DataQualityProfileCard } from "../components/DataQualityProfileCard";
+import type { DataQualitySummary } from "../lib/dq-score";
 
 const TABS = [
   { id: "fleet", label: BLUE_FLEET_LABEL },
   { id: "rus", label: RED_FLEET_LABEL },
   { id: "ais", label: "AIS" },
   { id: "outliers", label: "AIS Outliers" },
+  { id: "data-quality", label: "Data Quality" },
   { id: "sanctions", label: "Sanctions" },
   { id: "buoys", label: "Buoys" },
   { id: "restricted", label: "Restricted Areas" },
@@ -300,6 +304,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
   const [rusFleetAnalytics, setRusFleetAnalytics] = useState<RusFleetAnalyticsPayload | null>(null);
   const [rusFleetRegistry, setRusFleetRegistry] = useState<QueryResult | null>(null);
   const [outlierAnalytics, setOutlierAnalytics] = useState<VesselOutlierAnalyticsPayload | null>(null);
+  const [dataQuality, setDataQuality] = useState<DataQualitySummary | null>(null);
 
   const filterQs = aisAnalyticsQuery(filters);
 
@@ -356,6 +361,12 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
         label: "AIS outlier analytics",
         run: () => fetchJson<VesselOutlierAnalyticsPayload>("/api/analyses/vessel-outlier-analytics"),
         apply: (r) => setOutlierAnalytics(r as VesselOutlierAnalyticsPayload),
+      },
+      {
+        key: "data-quality",
+        label: "Data contract quality",
+        run: () => fetchJson<DataQualitySummary>("/api/data-quality"),
+        apply: (r) => setDataQuality(r as DataQualitySummary),
       },
       {
         key: "sanctioned-analytics",
@@ -843,6 +854,48 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             <h2 className="panel-title">Top-MMSI — Detail</h2>
             <DataTable columns={op?.topMmsi?.columns ?? []} rows={op?.topMmsi?.rows ?? []} />
           </section>
+        </div>
+      )}
+
+      {tab === "data-quality" && (
+        <div className="analyses-data-quality">
+          <p className="kpi-source-line mono" style={{ marginTop: 0 }}>
+            Data-Contract-Qualität (UC1 Lagebild / UC2 NBA) — Artefakte aus{" "}
+            <code>cai-workbench/data-contract-dq</code> (
+            <code>cml_job.py</code>, Cron siehe{" "}
+            <code>cai-workbench/CML_UC_JOBS_SETUP.md</code>). Quelle: {dataQuality?.source ?? "…"}
+            {dataQuality?.demoMode ? ` — Demo (${dataQuality.sampleReason ?? "bundled"})` : ""}
+            {dataQuality?.artifactsDir ? (
+              <>
+                {" "}
+                · <span className="mono">{dataQuality.artifactsDir}</span>
+              </>
+            ) : null}
+          </p>
+          <div className="analyses-dq-summary">
+            <DataQualityScore summary={dataQuality} />
+          </div>
+          <div className="analyses-grid analyses-dq-grid">
+            <DataQualityProfileCard
+              title="UC1 — Lagebild"
+              subtitle="dp-lagebild-unified · lagebild, vessel_outliers"
+              profile={dataQuality?.profiles?.uc1}
+            />
+            <DataQualityProfileCard
+              title="UC2 — NBA / HITL"
+              subtitle="Next Best Action data product · COA / incidents gate"
+              profile={dataQuality?.profiles?.uc2}
+            />
+          </div>
+          {!dataQuality?.passed && dataQuality && !dataQuality.demoMode ? (
+            <section className="panel" style={{ marginTop: 8 }}>
+              <h2 className="panel-title">Contract gate</h2>
+              <p className="panel-subtitle">
+                UC1/UC2-Stünde können UC-Pipelines blockieren (<code>DQ_CONTRACT_GATE</code> in situation-awareness /
+                next-best-action).
+              </p>
+            </section>
+          ) : null}
         </div>
       )}
 
