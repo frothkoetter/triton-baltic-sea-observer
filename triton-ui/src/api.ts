@@ -27,7 +27,21 @@ export async function fetchJson<T>(path: string, init?: RequestInit): Promise<T>
   const headers = new Headers(init?.headers);
   headers.set("X-Triton-Data-Mode", mode);
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
-  return res.json() as Promise<T>;
+  const text = await res.text();
+  if (!text.trim()) {
+    throw new Error(
+      res.ok
+        ? `Empty response from ${path}`
+        : `HTTP ${res.status} ${res.statusText} from ${path} (empty body)`,
+    );
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch (e) {
+    throw new Error(
+      `Invalid JSON from ${path} (HTTP ${res.status}): ${text.slice(0, 120)}${text.length > 120 ? "…" : ""}`,
+    );
+  }
 }
 
 export async function setServerDataMode(mode: "live" | "sample" | "auto") {

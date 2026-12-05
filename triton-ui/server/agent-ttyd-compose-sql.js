@@ -54,7 +54,14 @@ export function parseQuerySlots(text, thresholds = {}) {
     unit_search: extractNavalUnitSearchTerm(text),
     lagebild: /\blagebild\b|\bsituation\s*picture\b/.test(hay),
     gps_jamming: /\bgps\b|\bjamming\b|\bew\b|\bnic\b/.test(hay),
-    area_violation: /\barea\b|\bbornholm\b|\bviolation\b|\beintritt\b|\bverletz/.test(hay),
+    area_violation:
+      /\barea\b|\bbornholm\b|\bviolation\b|\beintritt\b|\bverletz|\buberwachungsgebiet|\bbeobachtungsgebiet|\bobservation\s*area|\bsurveillance\s*area/.test(
+        hay,
+      ),
+    surveillance_areas_only:
+      /\buberwachungsgebiet|\bbeobachtungsgebiet/.test(hay) &&
+      !/\bverletz|\bviolation|\beintritt\b/.test(hay),
+    lookback_hours: null,
     sanctioned: /\bsanction\b|\bsanktion/.test(hay),
   };
 
@@ -74,6 +81,10 @@ export function parseQuerySlots(text, thresholds = {}) {
   if (mOnly && !km) slots.radius_m = Number(mOnly[1]);
 
   if (/\banzahl\b|\bcount\b|\bwie viele\b|\bhow many\b/.test(hay)) slots.output = "count";
+
+  const hours = hay.match(/(\d+)\s*(?:stunden|hours|h)\b/);
+  if (/\b(letzte[n]?\s+)?24\s*(?:stunden|hours|h)\b/.test(hay)) slots.lookback_hours = 24;
+  else if (hours) slots.lookback_hours = Number(hours[1]);
 
   if (/\bzivil|\bcivilian\b|\bmerchant\b|\bhandel/.test(hay)) slots.vessel_segment = "civilian";
   else if (/\bfish|\bfisch/.test(hay)) slots.vessel_segment = "fishing";
@@ -160,6 +171,15 @@ export function enrichMappingPlan(basePlan, classIds, slots, bundle) {
       on: "area_id",
       source: "defense_business_rules.yaml",
     });
+    const lookbackH =
+      slots.lookback_hours ??
+      (bundle.thresholds.area_violation_lookback_days
+        ? bundle.thresholds.area_violation_lookback_days * 24
+        : 168);
+    filters.push({ key: "area_violation_lookback_hours", value: lookbackH });
+  }
+  if (classSet.has("SurveillanceArea") && slots.surveillance_areas_only) {
+    tables.add("observation_areas");
   }
   if (classSet.has("SanctionedMaritimePlatform") || slots.sanctioned) {
     tables.add("sanctioned_vessels");
@@ -291,6 +311,50 @@ function composeLagebildHarbourSql(slots, thresholds) {
       LIMIT 40
     `;
   return { ok: true, template_id: "dynamic_lagebild_harbour", sql: sql.trim() };
+}
+
+function areaViolationEventTsExpr(alias = "av") {
+  return `coalesce(
+    try(from_iso8601_timestamp(replace(${alias}.event_timestamp, ' ', 'T'))),
+    try_cast(${alias}.event_timestamp AS timestamp)
+  )`;
+}
+
+function composeAreaViolationSql(slots, thresholds) {
+  const hours =
+    slots.lookback_hours ??
+    (thresholds.area_violation_lookback_days
+      ? thresholds.area_violation_lookback_days * 24
+      : 168);
+  const ts = areaViolationEventTsExpr("av");
+  const sql = `
+      SELECT
+        oa.area_id,
+        oa.area_type,
+        oa.country,
+        oa.tier,
+        av.mmsi,
+        av.transition,
+        av.event_timestamp,
+        ${ts} AS event_ts
+      FROM defense.area_violation av
+      JOIN defense.observation_areas oa ON av.area_id = oa.area_id
+      WHERE ${ts} >= current_timestamp - interval '${hours}' hour
+      ORDER BY ${ts} DESC
+      LIMIT 50
+    `;
+  return { ok: true, template_id: "dynamic_area_violation_surveillance", sql: sql.trim() };
+}
+
+function composeObservationAreasSql() {
+  const sql = `
+      SELECT area_id, area_type, country, tier, source
+      FROM defense.observation_areas
+      WHERE coalesce(tier, 'A') = 'A'
+      ORDER BY country, area_id
+      LIMIT 50
+    `;
+  return { ok: true, template_id: "dynamic_observation_areas", sql: sql.trim() };
 }
 
 function composeGpsJammingSql(thresholds) {
@@ -447,6 +511,12 @@ export function tryComposeDynamicSql({ text, mappingPlan, classIds, slots: slots
 
   let composed = { ok: false, error: "no template matched" };
 
+  const wantsAreaSurveillance =
+    classes.includes("AreaViolationEvent") ||
+    slots.area_violation ||
+    (mappingPlan?.views || []).includes("area_violation") ||
+    (mappingPlan?.joins || []).some((j) => j.id === "violatesArea");
+
   const wantsNavalPosition =
     classes.includes("NavalUnit") ||
     mappingPlan?.example_id === "gq_naval_unit_position" ||
@@ -457,6 +527,14 @@ export function tryComposeDynamicSql({ text, mappingPlan, classIds, slots: slots
 
   if (wantsNavalPosition) {
     composed = composeNavalUnitPositionSql(slots);
+  } else if (wantsAreaSurveillance) {
+    composed = composeAreaViolationSql(slots, bundle.thresholds);
+  } else if (
+    (classes.includes("SurveillanceArea") || slots.surveillance_areas_only) &&
+    !hasPort &&
+    !slots.harbour_name
+  ) {
+    composed = composeObservationAreasSql();
   } else if (hasMaritime && hasPort && slots.harbour_name) {
     composed = composeHarbourProximitySql(slots);
   } else if ((classes.includes("SituationPictureEntry") || slots.lagebild) && slots.harbour_name) {

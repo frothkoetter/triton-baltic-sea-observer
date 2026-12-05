@@ -87,6 +87,10 @@ export function resolveByOntologyClasses(text) {
     scored.push({ class_id: "AreaViolationEvent", score: 4 });
     scored.push({ class_id: "SurveillanceArea", score: 2 });
   }
+  if (/\buberwachungsgebiet|\bbeobachtungsgebiet/.test(hay)) {
+    scored.push({ class_id: "SurveillanceArea", score: 5 });
+    if (/\bverletz/.test(hay)) scored.push({ class_id: "AreaViolationEvent", score: 5 });
+  }
   if (slots.sanctioned) scored.push({ class_id: "SanctionedMaritimePlatform", score: 5 });
 
   const navalHay =

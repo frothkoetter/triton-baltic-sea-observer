@@ -136,14 +136,23 @@
     },
     {
       "id": "gq_area_violation",
-      "prompts": ["AreaEntry", "Bornholm", "area violation", "SurveillanceArea"],
-      "classes": ["AreaViolationEvent", "SurveillanceArea"],
-      "kg_query_id": "ttyd_area_entry_sample",
-      "description_de": "Area enter/exit (area_violation VIEW)"
+      "prompts": [
+        "AreaEntry",
+        "Bornholm",
+        "area violation",
+        "SurveillanceArea",
+        "überwachungsgebiet",
+        "Verletzungen",
+        "24 stunden",
+        "surveillance"
+      ],
+      "classes": ["AreaViolationEvent", "SurveillanceArea", "AISTrackReport"],
+      "kg_query_id": null,
+      "description_de": "Überwachungsgebiete und Area-Violations (area_violation + observation_areas, Zeitfenster aus Frage)"
     },
     {
       "id": "gq_outliers",
-      "prompts": ["outlier", "vessel anomaly", "VesselAnomalyEvent"],
+      "prompts": ["outlier", "vessel anomaly", "VesselAnomalyEvent", "Verteilung", "vessel outlier"],
       "classes": ["VesselAnomalyEvent"],
       "kg_query_id": "kg_outliers_by_type",
       "description_de": "Vessel outlier Verteilung"

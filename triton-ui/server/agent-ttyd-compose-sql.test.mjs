@@ -73,6 +73,27 @@ test("tryComposeDynamicSql naval unit bayern", () => {
   assert.doesNotMatch(out.sql, /\ba\.sog\b/i);
 });
 
+test("surveillance areas and violations 24h dynamic SQL", () => {
+  const text = "überwachungsgebiete und Verletzungen der letzten 24 Stunden";
+  const resolved = resolveOntologyIntent(text);
+  assert.equal(resolved.ok, true);
+  const out = tryComposeDynamicSql({
+    text,
+    mappingPlan: {
+      tables: ["observation_areas"],
+      views: ["area_violation"],
+      joins: [{ id: "violatesArea" }],
+      kdm_classes: resolved.example.classes,
+    },
+    classIds: resolved.example.classes,
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.template_id, "dynamic_area_violation_surveillance");
+  assert.match(out.sql, /area_violation av/i);
+  assert.match(out.sql, /observation_areas oa/i);
+  assert.match(out.sql, /interval '24' hour/i);
+});
+
 test("enrichMappingPlan adds joins and spatial", () => {
   const bundle = loadOntologyBundle();
   const slots = parseQuerySlots("Schiffe nahe Rostock 15 km", bundle.thresholds);
