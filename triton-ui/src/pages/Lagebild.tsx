@@ -17,6 +17,7 @@ import {
   filtersActive,
   type LagebildFilters,
 } from "../lib/lagebild-filters";
+import { setAppHash } from "../lib/app-nav-hash";
 import { LAGEBILD_KPI_DEFS } from "../lib/lagebild-kpis";
 import type { DataQualitySummary } from "../lib/dq-score";
 import { dqScoreClass } from "../lib/dq-score";
@@ -345,17 +346,14 @@ export function LagebildPage({ filters }: Props) {
               : def.detail;
           const valueClass = `kpi-value${def.alert ? " status-alert" : ""}`;
 
-          if (def.key === "nbaIncidents") {
+          if (def.linkHash) {
             return (
               <button
                 key={def.key}
                 type="button"
                 className="kpi kpi--link"
-                title={tooltip}
-                onClick={() => {
-                  window.location.hash = "nba";
-                  window.dispatchEvent(new HashChangeEvent("hashchange"));
-                }}
+                title={`${tooltip} — Klick: ${def.linkHash}`}
+                onClick={() => setAppHash(def.linkHash!)}
               >
                 <div className={valueClass}>{display}</div>
                 <div className="kpi-label">{def.title}</div>

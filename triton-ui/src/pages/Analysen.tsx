@@ -33,6 +33,7 @@ import {
   RED_FLEET_LABEL,
   RED_FLEET_STAMMDATEN,
 } from "../lib/fleet-labels";
+import { setAppHash } from "../lib/app-nav-hash";
 
 const TABS = [
   { id: "fleet", label: BLUE_FLEET_LABEL },
@@ -45,6 +46,15 @@ const TABS = [
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
+
+const TAB_IDS = new Set<TabId>(TABS.map((t) => t.id));
+
+function analysenTabFromHash(): TabId | null {
+  const h = window.location.hash.replace(/^#/, "");
+  if (!h.startsWith("analysen/")) return null;
+  const sub = h.slice("analysen/".length).split("/")[0];
+  return TAB_IDS.has(sub as TabId) ? (sub as TabId) : null;
+}
 
 const CHART_COLORS = ["#4DA3FF", "#8B9CAB", "#3DDC84", "#FFB020", "#E53935", "#FFD54F"];
 
@@ -272,7 +282,7 @@ async function runAnalysenLoadBatch(
 }
 
 export function AnalysenPage({ filters }: AnalysenPageProps) {
-  const [tab, setTab] = useState<TabId>("fleet");
+  const [tab, setTab] = useState<TabId>(() => analysenTabFromHash() ?? "fleet");
   const [loadProgress, setLoadProgress] = useState<AnalysenLoadProgress>({
     active: false,
     steps: [],
@@ -380,6 +390,16 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
     void runAnalysenLoadBatch(gen, loadGen, buildAisJobs(filterQs), setLoadProgress);
   }, [filterQs]);
 
+  useEffect(() => {
+    const syncTabFromHash = () => {
+      const fromHash = analysenTabFromHash();
+      if (fromHash) setTab(fromHash);
+    };
+    syncTabFromHash();
+    window.addEventListener("hashchange", syncTabFromHash);
+    return () => window.removeEventListener("hashchange", syncTabFromHash);
+  }, []);
+
   const p = fleetAnalytics?.panels;
   const bp = buoyAnalytics?.panels;
   const geoClusterRows =
@@ -452,7 +472,10 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             key={t.id}
             type="button"
             className={`nav-btn ${tab === t.id ? "active" : ""}`}
-            onClick={() => setTab(t.id)}
+            onClick={() => {
+              setTab(t.id);
+              setAppHash(`analysen/${t.id}`);
+            }}
           >
             {t.label}
           </button>

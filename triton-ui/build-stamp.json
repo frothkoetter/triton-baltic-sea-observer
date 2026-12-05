@@ -1,6 +1,6 @@
 {
   "version": "0.2.4",
-  "build": "0.2.40-lagebild-legend-overlay",
+  "build": "0.2.41-lagebild-outliers-link",
   "features": {
     "dataModeFooterToggle": true,
     "agentConsole": true,

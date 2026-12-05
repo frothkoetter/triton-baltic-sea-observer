@@ -34,6 +34,7 @@ function zoneFromHash(): Zone {
   if (h === "proximity") return "lagebild";
   if (
     h === "analysen" ||
+    h.startsWith("analysen/") ||
     h === "lidar" ||
     h === "das" ||
     h === "socmint" ||
