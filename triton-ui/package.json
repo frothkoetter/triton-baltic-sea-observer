@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "NODE_ENV=production node server/index.js",
-    "verify:app6-sidc": "node scripts/verify-app6-sidc.mjs"
+    "verify:app6-sidc": "node scripts/verify-app6-sidc.mjs",
+    "verify:app-routing": "node scripts/verify-app-routing.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

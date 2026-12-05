@@ -34,12 +34,17 @@ import {
   RED_FLEET_STAMMDATEN,
 } from "../lib/fleet-labels";
 import { setAppHash } from "../lib/app-nav-hash";
+import {
+  analysenTabFromLocationHash,
+  analysenTabHash,
+  type AnalysenTabId,
+} from "../lib/app-routing";
 import { DataQualityScore } from "../components/DataQualityScore";
 import { DataQualityProfileCard } from "../components/DataQualityProfileCard";
 import type { DataQualitySummary } from "../lib/dq-score";
 import { fetchDataQualitySummary } from "../lib/data-quality-api";
 
-const TABS = [
+const TABS: { id: AnalysenTabId; label: string }[] = [
   { id: "fleet", label: BLUE_FLEET_LABEL },
   { id: "rus", label: RED_FLEET_LABEL },
   { id: "ais", label: "AIS" },
@@ -48,17 +53,12 @@ const TABS = [
   { id: "sanctions", label: "Sanctions" },
   { id: "buoys", label: "Buoys" },
   { id: "restricted", label: "Restricted Areas" },
-] as const;
+];
 
-type TabId = (typeof TABS)[number]["id"];
-
-const TAB_IDS = new Set<TabId>(TABS.map((t) => t.id));
+type TabId = AnalysenTabId;
 
 function analysenTabFromHash(): TabId | null {
-  const h = window.location.hash.replace(/^#/, "");
-  if (!h.startsWith("analysen/")) return null;
-  const sub = h.slice("analysen/".length).split("/")[0];
-  return TAB_IDS.has(sub as TabId) ? (sub as TabId) : null;
+  return analysenTabFromLocationHash(window.location.hash);
 }
 
 const CHART_COLORS = ["#4DA3FF", "#8B9CAB", "#3DDC84", "#FFB020", "#E53935", "#FFD54F"];
@@ -504,7 +504,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             className={`nav-btn ${tab === t.id ? "active" : ""}`}
             onClick={() => {
               setTab(t.id);
-              setAppHash(`analysen/${t.id}`);
+              setAppHash(analysenTabHash(t.id));
             }}
           >
             {t.label}

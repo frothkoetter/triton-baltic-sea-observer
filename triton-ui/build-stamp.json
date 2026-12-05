@@ -1,6 +1,6 @@
 {
   "version": "0.2.4",
-  "build": "0.2.45-analysen-hash-zone-fix",
+  "build": "0.2.46-analysen-routing-verify",
   "features": {
     "dataModeFooterToggle": true,
     "agentConsole": true,
