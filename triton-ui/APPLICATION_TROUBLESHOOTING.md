@@ -107,7 +107,7 @@ Open **Application logs** and check:
 | `cdsw-build.sh failed` | Run build manually in session; fix network/curl |
 | `node not found` | Run `bash cdsw-build.sh` in session |
 | `dist/ missing` | Same |
-| `UI bundle is stale` | Normal after `git pull` — wait for `cdsw-build.sh`, or run it in a Session |
+| `UI bundle is stale` | After `git pull`: app **starts** with existing `dist/`; run `bash cdsw-build.sh` in a Session for fresh UI, or restart Application with `TRITON_FORCE_UI_REBUILD=1` |
 | Footer **`Alerts: 2`** (no **Trino live \| Demo**) | Stale `dist/` from before PR #130 — `bash cdsw-build.sh` or restart with `TRITON_FORCE_UI_REBUILD=1` |
 | Footer shows **`Build 0.2.0-data-mode`** | Stale `dist/` — `bash cdsw-build.sh`; `curl …/api/version` should show `0.2.2-das-preview` |
 | `Cannot find module` | Run `bash cdsw-build.sh` |

@@ -135,13 +135,24 @@ def _ui_bundle_stale() -> bool:
     return False
 
 
-needs_ui_build = (
-    not (ROOT / "node_modules").is_dir()
-    or not (ROOT / "dist" / "index.html").is_file()
-    or _ui_bundle_stale()
-)
+def _should_rebuild_ui_on_start() -> bool:
+    if not (ROOT / "node_modules").is_dir():
+        return True
+    if not (ROOT / "dist" / "index.html").is_file():
+        return True
+    force = os.environ.get("TRITON_FORCE_UI_REBUILD", "").strip().lower()
+    if force in ("1", "true", "yes"):
+        return True
+    if _ui_bundle_stale():
+        print(
+            "WARN: UI bundle stale (src newer than dist/) — application will start with "
+            "existing dist/. Run: bash cdsw-build.sh  (or TRITON_FORCE_UI_REBUILD=1 on restart)",
+            flush=True,
+        )
+    return False
 
-if needs_ui_build:
+
+if _should_rebuild_ui_on_start():
     print("Running cdsw-build.sh …", flush=True)
     try:
         subprocess.check_call(["bash", str(ROOT / "cdsw-build.sh")], timeout=1800)
