@@ -4,6 +4,8 @@ import { SpeechInputButton } from "../components/SpeechInputButton";
 import { TtydKnowledgeGraphPanel } from "../components/TtydKnowledgeGraphPanel";
 import { TtydResultCharts } from "../components/TtydResultCharts";
 import { AgentConsolePage } from "./AgentConsole";
+import { App6SymbologyLegend } from "../components/App6SymbologyLegend";
+import { APP6_PUBLICATION } from "../lib/nato-app6";
 
 type TtydExample = { id: string; description_de?: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; payload?: TtydAskResponse };
@@ -262,7 +264,8 @@ export function DataSemanticChatPage() {
             Agent TTYD — Talk to your Data
           </h1>
           <p className="text-muted" style={{ fontSize: 12, margin: 0 }}>
-            Semantica-Workflow: Ontologie → KG → validiertes SQL → Trino live · Prototyp wie MCP{" "}
+            Semantica-Workflow: Ontologie → KG → validiertes SQL → Trino live · Lagekarten-Symbole:{" "}
+            <span className="mono">{APP6_PUBLICATION.id}</span> ({APP6_PUBLICATION.focusDe}) · Prototyp wie MCP{" "}
             <span className="mono">ontology_mapper → sql_executor → answer_synthesizer</span>
           </p>
         </div>
@@ -336,6 +339,7 @@ export function DataSemanticChatPage() {
               </ul>
             </section>
           ) : null}
+          <App6SymbologyLegend compact />
         </aside>
       </div>
 

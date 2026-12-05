@@ -21,6 +21,7 @@ import { LAGEBILD_KPI_DEFS } from "../lib/lagebild-kpis";
 import type { DataQualitySummary } from "../lib/dq-score";
 import { dqScoreClass } from "../lib/dq-score";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/fleet-labels";
+import { App6SymbologyLegend } from "../components/App6SymbologyLegend";
 import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
 import type { WeatherMapData } from "../lib/nba-weather-map";
 
@@ -446,6 +447,7 @@ export function LagebildPage({ filters }: Props) {
             {mapFullscreen ? "Vollbild beenden" : "Karte Vollbild"}
           </button>
         </div>
+        <App6SymbologyLegend compact className="lagebild-app6-legend" />
         <TacticalMap
           ships={layers.ais ? filteredAis : []}
           areas={areas}

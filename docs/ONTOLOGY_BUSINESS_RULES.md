@@ -38,6 +38,7 @@ Datei: [`nato_terminology_catalog.json`](../cdw-analyse/ontology/nato_terminolog
 | **AAP-42** | Standardisierungsprozess (Vokabular) |
 | **STANAG-3680** | Vereinbarung zu AAP-06 |
 | **AJP-01** | Allied Joint Doctrine (Domain-Terms) |
+| **APP-6** | Allied Procedural Publication — **Militärische Symbole auf Lagekarten** (`App6SymbologyLegend`, `triton-ui/src/lib/nato-app6.ts`) |
 
 API: `GET /api/agents/nato-terminology-catalog` · KG-Knoten `StandardPublication`, `TerminologyDatabase`.
 

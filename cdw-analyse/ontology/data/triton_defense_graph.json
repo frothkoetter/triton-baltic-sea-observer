@@ -1,5 +1,5 @@
 {
-  "graph_id": "a128bd5b-d41d-44d5-9db6-7323dabc9da8",
+  "graph_id": "7cbaebe0-a813-45df-b221-075207e89d6a",
   "nodes": [
     {
       "id": "https://w3id.org/triton/baltic-sea-observer/defense#",
@@ -1065,6 +1065,17 @@
       }
     },
     {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/APP-6",
+      "type": "StandardPublication",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/APP-6",
+        "label": "APP-6: NATO Joint Military Symbology",
+        "content": "Allied Procedural Publication — standardized military symbols for situation maps and operational graphics (UI: Lagebild / TTYD legend).",
+        "publication_type": "APP",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
       "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
       "type": "TerminologyDatabase",
       "properties": {
@@ -1149,6 +1160,17 @@
         "label": "Denmark (DNK)",
         "content": "",
         "publication_id": "STANAG-1059",
+        "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/MilitaryMapSymbology",
+      "type": "NATOGlossaryTerm",
+      "properties": {
+        "uri": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/MilitaryMapSymbology",
+        "label": "Military symbols on situation maps",
+        "content": "NATO APP-6 joint military symbology for operational graphics on situation maps (training paraphrase; simplified UI legend).",
+        "publication_id": "APP-6",
         "source": "nato_terminology_catalog.json"
       }
     }
@@ -2370,6 +2392,13 @@
       "properties": {}
     },
     {
+      "id": "pubInTermRoot:APP-6",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/APP-6",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Root",
+      "type": "cataloguedUnder",
+      "properties": {}
+    },
+    {
       "id": "pubImplements:AAP-06:STANAG-3680",
       "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-06",
       "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/STANAG-3680",
@@ -2408,6 +2437,13 @@
       "id": "dbIndexesPub:NATOTerm:AAP-42",
       "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
       "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/AAP-42",
+      "type": "indexesPublication",
+      "properties": {}
+    },
+    {
+      "id": "dbIndexesPub:NATOTerm:APP-6",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Catalog/NATOTerm",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/APP-6",
       "type": "indexesPublication",
       "properties": {}
     },
@@ -2571,6 +2607,34 @@
       "id": "domainMapsKdm:GeoEntityDNK:SurveillanceArea",
       "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/GeoEntityDNK",
       "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SurveillanceArea",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainTermPub:MilitaryMapSymbology",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/MilitaryMapSymbology",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#Publication/APP-6",
+      "type": "definedInPublication",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:MilitaryMapSymbology:SituationPictureEntry",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/MilitaryMapSymbology",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#SituationPictureEntry",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:MilitaryMapSymbology:NavalUnit",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/MilitaryMapSymbology",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#NavalUnit",
+      "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "domainMapsKdm:MilitaryMapSymbology:MaritimePlatform",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/MilitaryMapSymbology",
+      "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#MaritimePlatform",
       "type": "mapsToKdmClass",
       "properties": {}
     }

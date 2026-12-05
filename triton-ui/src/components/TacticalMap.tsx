@@ -12,6 +12,7 @@ import { DwdIconWeatherOverlay } from "./DwdIconWeatherOverlay";
 import { GpsJammerGeohashLayer } from "./GpsJammerGeohashLayer";
 import { MapInvalidateSize } from "./MapInvalidateSize";
 import type { WeatherMapData } from "../lib/nba-weather-map";
+import { APP6_PUBLICATION } from "../lib/nato-app6";
 
 export type ObservationArea = {
   area_id: string;
@@ -150,6 +151,9 @@ export function TacticalMap({
           ) : null}
         </div>
       ) : null}
+      <div className="map-app6-badge mono" aria-label={`${APP6_PUBLICATION.id} ${APP6_PUBLICATION.focusDe}`}>
+        {APP6_PUBLICATION.id} · {APP6_PUBLICATION.focusDe}
+      </div>
       <MapContainer center={center} zoom={6} style={{ height: "100%", width: "100%" }}>
         <BasemapTileLayer />
         <MapInvalidateSize />
