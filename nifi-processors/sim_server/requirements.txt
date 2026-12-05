@@ -1,0 +1,8 @@
+# Simulation server (not installed on NiFi). Align with upload/ processor deps.
+numpy>=1.26
+pyproj>=3.6
+laspy>=2.5
+h5py>=3.10
+boto3>=1.34
+PyYAML>=6.0
+requests>=2.31
