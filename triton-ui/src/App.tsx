@@ -32,19 +32,14 @@ const ZONE_HASH: Record<Zone, string> = {
 function zoneFromHash(): Zone {
   const h = window.location.hash.replace(/^#/, "");
   if (h === "proximity") return "lagebild";
-  if (
-    h === "analysen" ||
-    h.startsWith("analysen/") ||
-    h === "lidar" ||
-    h === "das" ||
-    h === "socmint" ||
-    h === "sitrep" ||
-    h === "agents" ||
-    h === "sql" /* legacy hash → agents */ ||
-    h === "nba"
-  )
-    if (h === "sql") return "agents";
-    return h;
+  if (h === "sql") return "agents";
+  if (h === "analysen" || h.startsWith("analysen/")) return "analysen";
+  if (h === "lidar") return "lidar";
+  if (h === "das") return "das";
+  if (h === "socmint") return "socmint";
+  if (h === "sitrep") return "sitrep";
+  if (h === "agents") return "agents";
+  if (h === "nba") return "nba";
   return "lagebild";
 }
 

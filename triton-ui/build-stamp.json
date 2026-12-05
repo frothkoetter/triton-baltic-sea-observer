@@ -1,6 +1,6 @@
 {
   "version": "0.2.4",
-  "build": "0.2.44-analysen-dq-tab-load",
+  "build": "0.2.45-analysen-hash-zone-fix",
   "features": {
     "dataModeFooterToggle": true,
     "agentConsole": true,
