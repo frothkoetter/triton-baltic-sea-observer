@@ -1,6 +1,6 @@
 {
   "version": "0.2.4",
-  "build": "0.2.43-lagebild-weather-off",
+  "build": "0.2.44-analysen-dq-tab-load",
   "features": {
     "dataModeFooterToggle": true,
     "agentConsole": true,

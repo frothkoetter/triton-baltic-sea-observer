@@ -37,6 +37,7 @@ import { setAppHash } from "../lib/app-nav-hash";
 import { DataQualityScore } from "../components/DataQualityScore";
 import { DataQualityProfileCard } from "../components/DataQualityProfileCard";
 import type { DataQualitySummary } from "../lib/dq-score";
+import { fetchDataQualitySummary } from "../lib/data-quality-api";
 
 const TABS = [
   { id: "fleet", label: BLUE_FLEET_LABEL },
@@ -305,6 +306,8 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
   const [rusFleetRegistry, setRusFleetRegistry] = useState<QueryResult | null>(null);
   const [outlierAnalytics, setOutlierAnalytics] = useState<VesselOutlierAnalyticsPayload | null>(null);
   const [dataQuality, setDataQuality] = useState<DataQualitySummary | null>(null);
+  const [dataQualityLoading, setDataQualityLoading] = useState(false);
+  const [dataQualityError, setDataQualityError] = useState<string | null>(null);
 
   const filterQs = aisAnalyticsQuery(filters);
 
@@ -363,12 +366,6 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
         apply: (r) => setOutlierAnalytics(r as VesselOutlierAnalyticsPayload),
       },
       {
-        key: "data-quality",
-        label: "Data contract quality",
-        run: () => fetchJson<DataQualitySummary>("/api/data-quality"),
-        apply: (r) => setDataQuality(r as DataQualitySummary),
-      },
-      {
         key: "sanctioned-analytics",
         label: "Sanctions analytics",
         run: () => fetchJson<SanctionedAnalyticsPayload>("/api/analyses/sanctioned-analytics"),
@@ -409,6 +406,28 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
     syncTabFromHash();
     window.addEventListener("hashchange", syncTabFromHash);
     return () => window.removeEventListener("hashchange", syncTabFromHash);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setDataQualityLoading(true);
+    setDataQualityError(null);
+    void fetchDataQualitySummary()
+      .then((summary) => {
+        if (!cancelled) setDataQuality(summary);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDataQuality(null);
+          setDataQualityError(err instanceof Error ? err.message : String(err));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDataQualityLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const p = fleetAnalytics?.panels;
@@ -863,7 +882,8 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             Data-Contract-Qualität (UC1 Lagebild / UC2 NBA) — Artefakte aus{" "}
             <code>cai-workbench/data-contract-dq</code> (
             <code>cml_job.py</code>, Cron siehe{" "}
-            <code>cai-workbench/CML_UC_JOBS_SETUP.md</code>). Quelle: {dataQuality?.source ?? "…"}
+            <code>cai-workbench/CML_UC_JOBS_SETUP.md</code>). Quelle:{" "}
+            {dataQualityLoading ? "lädt…" : (dataQuality?.source ?? "—")}
             {dataQuality?.demoMode ? ` — Demo (${dataQuality.sampleReason ?? "bundled"})` : ""}
             {dataQuality?.artifactsDir ? (
               <>
@@ -872,8 +892,43 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
               </>
             ) : null}
           </p>
+          {dataQualityError ? (
+            <div className="error-box" role="alert">
+              Data Quality konnte nicht geladen werden: {dataQualityError}{" "}
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  setDataQualityLoading(true);
+                  setDataQualityError(null);
+                  void fetchDataQualitySummary()
+                    .then(setDataQuality)
+                    .catch((err) =>
+                      setDataQualityError(err instanceof Error ? err.message : String(err))
+                    )
+                    .finally(() => setDataQualityLoading(false));
+                }}
+              >
+                Erneut laden
+              </button>
+            </div>
+          ) : null}
+          {dataQualityLoading && !dataQuality ? (
+            <section className="panel analyses-dq-loading" role="status">
+              <p className="panel-subtitle" style={{ margin: 0 }}>
+                Lade <span className="mono">/api/data-quality</span>…
+              </p>
+            </section>
+          ) : null}
           <div className="analyses-dq-summary">
             <DataQualityScore summary={dataQuality} />
+            {!dataQuality && !dataQualityLoading && !dataQualityError ? (
+              <section className="panel">
+                <p className="panel-subtitle" style={{ margin: 0 }}>
+                  Keine DQ-Zusammenfassung — Endpoint lieferte leere Daten.
+                </p>
+              </section>
+            ) : null}
           </div>
           <div className="analyses-grid analyses-dq-grid">
             <DataQualityProfileCard
