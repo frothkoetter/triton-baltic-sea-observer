@@ -16,6 +16,7 @@ import { introAlreadySeen, TritonIntroSplash } from "./components/TritonIntroSpl
 import { DataQualityScore } from "./components/DataQualityScore";
 import type { DataQualitySummary } from "./lib/dq-score";
 import { zoneFromLocationHash, type AppZone } from "./lib/app-routing";
+import type { DcsUserContext } from "./lib/dcs-user-context";
 
 type Zone = AppZone;
 
@@ -33,8 +34,6 @@ const ZONE_HASH: Record<Zone, string> = {
 function zoneFromHash(): Zone {
   return zoneFromLocationHash(window.location.hash);
 }
-
-import type { DcsUserContext } from "./lib/dcs-user-context";
 
 type Health = {
   dataSource: string;
