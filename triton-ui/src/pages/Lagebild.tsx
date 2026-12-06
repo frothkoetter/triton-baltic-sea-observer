@@ -25,6 +25,7 @@ import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/flee
 import type { LagebildLegendLayers } from "../lib/nato-app6";
 import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
 import type { WeatherMapData } from "../lib/nba-weather-map";
+import type { LidarScan } from "../lib/lidar";
 
 export type AisRow = {
   mmsi: number;
@@ -126,6 +127,8 @@ export function LagebildPage({ filters }: Props) {
   const [nbaSource, setNbaSource] = useState("…");
   const [weatherMap, setWeatherMap] = useState<WeatherMapData | null>(null);
   const [weatherMapSource, setWeatherMapSource] = useState("…");
+  const [lidarScans, setLidarScans] = useState<LidarScan[]>([]);
+  const [lidarSource, setLidarSource] = useState("…");
   const [layers, setLayers] = useState({
     ais: false,
     areas: false,
@@ -137,6 +140,7 @@ export function LagebildPage({ filters }: Props) {
     nba: false,
     routeTracks: false,
     weatherMap: false,
+    lidar: false,
   });
   const [mapFullscreen, setMapFullscreen] = useState(false);
 
@@ -194,7 +198,8 @@ export function LagebildPage({ filters }: Props) {
 
   useEffect(() => {
     void (async () => {
-      const [aisRes, areaRes, infraRes, outlierRes, fleetRes, kpiRes, nbaRes, dqRes] = await Promise.all([
+      const [aisRes, areaRes, infraRes, outlierRes, fleetRes, kpiRes, nbaRes, dqRes, lidarRes] =
+        await Promise.all([
         fetchJson<{ rows?: AisRow[]; source?: string }>("/api/ais"),
         fetchJson<{ rows?: ObservationArea[]; source?: string }>("/api/observation-areas"),
         fetchJson<{
@@ -211,8 +216,11 @@ export function LagebildPage({ filters }: Props) {
         fetchJson<Kpis & { ok: boolean }>("/api/kpis"),
         fetchJson<{ rows?: NbaIncident[]; source?: string }>("/api/nba/incidents"),
         fetchDataQualitySummary(),
+        fetchJson<{ rows?: LidarScan[]; source?: string }>("/api/lidar/scans"),
       ]);
       setDq(dqRes);
+      setLidarScans(lidarRes.rows ?? []);
+      setLidarSource(lidarRes.source ?? "…");
       setNbaIncidents(nbaRes.rows ?? []);
       setNbaSource(nbaRes.source ?? "…");
       setAis(aisRes.rows ?? []);
@@ -310,6 +318,7 @@ export function LagebildPage({ filters }: Props) {
       infrastructure: layers.infrastructure,
       outliers: layers.outliers,
       nba: layers.nba,
+      lidar: layers.lidar,
     };
   }, [layers]);
 
@@ -409,6 +418,7 @@ export function LagebildPage({ filters }: Props) {
             "nba",
             "sanctions",
             "weatherMap",
+            "lidar",
           ] as const
         ).map((key) => (
           <button
@@ -435,13 +445,16 @@ export function LagebildPage({ filters }: Props) {
                             ? `NBA incidents (${nbaOnMap.length})`
                             : key === "weatherMap"
                               ? `DWD ICON Wetter (${weatherMap?.cells?.length ?? 0})`
-                              : "Sanctions overlay"}
+                              : key === "lidar"
+                                ? `LiDAR (${lidarScans.length})`
+                                : "Sanctions overlay"}
           </button>
         ))}
         <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)", alignSelf: "center" }}>
           Data: {source}
           {layers.nba ? ` · NBA: ${nbaSource}` : ""}
           {layers.weatherMap ? ` · ICON: ${weatherMapSource}` : ""}
+          {layers.lidar ? ` · LiDAR: ${lidarSource}` : ""}
         </span>
       </div>
 
@@ -476,6 +489,8 @@ export function LagebildPage({ filters }: Props) {
           showInfrastructure={layers.infrastructure}
           weatherMap={weatherMap}
           showWeatherMap={layers.weatherMap}
+          lidarScans={lidarScans}
+          showLidar={layers.lidar}
           lagebildLegendLayers={lagebildLegendLayers}
         />
       </section>

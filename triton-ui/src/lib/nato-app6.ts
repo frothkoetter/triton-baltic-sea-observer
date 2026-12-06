@@ -75,6 +75,13 @@ export const APP6_LAGEBILD_INFRA_LEGEND = [
     layerKey: "infrastructure" as const,
   },
   {
+    key: "lidar-scan",
+    labelDe: "LiDAR-Simulation (Hover: Klasse · Released to)",
+    swatch: "#a371f7",
+    swatchKind: "line" as const,
+    layerKey: "lidar" as const,
+  },
+  {
     key: "tier-a-zone",
     labelDe: "Tier A military / defence zones",
     swatch: "rgba(255, 213, 79, 0.45)",
@@ -100,7 +107,8 @@ export type LagebildLegendLayerKey =
   | "infrastructure"
   | "outliers"
   | "nba"
-  | "gpsJammer";
+  | "gpsJammer"
+  | "lidar";
 
 /** Which APP-6 symbology row appears for which Lagebild layer toggle. */
 export const APP6_LAGEBILD_ROW_LAYERS: Record<

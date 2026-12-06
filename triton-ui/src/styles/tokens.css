@@ -118,6 +118,45 @@ a {
   padding-left: 10px;
 }
 
+.map-lidar-tooltip {
+  min-width: 200px;
+  max-width: 280px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.map-lidar-tooltip__title {
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--accent-amber);
+}
+
+.map-lidar-tooltip__row {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.map-lidar-tooltip__label {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.map-lidar-tooltip__value {
+  font-size: 11px;
+  word-break: break-word;
+}
+
+.leaflet-tooltip.map-lidar-tooltip-leaflet {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
 .app-brand {
   display: flex;
   align-items: center;

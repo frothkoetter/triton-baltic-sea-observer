@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, Tooltip, useMap } from "react-leaflet";
 import type { LidarScan } from "../lib/lidar";
 import { lidarMarkerColor, scanKey } from "../lib/lidar";
 import { BasemapTileLayer } from "./BasemapTileLayer";
+import { LidarScanTooltip } from "./LidarScanTooltip";
 
 type MapProps = {
   scans: LidarScan[];
@@ -48,14 +49,8 @@ export function LidarMap({ scans, selectedKey, onSelect }: MapProps) {
                 click: () => onSelect(scan),
               }}
             >
-              <Tooltip>
-                <span className="mono">
-                  {scan.vessel_name ?? "UNCLASSIFIED"}
-                  <br />
-                  {scan.vessel_type} · cls {scan.classification ?? "?"}
-                  <br />
-                  {scan.point_count?.toLocaleString() ?? "—"} pts
-                </span>
+              <Tooltip sticky className="map-lidar-tooltip-leaflet">
+                <LidarScanTooltip scan={scan} />
               </Tooltip>
             </CircleMarker>
           );
