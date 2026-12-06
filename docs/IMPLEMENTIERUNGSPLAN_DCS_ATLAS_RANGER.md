@@ -95,14 +95,18 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 | `baltic_sea_harbours` | Referenz-Häfen | Kein Schutz |
 | Öffentliche Sanktions-/Listen-Referenzen | `sanctioned_vessels` (policy nach Quelle; keine Koordinaten-Sensitivität) | Nur `NR` wenn Listeninhalt national eingestuft — nicht AIS-bezogen |
 
-**Hinweis:** Militärische Positionen in Triton laufen **nicht** als geschütztes AIS, sondern über **eigene Tabellen** (`rus_naval_fleet_positions`, STANAG-/Marine-Simulatoren, NBA-Alerts). AIS darf im Lagebild **parallel** zu geschützten Layern angezeigt werden; Joins müssen verhindern, dass geschützte Spalten über AIS-Queries indirekt leaken (siehe §6.3).
+**Hinweis:** Militärische Positionen in Triton laufen **nicht** als geschütztes AIS, sondern über **eigene Tabellen** (DEU/RUS-Flotte, STANAG-/Marine-Simulatoren, NBA-Alerts). AIS darf im Lagebild **parallel** zu geschützten Layern angezeigt werden; Joins müssen verhindern, dass geschützte Spalten über AIS-Queries indirekt leaken (siehe §6.3).
+
+**Deutsche Marine (DEU):** Lagebild `/api/fleet-positions` und `german_navy_mission_engine` / `MarineShipSimulator` speisen **`marine_vessel_status`** (numerisch `Latitude`/`Longitude`) und STANAG **`maritime_surveillance_reports.message_position`** (Textzeile `POSITION/…`, im Repo typisch `LAT …°N, LON …°E`). Die View **`marine_messages`** leitet daraus `message_latitude` / `message_longitude` per Regex — DCS muss **beide Darstellungen** (non-lat-String **und** abgeleitete Koordinaten) in derselben Column-Group behandeln, nicht nur `ais_events_ice`.
 
 ### 4.1 Tabellen mit MLS-Relevanz
 
 | Tabelle | Inhalt | Tabellen-Tag (Initial) | Spalten-Gruppen (Column-Group ABAC) |
 | :---- | :---- | :---- | :---- |
+| `marine_vessel_status` | **DEU Marine** — AIS-ähnliche Tracks (NiFi `MarineShipSimulator`) | `NC`–`NS`, `REL` mit DEU/NATO-Übung | `latitude`, `longitude` + Telemetrie-Spalten (§4.3) |
+| `german_navy_fleet` | DEU Stammdaten (Klasse, Name, MMSI, Besatzung) | `NR`–`NC` | `besatzung`, ggf. MMSI — **keine** Geo-Spalten |
+| `maritime_surveillance_reports` | STANAG Lage / Marine-Funk (DEU + Übung) | `NC`–`NS` je Label | **`message_position`** (non-lat Text), `message_text`, `message_subject`; abgeleitet in View `message_latitude`/`message_longitude` |
 | `rus_naval_fleet_positions` | Synthetische Rot-Flotte (nicht öffentliches AIS) | `NS`, nationale REL enger | `latitude`, `longitude` + `mmsi` + `event_timestamp` + `speed` + `course` |
-| `maritime_surveillance_reports` | STANAG-ähnliche Lage | `NC`–`NS` je Simulator-Label | POSITION-Felder + Berichtstext |
 | `nba_incidents` | HITL-Fälle | dynamisch pro Incident | `decision_record_json`, Koordinaten aus Alert |
 | `nba_coa_runs` | COA-Matrix | ≥ Incident-Level | Sim-Parameter mit präziser Geo |
 | `lidar_simulation_metadata` | LAS-Metadaten | `NR`–`NC` | Footprint / Koordinaten |
@@ -137,6 +141,8 @@ Umsetzung **ausschließlich über Ranger Column Masking** (NATO-DCS §7), nicht 
 | Hash-Masking auf STANAG-1059-Codes | **Verboten** (Rainbow-Risiko) → `Nullify` oder gesalzene UDF |
 
 **Column-Group:** Auf **geschützten** Tabellen (§4.1) dieselben `NATO_CLASSIFICATION` / `NATO_DATA_QUALITY`-Tags auf `latitude`, `longitude`, `speed`, `course`, `event_timestamp`, `mmsi` — verhindert Triangulation nach Nullify nur einer Spalte. **Nicht anwenden auf öffentlichem AIS.**
+
+**Non-lat Position (DEU STANAG):** Ranger maskiert zusätzlich **`message_position`**, **`message_text`** und (wenn exponiert) **`message_latitude`/`message_longitude`** in `marine_messages` — sonst lässt sich Geo aus dem Klartext `POSITION/LAT …` oder der View trotz Masking der numerischen `marine_vessel_status`-Spalten rekonstruieren (§7 Inferenz). Custom UDF-Masking auf `message_position` optional: nur Freigabe-Stufe „Area/Harbor name“ ohne Gradwerte.
 
 ---
 
@@ -277,7 +283,7 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 | :-- | :---- | :---- |
 | 1.1 | Atlas typedef REST (NATO_* Classifications) | `cdw-analyse/atlas/nato_dcs_typedefs.json` |
 | 1.2 | Quarantine-Tabelle/Topic + Runbook (kein Staging-Schema) | DDL `defense_quarantine` + NiFi-Route |
-| 1.3 | DDL Row-Level-Spalten auf `nba_incidents`, `maritime_surveillance_reports`, `rus_naval_fleet_positions` (nicht AIS) | `sql/dcs_row_security_columns.sql` |
+| 1.3 | DDL Row-Level-Spalten auf `nba_incidents`, `maritime_surveillance_reports`, `marine_vessel_status`, `rus_naval_fleet_positions` (nicht AIS) | `sql/dcs_row_security_columns.sql` |
 | 1.4 | Manuell: Tags auf 2 Pilot-Tabellen in Lab-Atlas (z. B. NBA + STANAG; AIS nur NU-Kennzeichnung) | Testreport |
 | 1.5 | Ranger Default-Deny auf `iceberg.defense` für Analysten-Gruppe | Policy-Export + Test |
 
