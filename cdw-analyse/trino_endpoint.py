@@ -104,6 +104,25 @@ def apply_all_trino_env() -> None:
         os.environ["TRINO_HOST"] = normalize_trino_coordinator_host(raw)
 
 
+def trino_connectivity_warnings() -> List[str]:
+    """Hints when .env still points at the DW overview host instead of Copy Trino URL."""
+    lines: List[str] = []
+    server = os.environ.get("TRINO_SERVER", "")
+    jdbc = os.environ.get("TRINO_JDBC_URL", "")
+    if re.search(r"cdw-triton\.", server, re.I) or re.search(r"cdw-triton\.", jdbc, re.I):
+        lines.append(
+            "TRINO_SERVER / TRINO_JDBC_URL use host cdw-triton.* (DW UI overview). "
+            "Open the **Trino Virtual Warehouse** row → ⋮ → **Copy Trino URL** and use "
+            "that HTTPS host (usually triton-trino.<same-env>.cloudera.site:443)."
+        )
+    host = os.environ.get("TRINO_HOST", "")
+    if host and not re.search(r"triton-trino\.|cdw-triton\.", host, re.I):
+        lines.append(
+            f"TRINO_HOST={host!r} is not a typical CDW Trino hostname — confirm Copy Trino URL."
+        )
+    return lines
+
+
 def apply_statement_path_to_client() -> None:
     """Mirror run_trino_ddl._apply_statement_path_override for dbapi clients."""
     path = os.environ.get("TRINO_STATEMENT_PATH", "").strip()
@@ -121,6 +140,8 @@ def statement_paths_to_try() -> List[str]:
         "/v1/statement",
         "/trino/v1/statement",
         "/cloudera/trino/v1/statement",
+        "/cdw/trino/v1/statement",
+        "/cdp-proxy-api/trino/v1/statement",
     ]
 
 

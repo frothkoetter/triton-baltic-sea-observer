@@ -44,9 +44,26 @@ if [[ -z "${TRINO_PASSWORD:-}" ]]; then
 fi
 
 # Parse JDBC → TRINO_HOST (run_trino_ddl.py also accepts TRINO_JDBC_URL)
+# Resolve host/port like trino_cdw_doctor (incl. cdw-triton → triton-trino)
+if command -v python3 >/dev/null 2>&1; then
+  eval "$(
+    python3 -c "
+from trino_endpoint import apply_all_trino_env
+import os
+apply_all_trino_env()
+h=os.environ.get('TRINO_HOST','')
+p=os.environ.get('TRINO_PORT','443')
+print(f'export TRINO_HOST={h!r}')
+print(f'export TRINO_PORT={p!r}')
+" 2>/dev/null || true
+  )"
+fi
 if [[ -z "${TRINO_HOST:-}" && -n "${TRINO_JDBC_URL}" ]]; then
   TRINO_HOST="$(sed -E 's|^jdbc:trino://([^:/]+).*|\1|' <<<"$TRINO_JDBC_URL")"
   export TRINO_HOST
+fi
+if [[ "${TRINO_SERVER:-}" == *cdw-triton* ]] || [[ "${TRINO_JDBC_URL:-}" == *cdw-triton* ]]; then
+  echo "WARN: .env uses cdw-triton host — use ⋮ Copy Trino URL on the Virtual Warehouse (see TRINO_SETUP_RUNBOOK.md §1)" >&2
 fi
 
 if grep -q '_skip_create_schema' "${ROOT}/run_trino_ddl.py" 2>/dev/null; then

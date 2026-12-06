@@ -7,7 +7,7 @@ import os
 import sys
 
 from run_trino_ddl import connect, session_schema
-from trino_endpoint import apply_all_trino_env, probe_trino_http
+from trino_endpoint import apply_all_trino_env, probe_trino_http, trino_connectivity_warnings
 
 _AUTH_HINT = """
 HTTP 401 / "Access Denied: Invalid credentials" — Trino host is correct; fix login:
@@ -50,6 +50,8 @@ def main() -> int:
         print("Doctor skipped: set TRINO_USER / TRINO_PASSWORD", file=sys.stderr)
         return 0
     apply_all_trino_env()
+    for hint in trino_connectivity_warnings():
+        print(f"  WARN  {hint}")
     host = os.environ.get("TRINO_HOST", "")
     port = os.environ.get("TRINO_PORT", "443")
     cat = os.environ.get("TRINO_CATALOG", "iceberg")
@@ -78,10 +80,17 @@ def main() -> int:
         print(
             "\nAll HTTP probes failed (often HTTP 404). This is **not** a DDL/schema bug.\n"
             "Fix connectivity first:\n"
-            "  1. CDW → Virtual Warehouse → state **Running**.\n"
-            "  2. ⋮ → **Copy Trino URL** → TRINO_SERVER='https://triton-trino....:443'\n"
-            "     (not the old `cdw-triton` DW hostname).\n"
-            "  4. See cdw-analyse/README_CDW_TRINO_LOCAL.md\n"
+            "  1. CDW → **Trino Virtual Warehouse** → status **Running** (Start if Stopped).\n"
+            "  2. On that warehouse row: ⋮ → **Copy Trino URL** (HTTPS, port 443).\n"
+            "     Paste the host into BOTH:\n"
+            "       TRINO_SERVER='https://<copied-host>:443'\n"
+            "       TRINO_JDBC_URL=jdbc:trino://<copied-host>:443/iceberg/defense\n"
+            "     Do **not** use the CDW service overview URL (cdw-triton.*) unless Copy URL says so.\n"
+            "  3. Optional CLI (same host as Copy URL):\n"
+            "       trino --server 'https://<host>:443' --user YOU --password\n"
+            "     then: SELECT version();\n"
+            "  4. If host is correct but still 404: warehouse still starting, wrong env hash, or VPN.\n"
+            "  5. See cdw-analyse/README_CDW_TRINO_LOCAL.md and TRINO_SETUP_RUNBOOK.md §1\n"
         )
         return 2
     print(f"  OK  Trino REST endpoint: {url}")
