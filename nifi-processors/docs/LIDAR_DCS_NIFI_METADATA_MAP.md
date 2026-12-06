@@ -25,6 +25,30 @@ FlowFile JSON can include DCS keys only if **UpdateAttribute** copies `dcs.*` �
 
 **Empty attribute values:** For civilian scenes, leave DCS UpdateAttribute properties unset or use a processor that removes empty attributes so JSON does not carry `""` for numeric columns (optional; null union in Avro accepts missing keys).
 
+### 3. Partial mapping — `row_releasable_to` set, `row_classification_level` NULL
+
+If Trino shows **`row_releasable_to` / `row_near_country` / `nearest_land_km` filled** but **`row_classification_level` NULL** on the same row (e.g. class **6** corvette or class **0**), the simulator is fine (`dcs.row_*` are always set together in code). The gap is almost always NiFi:
+
+| Check | Typical mistake |
+|-------|-----------------|
+| **UpdateAttribute** | Three DCS properties mapped, **`row_classification_level` missing or typo** (`row_classifcation_level`) |
+| **AttributesToJSON** | List includes `row_releasable_to,...` but **omits `row_classification_level`** → JSON has no int field; strings still write |
+| **Timeline** | Rows before you fixed the list stay NULL; newer rows (e.g. after ~18:29) show `3` |
+
+Fix both places, use **Schema Text** on JsonTreeReader, then re-ingest. **Ranger** needs `row_classification_level IS NOT NULL` on MLS rows — partial rows behave like **deny-all** for protected class 0,6–9.
+
+**Backfill** (only where releasable_to proves MLS ingest happened):
+
+```sql
+UPDATE iceberg.defense.lidar_simulation_metadata
+SET row_classification_level = 3
+WHERE classification IN (0, 6, 7, 8, 9)
+  AND row_classification_level IS NULL
+  AND row_releasable_to IS NOT NULL;
+```
+
+**Duplicates** (`same filename` / `hadoop_file_url` repeated): PutIceberg **append** on re-runs — use `ROW_NUMBER() OVER (PARTITION BY filename ORDER BY ingested_at DESC) = 1` in UI queries or stop/replay after a clean batch.
+
 ## Verify one MLS row
 
 ```sql
