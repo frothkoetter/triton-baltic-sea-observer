@@ -7,7 +7,9 @@ Sync **this entire directory** to Cloudera Data Flow / NiFi `python/extensions/`
 | `ShipSimulationRoutesGemini.py` | AIS — `ShipSimulationProcessor` |
 | `MarineShipSimulator.py` | German Navy AIS (`german_navy_missions` — base patrol return) |
 | `german_navy_mission_engine.py` | Mission logic for MarineShipSimulator |
-| `LidarSimulator.py` | LiDAR LAS generator |
+| `LidarSimulator.py` | LiDAR LAS generator (sets `dcs.row_*` attrs for class 0,6–9) |
+| `lidar_dcs_attributes.py` | Ingest-time MLS: nearest Baltic harbour → `releasable_to` (STANAG 1059) |
+| `LidarDcsGeoEnrich.py` | Optional FlowFile enricher (`lidar.center.*` → `dcs.row_*`) |
 | `BojenSensorSimulator.py` | Buoy / MAD sensor sim |
 | `DasCableAcousticSimulator.py` | DAS Seekabel-Akustik — HDF5 Spektrogramme (**1.3.1**) |
 | `das_acoustic_engine.py` | Multi-channel series + STFT along cable corridor |

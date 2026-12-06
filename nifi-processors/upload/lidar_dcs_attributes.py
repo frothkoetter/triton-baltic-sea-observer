@@ -55,6 +55,16 @@ def nearest_stanag_country(lat: float, lon: float) -> str:
     return best
 
 
+def nearest_land_distance_km(lat: float, lon: float) -> float:
+    """Distance in km to the closest Baltic harbour seed."""
+    best_d = float("inf")
+    for hlat, hlon, _code in _BALTIC_HARBOR_SEEDS:
+        d = _haversine_km(lat, lon, hlat, hlon)
+        if d < best_d:
+            best_d = d
+    return best_d
+
+
 def releasable_to_for_scene(lat: float, lon: float) -> Tuple[str, str]:
     """
     Returns (near_country_trigraph, releasable_to_csv) e.g. ('DEU', 'DEU,NATO').
@@ -74,10 +84,13 @@ def lidar_dcs_nifi_attributes(
     """
     if int(classification) not in LIDAR_MLS_CLASSIFICATIONS:
         return {}
-    near, rel = releasable_to_for_scene(float(center_lat), float(center_lon))
+    lat_f, lon_f = float(center_lat), float(center_lon)
+    near, rel = releasable_to_for_scene(lat_f, lon_f)
+    dist_km = nearest_land_distance_km(lat_f, lon_f)
     return {
         "dcs.row_classification_level": str(ROW_CLASSIFICATION_LEVEL_GEHEIM),
         "dcs.row_releasable_to": rel,
         "dcs.row_near_country": near,
+        "dcs.nearest_land_km": f"{dist_km:.2f}",
         "dcs.mls_applies": "true",
     }

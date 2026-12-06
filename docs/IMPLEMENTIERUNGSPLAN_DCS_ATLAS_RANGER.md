@@ -2,7 +2,7 @@
 
 Stand: Dezember 2026 · Repository: **Triton Baltic Sea Observer**  
 Normatives Zielbild: **NATO DCS Architektur- und Implementierungskonzept** (Apache Atlas + Apache Ranger, STANAG 4774/4778, C-M(2002)49) — Projektdokument, Grundlage dieses Plans.  
-Verwandte Pläne: [NBA UC2](../cai-workbench/next-best-action/IMPLEMENTIERUNGSPLAN.md) · [Mission SAP](./IMPLEMENTIERUNGSPLAN_MISSION_SAP.md) · [NATO UI](../triton-ui/docs/UI_OVERVIEW.md) · [Ontology / Business Rules](./ONTOLOGY_BUSINESS_RULES.md)
+Verwandte Pläne: [**LiDAR DCS E2E (Pilot)**](./IMPLEMENTIERUNGSPLAN_DCS_LIDAR_E2E.md) · [NBA UC2](../cai-workbench/next-best-action/IMPLEMENTIERUNGSPLAN.md) · [Mission SAP](./IMPLEMENTIERUNGSPLAN_MISSION_SAP.md) · [NATO UI](../triton-ui/docs/UI_OVERVIEW.md) · [Ontology / Business Rules](./ONTOLOGY_BUSINESS_RULES.md)
 
 ## 1. Executive Summary
 
