@@ -67,7 +67,9 @@ export function classificationDescription(
   return base;
 }
 
-/** C-M(2002)49 / LiDAR ingest row level (0 = open traffic, 3 = GEHEIM / NATO SECRET). */
+/** NATO security classification of the scene metadata (C-M level); not LAS ASPRS class or user clearance. */
+export const LIDAR_SECURITY_CLASSIFICATION_LABEL = "Security classification";
+
 const ROW_CLASSIFICATION_LABELS: Record<number, string> = {
   0: "NATO UNCLASSIFIED (open)",
   1: "NATO RESTRICTED",
