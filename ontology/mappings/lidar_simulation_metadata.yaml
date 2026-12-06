@@ -90,6 +90,30 @@ columnMappings:
     cdvField: model_confidence
     cdvParameter: lidar_model_confidence
 
+  - column: row_classification_level
+    property: rowClassificationLevel
+    type: integer
+    nifiAttribute: dcs.row_classification_level
+    cdvField: row_classification_level
+
+  - column: row_releasable_to
+    property: rowReleasableTo
+    type: string
+    nifiAttribute: dcs.row_releasable_to
+    cdvField: row_releasable_to
+
+  - column: row_near_country
+    property: rowNearCountry
+    type: string
+    nifiAttribute: dcs.row_near_country
+    cdvField: row_near_country
+
+  - column: nearest_land_km
+    property: nearestLandKm
+    type: double
+    nifiAttribute: dcs.nearest_land_km
+    cdvField: nearest_land_km
+
   - column: ingested_at
     property: ingestedAt
     type: timestamp

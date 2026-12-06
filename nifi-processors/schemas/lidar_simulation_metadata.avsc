@@ -2,7 +2,7 @@
   "type": "record",
   "name": "LidarSimulationMetadata",
   "namespace": "defense.triton",
-  "doc": "One row for iceberg.defense.lidar_simulation_metadata. Matches LiDar Simulation AttributesToJSON attribute list in proj_triton_showcase.",
+  "doc": "One row for iceberg.defense.lidar_simulation_metadata. Field names match UpdateAttribute / AttributesToJSON (not dotted dcs.* / lidar.* attributes).",
   "fields": [
     {
       "name": "hadoop_file_url",
@@ -58,6 +58,30 @@
       "name": "model_confidence",
       "type": ["null", "double"],
       "default": null
+    },
+    {
+      "name": "row_classification_level",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "MLS level when classification in 0,6-9; from dcs.row_classification_level."
+    },
+    {
+      "name": "row_releasable_to",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "NATO,<TRIGR> when MLS applies; from dcs.row_releasable_to."
+    },
+    {
+      "name": "row_near_country",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Nearest coast STANAG trigraph; from dcs.row_near_country."
+    },
+    {
+      "name": "nearest_land_km",
+      "type": ["null", "double"],
+      "default": null,
+      "doc": "km to nearest harbour seed; from dcs.nearest_land_km."
     },
     {
       "name": "ingested_at",
