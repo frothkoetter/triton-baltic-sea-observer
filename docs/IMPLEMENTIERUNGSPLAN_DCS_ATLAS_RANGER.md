@@ -149,18 +149,27 @@ Triton speichert LiDAR in **`defense.lidar_simulation_metadata`** (Trino/Iceberg
 
 **ML-Spalten:** `predicted_vessel_type` / `model_confidence` — wenn Inference „corvette“ o. Ä. liefert, Ingest auf `PROTECTED` heben (oder Zeile bis Analysten-Review nicht freigeben).
 
-#### 4.5.2 Ingest: MLS-Spalten nur für `classification ∈ {0, 6, 7, 8, 9}`
+#### 4.5.2 Ingest: Releasable To im **NiFi-Processor** (FlowFile-Attribute)
 
-Die **bestehende Spalte `classification`** ist der RLS-Schalter — keine Pflicht für `lidar_access_tier` (optional nur als Audit-Spiegel).
+**Kein** Ranger-/Trino-Nearest-Land zur Laufzeit (zu langsam). Die **Releasable-To-Liste wird einmal beim Ingest** gesetzt und in Iceberg persistiert.
 
-| Situation | `row_classification_level` | `row_releasable_to` (STANAG 1059) | Sonstiges |
-| :---- | :---- | :---- | :---- |
-| `classification` 1–5, 10, 11 (zivil) | `NULL` | `NULL` | Keine MLS-Spalten |
-| `classification` 0, 6–9 | **`3`** (= NATO SECRET / DEU **GEHEIM**, C-M(2002)49 Mapping §2 NATO-DCS) | Ländercodes aus **Geo-Nähe** (unten) + `NATO` | `row_quality_tier` z. B. `2`; Mission-Caveat optional |
+| Situation | Verhalten |
+| :---- | :---- |
+| `classification` 1–5, 10, 11 (zivil) | Keine `dcs.*`-Attribute → Iceberg `row_*` = `NULL` |
+| `classification` 0, 6–9 | Processor setzt Attribute (siehe unten) → Iceberg `row_*` |
 
-**Releasable To nach Lage (Ingest):** Aus `center_lat` / `center_lon` das **nahe Küstenstaat** bestimmen (Triton: Join auf `baltic_sea_harbours` oder `observation_areas.country`, Haversine &lt; Schwellwert z. B. 80 km oder „nächster Hafen“), Landname → Trigraph (`Germany`→`DEU`, `Sweden`→`SWE`, `Poland`→`POL`, …). Ergebnis z. B. `DEU,NATO` wenn Szene vor deutsche Küste — **zusätzliche** Koalitionscodes nur per 4774-Label, nicht blind alle Nachbarn.
+**Implementierung (Repo):** `nifi-processors/upload/lidar_dcs_attributes.py` — in-memory **Baltic-Harbour-Seeds** (Haversine, ~15 Referenzpunkte), aufgerufen aus **`LidarSimulator.py`** nach Szenenerzeugung.
 
-Optionale Spalten: `row_near_country` (Trigraph), `row_releasable_to` (kommasepariert, indexiert für RLS).
+| FlowFile-Attribut | Iceberg-Spalte | Wert (MLS) |
+| :---- | :---- | :---- |
+| `dcs.row_classification_level` | `row_classification_level` | `3` (GEHEIM / NS) |
+| `dcs.row_releasable_to` | `row_releasable_to` | z. B. `DEU,NATO` (nächster Trigraph + `NATO`) |
+| `dcs.row_near_country` | `row_near_country` | z. B. `DEU` |
+| `dcs.mls_applies` | (Audit) | `true` |
+
+**NiFi-Flow:** `AttributesToJSON` / PutRecord / Iceberg-Writer um obige `dcs.*`-Keys erweitern (neben `lidar.center.lat`, `lidar.classification`, …). Optional später: 4774-Label überschreibt `dcs.row_releasable_to`.
+
+**Kein** SQL-`CROSS JOIN` auf `baltic_sea_harbours` im Abfrage- oder Ranger-Pfad — nur Processor-Zeit O(Seeds) pro LAS.
 
 #### 4.5.3 Standard Ranger Policy (Row-Level Filter, `cm_trino`)
 

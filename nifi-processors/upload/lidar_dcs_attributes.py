@@ -1,0 +1,83 @@
+"""
+LiDAR DCS ingest helpers: MLS row attributes at NiFi processor time (no Trino geo join).
+
+Nearest coastal state via in-memory Baltic harbour seeds — O(n) per scene, one flowfile.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Dict, FrozenSet, List, Tuple
+
+# Military + never-classified LAS classes (ontology/enums/lidar_classification_codes.yaml)
+LIDAR_MLS_CLASSIFICATIONS: FrozenSet[int] = frozenset({0, 6, 7, 8, 9})
+
+# C-M(2002)49 platform mapping: 3 = NATO SECRET / DEU GEHEIM
+ROW_CLASSIFICATION_LEVEL_GEHEIM = 3
+
+# (latitude, longitude, STANAG 1059 trigraph) — subset of defense.baltic_sea_harbours
+_BALTIC_HARBOR_SEEDS: List[Tuple[float, float, str]] = [
+    (59.3293, 18.0686, "SWE"),
+    (57.6409, 18.2960, "SWE"),
+    (55.1037, 14.7065, "DNK"),
+    (60.1695, 24.9354, "FIN"),
+    (59.4370, 24.7536, "EST"),
+    (56.9496, 24.1052, "LVA"),
+    (54.5189, 18.5305, "POL"),
+    (55.7033, 21.1443, "LTU"),
+    (54.0887, 12.1405, "DEU"),
+    (53.9624, 10.8672, "DEU"),
+    (54.3233, 10.1228, "DEU"),
+    (54.3520, 18.6466, "POL"),
+    (54.7104, 20.4522, "RUS"),
+    (59.9343, 30.3351, "RUS"),
+]
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlmb = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlmb / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def nearest_stanag_country(lat: float, lon: float) -> str:
+    """STANAG 1059 trigraph for nearest seeded harbour (Baltic)."""
+    best = "NATO"
+    best_d = float("inf")
+    for hlat, hlon, code in _BALTIC_HARBOR_SEEDS:
+        d = _haversine_km(lat, lon, hlat, hlon)
+        if d < best_d:
+            best_d = d
+            best = code
+    return best
+
+
+def releasable_to_for_scene(lat: float, lon: float) -> Tuple[str, str]:
+    """
+    Returns (near_country_trigraph, releasable_to_csv) e.g. ('DEU', 'DEU,NATO').
+    """
+    near = nearest_stanag_country(lat, lon)
+    return near, f"{near},NATO"
+
+
+def lidar_dcs_nifi_attributes(
+    classification: int,
+    center_lat: float,
+    center_lon: float,
+) -> Dict[str, str]:
+    """
+    FlowFile attributes for Iceberg row_* columns when MLS applies.
+    Empty dict for civilian classifications (no ingest-time MLS).
+    """
+    if int(classification) not in LIDAR_MLS_CLASSIFICATIONS:
+        return {}
+    near, rel = releasable_to_for_scene(float(center_lat), float(center_lon))
+    return {
+        "dcs.row_classification_level": str(ROW_CLASSIFICATION_LEVEL_GEHEIM),
+        "dcs.row_releasable_to": rel,
+        "dcs.row_near_country": near,
+        "dcs.mls_applies": "true",
+    }
