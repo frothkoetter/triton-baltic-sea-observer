@@ -1,4 +1,5 @@
 import { signCdpRequest } from "./cdp-altus-sign.js";
+import { parseNatoAttributesFromRangerRoleNames } from "./ranger-api-client.js";
 
 const DEFAULT_IAM_HOST = "iamapi.us-west-1.altus.cloudera.com";
 
@@ -85,8 +86,19 @@ export async function cdpListGroups(groupCrns) {
   return postIam("/iam/listGroups", input);
 }
 
+export async function cdpListUserAssignedRoles(user) {
+  const input = {};
+  if (user) input.user = String(user).trim();
+  return postIam("/iam/listUserAssignedRoles", input);
+}
+
+export async function cdpListRoles(pageSize = 100) {
+  return postIam("/iam/listRoles", { pageSize });
+}
+
 /**
- * Resolve CDP IAM snapshot for display. NATO clearance lives in Ranger, not IAM.
+ * CDP IAM — where user roles/groups are assigned (Management Console).
+ * Ranger reads synced identity and evaluates policies on Trino.
  */
 export async function fetchCdpIamIdentity(options = {}) {
   if (!cdpIamConfigured()) {
@@ -100,10 +112,11 @@ export async function fetchCdpIamIdentity(options = {}) {
   }
   const user = userRes.body?.user ?? userRes.body;
   const userId = user?.userId ?? lookupUserId;
+  const userKey = user?.crn ?? user?.userId ?? userId;
   let groups = [];
   let groupsError = null;
-  if (userId) {
-    const grpRes = await cdpListGroupsForUser(userId);
+  if (userKey) {
+    const grpRes = await cdpListGroupsForUser(userKey);
     if (grpRes.ok && Array.isArray(grpRes.body?.groupCrns)) {
       const namesRes = await cdpListGroups(grpRes.body.groupCrns);
       if (namesRes.ok && Array.isArray(namesRes.body?.groups)) {
@@ -119,6 +132,22 @@ export async function fetchCdpIamIdentity(options = {}) {
       groupsError = grpRes.error ?? "listGroupsForUser failed";
     }
   }
+
+  let assignedRoles = [];
+  let rolesError = null;
+  const rolesRes = await cdpListUserAssignedRoles(userKey);
+  if (rolesRes.ok && Array.isArray(rolesRes.body?.roleCrns)) {
+    assignedRoles = rolesRes.body.roleCrns.map((crn) => ({ crn, name: null }));
+  } else if (userKey) {
+    rolesError = rolesRes.error ?? "listUserAssignedRoles failed";
+  }
+
+  const roleNameHints = [
+    ...assignedRoles.map((r) => r.crn),
+    ...groups.map((g) => g.name).filter(Boolean),
+  ];
+  const parsedNato = parseNatoAttributesFromRangerRoleNames(roleNameHints);
+
   return {
     configured: true,
     ok: true,
@@ -137,7 +166,12 @@ export async function fetchCdpIamIdentity(options = {}) {
       : null,
     groups,
     groupsError,
+    assignedRoles,
+    rolesError,
+    natoFromIamHints: parsedNato,
     note:
-      "CDP IAM liefert Control-Plane-Identität und Gruppen — natoNationality / natoClearanceLevel kommen aus Ranger-Rollen (Data Hub).",
+      "Rollen und Gruppen werden in der CDP Management Console (IAM) vergeben. " +
+      "Apache Ranger synchronisiert die Identität auf den Data Hub und prüft in Row-Level-Policies " +
+      "(${{USER.natoNationality}}, ${{USER.natoClearanceLevel}}) bei jeder Trino-Abfrage.",
   };
 }

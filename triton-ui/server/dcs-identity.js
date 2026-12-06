@@ -15,7 +15,7 @@ function workloadUserForRanger() {
 }
 
 function buildEffectiveLayer(sources, ctxOpts) {
-  const order = ["env", "rangerApi", "bindings", "none"];
+  const order = ["env", "rangerApi", "cdpIam", "bindings", "none"];
   for (const key of order) {
     const layer = sources[key];
     if (layer?.natoNationality || layer?.natoClearanceLevel) {
@@ -96,6 +96,26 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
     cdpIam = await fetchCdpIamIdentity({
       userId: process.env.DCS_CDP_USER_ID,
     });
+    if (cdpIam.ok && cdpIam.natoFromIamHints) {
+      const hint = cdpIam.natoFromIamHints;
+      const roleLabels = [
+        ...cdpIam.assignedRoles.map((r) => r.crn),
+        ...cdpIam.groups.map((g) => g.name).filter(Boolean),
+      ];
+      if (
+        hint.natoNationality ||
+        hint.natoClearanceLevel ||
+        roleLabels.length
+      ) {
+        sources.cdpIam = {
+          persona: null,
+          trinoUser,
+          rangerRoles: roleLabels,
+          natoNationality: hint.natoNationality,
+          natoClearanceLevel: hint.natoClearanceLevel,
+        };
+      }
+    }
   }
 
   const effective = buildEffectiveLayer(sources, ctxOpts);
@@ -106,9 +126,10 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
     trinoUser: trinoUser ?? staticCtx.trinoUser ?? rangerUser,
     rangerLookupUser: rangerUser,
     effective,
+    architecture:
+      "CDP IAM: Rollen/Gruppen zuweisen → Ranger (Data Hub): Rollen in Session-Attribute → Policies filtern Zeilen in Trino.",
     note:
-      "TRINO_USER in der Application-Env ist der Trino-Session-User (z. B. frothkoetter). " +
-      "CDP-Impersonation auf dem Coordinator ändert daran nichts — kein separater System-Account in der UI.",
+      "TRINO_USER auf der Application = Trino-Session-User. Ranger erzwingt MLS; die Rollenpflege erfolgt in CDP IAM.",
     sources,
     apis: {
       ranger: rangerFetch ?? {
@@ -123,9 +144,11 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
       },
     },
     documentation: {
-      cdpIamGetUser: "POST {CDP_IAM_ENDPOINT}/iam/getUser — Control Plane user (access key caller or userId)",
-      cdpIamGroups: "POST /iam/listGroupsForUser — CDP groups (not NATO clearance)",
-      rangerRoles: "GET {RANGER_GATEWAY_URL}/public/v2/api/roles/user/{workloadUser} — natoNationality.* / natoClearanceLevel.*",
+      cdpIamRoles:
+        "POST /iam/listUserAssignedRoles — dem User in CDP IAM zugewiesene Rollen (CRNs)",
+      cdpIamGroups: "POST /iam/listGroupsForUser — IAM-Gruppenmitgliedschaft",
+      rangerEnforcement:
+        "GET …/roles/user/{TRINO_USER} — effective Ranger-Rollen für Policy-Auswertung (nach Sync)",
       runbook: "docs/DCS_RANGER_USER_ROLES_CDP.md",
     },
   };

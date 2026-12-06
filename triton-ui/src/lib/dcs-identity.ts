@@ -18,7 +18,10 @@ export type DcsIdentityResponse = {
     env?: DcsIdentityLayer | null;
     bindings?: DcsIdentityLayer | null;
     rangerApi?: DcsIdentityLayer | null;
+    cdpIam?: DcsIdentityLayer | null;
   };
+  architecture?: string;
+  note?: string;
   apis?: {
     ranger?: Record<string, unknown>;
     cdpIam?: Record<string, unknown>;

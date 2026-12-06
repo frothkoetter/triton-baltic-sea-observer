@@ -2,7 +2,7 @@
 
 **Agent / MCP (empfohlen für Lab-Automation):** [`DCS_MCP_RANGER_ATLAS.md`](./DCS_MCP_RANGER_ATLAS.md) — [ranger-mcp-server](https://github.com/frothkoetter/ranger-mcp-server) + [data-marketplace-mcp-server](https://github.com/frothkoetter/data-marketplace-mcp-server) (Atlas REST).
 
-Dieses Dokument beschreibt, wie **Demo-Personas A–D** (`natoNationality.*`, `natoClearanceLevel.*`) in **Apache Ranger** angelegt und Benutzern zugewiesen werden, sodass **Trino Row-Level Filter** auf `iceberg.defense.lidar_simulation_metadata` greifen. Die **triton-ui** zeigt dieselbe Identität im Header/Footer (siehe `TRINO_USER` + Bindings).
+Dieses Dokument beschreibt den **MLS/DCS-Pfad** für den LiDAR-Pilot: **User-Rollen werden in der CDP Management Console (IAM)** vergeben, **Apache Ranger** übernimmt die Identität auf dem Data Hub und **wertet Policies** (Row-Level Filter auf `cm_trino`) bei Trino-Abfragen aus. Die **triton-ui** zeigt `TRINO_USER` plus optional IAM- und Ranger-API-Lookups (`#dcs`).
 
 Referenz-Rollen: [`cdw-analyse/ranger/lidar_demo_roles.json`](../cdw-analyse/ranger/lidar_demo_roles.json)  
 Trino-User → Persona: [`cdw-analyse/ranger/triton_ui_user_bindings.json`](../cdw-analyse/ranger/triton_ui_user_bindings.json)
@@ -11,15 +11,21 @@ Trino-User → Persona: [`cdw-analyse/ranger/triton_ui_user_bindings.json`](../c
 
 ## 1. Zielbild
 
+```text
+CDP IAM (Rollen/Gruppen zuweisen) → Sync → Ranger (Session-Attribute) → Policy-Check → Trino (gefilterte Zeilen)
+```
+
 | Komponente | Was passiert |
 | :---- | :---- |
-| **IdP / LDAP** | Benutzer `deu_analyst`, `swe_observer`, … mit Passwort für Trino |
-| **Ranger** | Rollen `natoNationality.DEU` + `natoClearanceLevel.3` → Attribute `natoNationality`, `natoClearanceLevel` in der Trino-Session |
-| **Ranger Policy** | Row-Filter aus [`dcs_lidar_rls_policy.sql`](../cdw-analyse/sql/dcs_lidar_rls_policy.sql) auf `cm_trino` |
-| **CML Application (triton-ui)** | `TRINO_USER` in der Application-Env = Endnutzer (z. B. `frothkoetter`); Trino-Impersonation passiert **auf dem Coordinator**, nicht als zweiter User in der App |
-| **triton-ui** | Anzeige **Nation · Clearance** (aus Bindings oder `DCS_NATO_*`) |
+| **CDP IAM** | Rollen und Gruppen dem User in der **Management Console** zuweisen (`listUserAssignedRoles`, `listGroupsForUser` per API) |
+| **IdP / Workload** | Trino-Login z. B. `frothkoetter` — derselbe Name wie `TRINO_USER` auf der CML Application |
+| **Ranger (Data Hub)** | Liest synchronisierte Rollen; setzt z. B. `natoNationality`, `natoClearanceLevel` für `${{USER.*}}` in Policies |
+| **Ranger Policy** | Row-Filter aus [`dcs_lidar_rls_policy.sql`](../cdw-analyse/sql/dcs_lidar_rls_policy.sql) auf `cm_trino` — **Ranger prüft** Nation/Clearance gegen die Zeile |
+| **triton-ui** | `TRINO_USER`; Screen `#dcs`: IAM-Zuweisungen + Ranger-Sicht (API) |
 
-**Wichtig:** Ranger wertet nur die Identität aus, mit der **Trino** verbunden ist. Die UI-Anzeige ist eine **Lab-Hilfe** — sie ersetzt keinen Ranger-Check.
+**Wichtig:** Pflege der Rollen **in CDP IAM**; **Erzwingung** in **Ranger-Policies** bei Trino. Die UI ersetzt keinen Policy-Check.
+
+Im Lab können zusätzlich Ranger-Rollen manuell in der Ranger-UI und Demo-Bindings im Repo genutzt werden (siehe §2–3).
 
 ---
 
@@ -148,13 +154,16 @@ curl -s -u "${RANGER_USER}:${RANGER_PASS}" \
 
 Ohne `DCS_*`: UI liest **`triton_ui_user_bindings.json`** anhand von `TRINO_USER`.
 
-### 4.2 CDP Control Plane API (IAM) vs. Ranger (MLS-Attribute)
+### 4.2 CDP IAM (Rollenpflege) vs. Ranger (Policy-Prüfung)
 
-| Quelle | API | Liefert für DCS |
+| Quelle | API | Rolle im MLS-Flow |
 | :---- | :---- | :---- |
-| **CDP IAM** | `POST https://iamapi.<region>.altus.cloudera.com/iam/getUser` mit signiertem Request (`CDP_ACCESS_KEY_ID` + `CDP_PRIVATE_KEY`) | E-Mail, `workloadUsername`, Status — **keine** `natoNationality` / `natoClearanceLevel` |
-| **CDP IAM** | `POST /iam/listGroupsForUser` | CDP-Gruppen (CRNs); optional `POST /iam/listGroups` für Namen |
-| **Ranger (Data Hub)** | `GET …/ranger/service/public/v2/api/roles/user/{workloadUser}` (Knox: `RANGER_GATEWAY_URL`, Basic Auth `RANGER_USER` / `RANGER_PASS`) | Rollen `natoNationality.DEU`, `natoClearanceLevel.3` → wirksame MLS-Attribute in Trino |
+| **CDP IAM** | `POST …/iam/listUserAssignedRoles` | **Zugewiesene Rollen** des Users (Management Console) |
+| **CDP IAM** | `POST …/iam/listGroupsForUser` + `listGroups` | **Gruppen** des Users |
+| **CDP IAM** | `POST …/iam/getUser` | User-Stammdaten (`workloadUsername`, E-Mail) |
+| **Ranger (Data Hub)** | `GET …/public/v2/api/roles/user/{TRINO_USER}` | Was Ranger **nach Sync** für **Policy-Auswertung** sieht (`natoNationality.*`, `natoClearanceLevel.*`) |
+
+Alle IAM-Calls: signiert mit `CDP_ACCESS_KEY_ID` + `CDP_PRIVATE_KEY` ([Request Signing](https://cloudera.github.io/cdp-dev-docs/api-docs/swagger/request_signing.html)).
 
 Ohne Body bei `getUser` gilt der User der **Access Keys**. Für einen anderen Control-Plane-User: `{"userId":"<id oder CRN>"}` (Admin-Key) oder auf der Application `DCS_CDP_USER_ID` setzen.
 
