@@ -16,6 +16,8 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 
 **Leitprinzip:** Policies werden **einmal in Ranger** definiert und **an jeder Engine** durchgesetzt. Die **triton-ui** konsumiert Trino **mit Endnutzer-Identität** (kein technischer Superuser für Lagebild), damit Masking und RLS nicht umgangen werden.
 
+**Scope-Abgrenzung (AIS):** **AIS-Daten gelten als öffentlich** (Broadcast-Maritime-Domain, vergleichbar *NATO UNCLASSIFIED* / OFFEN). Die Tabelle `ais_events_ice` und zivil simulierte AIS-Streams sind **außerhalb des DCS-Schutzumfangs**: keine 4774/4778-Pflicht am AIS-Ingest, keine `row_*`-Sicherheitsspalten, keine Ranger Row-Filter oder Column-Masks auf AIS-Koordinaten. DCS gilt für **militärische Aufklärung, NBA/HITL, STANAG-Lage, Flotten-Simulationen (nicht-öffentlich), LiDAR/Bojen-Sensorik und abgeleitete veredelte Produkte** — nicht für Roh-AIS.
+
 ---
 
 ## 2. Ist-Zustand Triton (Relevant für DCS)
@@ -23,7 +25,7 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 | Schicht | Komponente | Pfad / Artefakt | DCS-Lücke |
 | :---- | :---- | :---- | :---- |
 | Ingest | NiFi Python / Flows | `nifi-processors/`, `nifi-flow/proj_triton*` | Keine 4778-Prüfung; keine normalisierten Sicherheits-Spalten |
-| Lakehouse | Iceberg `defense` | `cdw-analyse/create_db_tables_*.sql`, `sql/nba_schema_*.sql` | Keine MLS-Spalten für Row-Filter; volle Lat/Lon in AIS |
+| Lakehouse | Iceberg `defense` | `cdw-analyse/create_db_tables_*.sql`, `sql/nba_schema_*.sql` | Keine MLS-Spalten auf **geschützten** Tabellen; AIS bewusst ungeschützt (öffentlich) |
 | Streaming | Flink CSA | `csa-flink/` | Keine Tag-Übernahme in abgeleitete Tabellen |
 | Konsum | triton-ui API | `triton-ui/server/queries.js` | JDBC oft als Service-Account → Ranger sieht einen Nutzer |
 | Konsum | CDV | `cdv/` | Dataset-scoped, keine Atlas-Tags |
@@ -76,22 +78,31 @@ Promotion-Job (NiFi oder CML): `INSERT INTO defense.<t> SELECT … FROM defense_
 
 ## 4. Kritische Tabellen und Tag-Defaults (Triton)
 
+### 4.0 Öffentliche Daten (kein DCS)
+
+| Tabelle | Inhalt | DCS |
+| :---- | :---- | :---- |
+| `ais_events_ice` | Öffentliches / Broadcast-AIS (Zivilverkehr, Demo-Simulation) | **Kein Schutz** — Atlas optional nur `NATO_CLASSIFICATION` Level `0` (NU) zur Lineage-Kennzeichnung; **keine** Ranger-Tag-Policies |
+| `baltic_sea_harbours` | Referenz-Häfen | Kein Schutz |
+| Öffentliche Sanktions-/Listen-Referenzen | `sanctioned_vessels` (policy nach Quelle; keine Koordinaten-Sensitivität) | Nur `NR` wenn Listeninhalt national eingestuft — nicht AIS-bezogen |
+
+**Hinweis:** Militärische Positionen in Triton laufen **nicht** als geschütztes AIS, sondern über **eigene Tabellen** (`rus_naval_fleet_positions`, STANAG-/Marine-Simulatoren, NBA-Alerts). AIS darf im Lagebild **parallel** zu geschützten Layern angezeigt werden; Joins müssen verhindern, dass geschützte Spalten über AIS-Queries indirekt leaken (siehe §6.3).
+
 ### 4.1 Tabellen mit MLS-Relevanz
 
 | Tabelle | Inhalt | Tabellen-Tag (Initial) | Spalten-Gruppen (Column-Group ABAC) |
 | :---- | :---- | :---- | :---- |
-| `ais_events_ice` | Zivil/militärisch AIS | `NC`, `REL NATO,DEU,…`, Mission Übung | `latitude`, `longitude` + `mmsi` + `event_timestamp` + `speed` + `course` |
-| `rus_naval_fleet_positions` | Synthetische Rot-Flotte | `NS`, nationale REL enger | Wie AIS |
+| `rus_naval_fleet_positions` | Synthetische Rot-Flotte (nicht öffentliches AIS) | `NS`, nationale REL enger | `latitude`, `longitude` + `mmsi` + `event_timestamp` + `speed` + `course` |
 | `maritime_surveillance_reports` | STANAG-ähnliche Lage | `NC`–`NS` je Simulator-Label | POSITION-Felder + Berichtstext |
 | `nba_incidents` | HITL-Fälle | dynamisch pro Incident | `decision_record_json`, Koordinaten aus Alert |
 | `nba_coa_runs` | COA-Matrix | ≥ Incident-Level | Sim-Parameter mit präziser Geo |
 | `lidar_simulation_metadata` | LAS-Metadaten | `NR`–`NC` | Footprint / Koordinaten |
 | `bojen_*` / Sensor | MAD-Bojen | `NR`, `DQ=2` | `geo_position_lat`, `geo_position_lon` |
-| `sanctioned_vessels` | Sanktionslisten | `NR`, `REL NATO` | weniger Geo-sensitiv |
+| `vessel_outliers` | Aufklärungsprodukt (abgeleitet) | `NC`–`NS` je Regel | Koordinaten nur insofern nicht rein aus öffentlichem AIS replizierbar — Fokus auf **Bewertung/ELINT-Felder** |
 
 ### 4.2 Row-Level-Spalten (denormalisiert für Ranger RLS)
 
-Für gemischte MLS in **einer** Iceberg-Tabelle (NATO-DCS §6.4) additive Spalten — befüllt beim Ingest aus 4774/DQ:
+**Nicht** auf `ais_events_ice`. Für gemischte MLS in **geschützten** Iceberg-Tabellen (NATO-DCS §6.4) additive Spalten — befüllt beim Ingest aus 4774/DQ:
 
 | Spalte | Typ (Trino/Iceberg) | Quelle |
 | :---- | :---- | :---- |
@@ -116,7 +127,7 @@ Umsetzung **ausschließlich über Ranger Column Masking** (NATO-DCS §7), nicht 
 | `qualityTier` &lt; `natoMinDqTier` des Nutzers | `Nullify` oder Custom UDF **Koordinaten auf 0,1°** (nur wenn Policy explizit „deduct“ statt „hide“ verlangt) |
 | Hash-Masking auf STANAG-1059-Codes | **Verboten** (Rainbow-Risiko) → `Nullify` oder gesalzene UDF |
 
-**Column-Group:** In Atlas dieselben `NATO_CLASSIFICATION` / `NATO_DATA_QUALITY`-Tags auf `latitude`, `longitude`, `speed`, `course`, `event_timestamp`, `mmsi` der gleichen Entität — verhindert Triangulation nach Nullify nur einer Spalte.
+**Column-Group:** Auf **geschützten** Tabellen (§4.1) dieselben `NATO_CLASSIFICATION` / `NATO_DATA_QUALITY`-Tags auf `latitude`, `longitude`, `speed`, `course`, `event_timestamp`, `mmsi` — verhindert Triangulation nach Nullify nur einer Spalte. **Nicht anwenden auf öffentlichem AIS.**
 
 ---
 
@@ -180,18 +191,19 @@ Geplante Vorlagen (manuell in Ranger importieren oder über Ranger REST in CI):
 | `tag_deny_mission.json` | Mission Caveat |
 | `tag_deny_data_quality.json` | `qualityTier` vs `natoMinDqTier` |
 | `mask_classification_coordinates.json` | `ctx.tagAttr` + `Math.max` High-Water-Mark |
-| `row_filter_maritime_tracks.sql` | Parameter `USER.nato*` für `ais_events_ice` |
+| `row_filter_nba_incidents.sql` | Parameter `USER.nato*` für `nba_incidents` / Surveillance |
 
 Policy-Namen mit Präfix `01_`, `02_` für lexikographische Masking-Priorität (NATO-DCS §6.3).
 
-### 6.3 High-Water-Mark bei Joins
+### 6.3 High-Water-Mark bei Joins (AIS + geschützte Produkte)
 
-NBA-Pipeline und Lagebild-SQL, die AIS mit Outliers/ELINT joinen:
+Lagebild und NBA-SQL joinen häufig **öffentliches AIS** mit **geschützten** Tabellen (`nba_incidents`, Outliers, STANAG):
 
-- Atlas-Lineage muss Tags auf Ergebnis-Spalten vererben (`propagateTags`).  
-- Ranger evaluiert **jedes** anliegende `NATO_CLASSIFICATION`-Tag → Deny-First verhindert „schwächstes Tag gewinnt“.
+- AIS-Seite: **keine** Tags / kein Masking.  
+- Geschützte Seite: volle Atlas-Tags + Ranger Deny/Mask.  
+- **CTAS / Views:** Lineage (`propagateTags`) erbt nur von geschützten Quellspalten; AIS-Spalten bleiben untagged (NU). Ergebnis-Views, die geschützte Felder exponieren, tragen Tags der **strengsten geschützten** Eingabe — nicht von AIS.
 
-Testfall (Pflicht): `SELECT` mit Join `ais_events_ice` + hochklassifizierte Spalte → Partner ohne Clearance sieht **keine** partiellen Leaks.
+Testfall (Pflicht): `SELECT` mit Join `ais_events_ice` + `nba_incidents` → Partner ohne Mission/Clearance sieht **volles AIS**, aber `decision_record_json` / Incident-Koordinaten **maskiert oder Zeile gefiltert** — kein Leak über JOIN-Selektion auf geschützte Spalten.
 
 ---
 
@@ -219,7 +231,7 @@ Lab-Modus: Signaturprüfung mit Testkeystore; Produktion: HSM / nationale PKI-An
 | Quelle | `qualityTier` | `admiraltyCode` |
 | :---- | :---- | :---- |
 | NiFi Simulator | 1 `RAW_UNVERIFIED` | `D4` / `F6` |
-| Flink Outlier (korreliert) | 2 `CORRELATED` | `B3` |
+| Flink Outlier (korreliert, **nicht** Roh-AIS-Replay) | 2 `CORRELATED` | `B3` |
 | NBA HITL approve + zweite Quelle | 3 `VERIFIED_GOLD` | `A1` |
 
 NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 nur nach HITL-Workflow (bestehendes `approved_coa_id` als Gate).
@@ -236,7 +248,7 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 | **CML / CrewAI** | Spark FGAC für Materialize-Jobs; Agents nur `natoMinDqTier` ≥ konfiguriert |
 | **Egress** (SITREP PDF, Semantica) | Export-Service neu: 4778-Encapsulated Bundle; filtert vor Export wie Ranger |
 
-**Agenten-Tab:** Kein Bypass — Tools (`mcp iceberg query`) mit **gleicher** Ranger-identität; keine Roh-AIS in LLM ohne DQ/Clearance (bestehendes Gate aus Phase 8 verschärfen).
+**Agenten-Tab:** Kein Bypass — Tools (`mcp iceberg query`) mit **gleicher** Ranger-identität; **öffentliches AIS** darf in LLM-Kontext; **NBA/STANAG/FLotten** nur gemäß Clearance/DQ (Gate Phase 8 verschärfen).
 
 ---
 
@@ -256,8 +268,8 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 | :-- | :---- | :---- |
 | 1.1 | Atlas typedef REST (NATO_* Classifications) | `cdw-analyse/atlas/nato_dcs_typedefs.json` |
 | 1.2 | Schema `defense_staging` + Promotion-Prozess | DDL + Runbook |
-| 1.3 | DDL Row-Level-Spalten auf `ais_events_ice`, `nba_incidents` | `sql/dcs_row_security_columns.sql` |
-| 1.4 | Manuell: Tags auf 2 Pilot-Tabellen in Lab-Atlas | Testreport |
+| 1.3 | DDL Row-Level-Spalten auf `nba_incidents`, `maritime_surveillance_reports`, `rus_naval_fleet_positions` (nicht AIS) | `sql/dcs_row_security_columns.sql` |
+| 1.4 | Manuell: Tags auf 2 Pilot-Tabellen in Lab-Atlas (z. B. NBA + STANAG; AIS nur NU-Kennzeichnung) | Testreport |
 
 ### Phase DCS-2 — Ranger Policies & Identität (2–3 Sprints)
 
@@ -293,19 +305,31 @@ Checkliste aus NATO-DCS §9 (STANAG-4778-Boundary, Staging→Prod, Deny-First, M
 
 ## 10. Abnahmescenario (drei Rollen — Triton-Daten)
 
-Abfrage (vereinfacht):
+**Teil A — Öffentliches AIS (alle Personas gleich):**
 
 ```sql
-SELECT mmsi, latitude, longitude, row_admiralty_code, elint_placeholder
+SELECT mmsi, latitude, longitude, speed, course
 FROM iceberg.defense.ais_events_ice
+LIMIT 100;
+```
+
+Erwartung: **immer Klartext**, unabhängig von `natoClearanceLevel` / Nation — kein Ranger-Eingriff.
+
+**Teil B — Geschütztes Produkt (DCS):**
+
+```sql
+SELECT flow_uuid, incident_lat, incident_lon, row_admiralty_code, elint_placeholder
+FROM iceberg.defense.nba_incidents
 WHERE row_mission_code = 'TRITON-BALTIC-26';
 ```
 
-| Persona | Attribute | Erwartung |
+| Persona | Attribute | Erwartung (Teil B) |
 | :---- | :---- | :---- |
-| **Analyst DEU** | Clr 3, Mission TRITON-BALTIC-26, MinDq 1 | Zeilen mit REL DEU/NATO; Koordinaten Klartext; Roh-ELINT sichtbar wenn Spalte NS und User NS |
+| **Analyst DEU** | Clr 3, Mission TRITON-BALTIC-26, MinDq 1 | Zeilen mit REL DEU/NATO; Incident-Koordinaten Klartext; Roh-ELINT sichtbar wenn Spalte NS und User NS |
 | **Partner SWE** | Clr 3, MinDq 2 | Keine Zeilen mit REL nur DEU; ELINT `NULL`; Koordinaten nur wenn DQ≥2 und REL SWE/NATO |
-| **C2 NOR** | Clr 2, MinDq 3 | Nur Gold-Tracks; Koordinaten nur bei `row_quality_tier=3` und ≤ NC |
+| **C2 NOR** | Clr 2, MinDq 3 | Nur Gold-Incidents; Koordinaten nur bei `row_quality_tier=3` und ≤ NC |
+
+**Teil C — Join (Lagebild):** gleiche AIS-Dichte für alle; geschützte NBA-Spalten wie Teil B.
 
 Automatisierung: `dcs_policy_regression.sql` mit festen Testidentitäten (Trino impersonation oder Service-Tests in CDP).
 
@@ -317,7 +341,8 @@ Automatisierung: `dcs_policy_regression.sql` mit festen Testidentitäten (Trino 
 | :---- | :---- |
 | Zero-Day zwischen CREATE TABLE und TagSync | Staging + Promotion (§3.1) |
 | UI umgeht Ranger mit Admin-JDBC | Phase DCS-4.1 Pflicht; RAZ auf Bucket |
-| Inferenz über Telemetrie | Column-Group ABAC (§4.3) |
+| Inferenz über Telemetrie auf **geschützten** Tracks | Column-Group ABAC (§4.3); AIS ausgenommen |
+| Join AIS + NBA leakt geschützte Felder | Getrennte Policies; Views/CTAS-Lineage nur auf geschützten Spalten (§6.3) |
 | Simulatoren ohne echte 4778-Signatur | Lab `binding_valid=true` nur in `defense_staging`; Prod-Gate |
 | CDP 7.3.1 ohne MultiSourceUserStoreRetriever | Fallback `RangerAdminUserStoreRetriever` (NATO-DCS §5.2) |
 | Policy-Drift Trino vs Impala | Zentrale Exporte + gleiche `row_*`-Spalten |
