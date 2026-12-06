@@ -146,8 +146,6 @@ curl -s -u "${RANGER_USER}:${RANGER_PASS}" \
 | `DCS_NATO_CLEARANCE_LEVEL` | *(optional)* UI-Override, z. B. `3` |
 | `DCS_PERSONA_LABEL` | *(optional)* Anzeige-Text |
 
-CML kann zusätzlich `REMOTE-USER` setzen (Transparent Auth) — die UI zeigt das nur zum Abgleich; **maßgeblich ist `TRINO_USER`** auf der Application.
-
 Ohne `DCS_*`: UI liest **`triton_ui_user_bindings.json`** anhand von `TRINO_USER`.
 
 ### 4.2 CDP Control Plane API (IAM) vs. Ranger (MLS-Attribute)

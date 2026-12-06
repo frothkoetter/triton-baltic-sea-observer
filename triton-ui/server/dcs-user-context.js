@@ -95,18 +95,21 @@ function resolveFromBindings(trinoUser) {
   };
 }
 
+/** Workload user for Ranger / bindings — Application `TRINO_USER` is authoritative. */
+export function effectiveWorkloadUser() {
+  const explicit = String(process.env.DCS_RANGER_USER ?? "").trim();
+  if (explicit) return explicit;
+  const override = String(process.env.TRINO_SESSION_USER ?? "").trim();
+  if (override) return override;
+  return String(process.env.TRINO_USER ?? "").trim() || null;
+}
+
 /**
  * Effective DCS identity — must match Ranger + Trino session (`TRINO_USER` on Application).
- * @param {{ trinoUser?: string | null, remoteUser?: string | null, mismatchWarning?: string | null }} [opts]
+ * @param {{ trinoUser?: string | null }} [opts]
  */
 export function getDcsUserContext(opts = {}) {
-  const trinoUser =
-    opts.trinoUser ??
-    (String(process.env.DCS_RANGER_USER ?? "").trim() ||
-      String(process.env.TRINO_USER ?? "").trim() ||
-      null);
-  const remoteUser = opts.remoteUser ?? null;
-  const mismatchWarning = opts.mismatchWarning ?? null;
+  const trinoUser = opts.trinoUser ?? effectiveWorkloadUser();
 
   const fromEnv = resolveFromEnv();
   if (fromEnv) {
@@ -114,8 +117,6 @@ export function getDcsUserContext(opts = {}) {
       ok: true,
       ...fromEnv,
       trinoUser: fromEnv.trinoUser ?? trinoUser,
-      remoteUser,
-      mismatchWarning,
     };
   }
   if (trinoUser) {
@@ -125,8 +126,6 @@ export function getDcsUserContext(opts = {}) {
         ok: true,
         ...fromBindings,
         trinoUser,
-        remoteUser,
-        mismatchWarning,
       };
     }
   }
@@ -135,8 +134,6 @@ export function getDcsUserContext(opts = {}) {
     source: trinoUser ? "unmapped" : "none",
     persona: null,
     trinoUser,
-    remoteUser,
-    mismatchWarning,
     rangerRoles: [],
     natoNationality: null,
     natoClearanceLevel: null,

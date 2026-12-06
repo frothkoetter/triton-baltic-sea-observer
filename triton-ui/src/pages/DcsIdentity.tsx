@@ -109,15 +109,6 @@ export function DcsIdentityPage() {
             </dd>
             <dt>Trino-User (TRINO_USER)</dt>
             <dd className="mono">{eff.trinoUser ?? data?.trinoUser ?? data?.rangerLookupUser ?? "—"}</dd>
-            {data?.remoteUser ? (
-              <>
-                <dt>CML REMOTE-USER</dt>
-                <dd className="mono">{data.remoteUser}</dd>
-              </>
-            ) : null}
-            {data?.mismatchWarning ? (
-              <p className="status-warn">{String(data.mismatchWarning)}</p>
-            ) : null}
             {data?.note ? <p className="muted">{String(data.note)}</p> : null}
             <dt>Ranger-Rollen</dt>
             <dd className="mono">{eff.rangerRoles?.join(", ") || "—"}</dd>

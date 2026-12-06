@@ -5,8 +5,6 @@ export type DcsUserContext = {
   persona?: string | null;
   /** Trino session user from Application env (TRINO_USER). */
   trinoUser?: string | null;
-  remoteUser?: string | null;
-  mismatchWarning?: string | null;
   rangerRoles?: string[];
   natoNationality?: string | null;
   natoClearanceLevel?: string | null;

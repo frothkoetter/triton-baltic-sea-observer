@@ -4,22 +4,14 @@ import {
   parseNatoAttributesFromRangerRoleNames,
   rangerApiConfigured,
 } from "./ranger-api-client.js";
-import { clearanceLabel, getDcsUserContext } from "./dcs-user-context.js";
-import {
-  effectiveWorkloadUser,
-  remoteUserFromRequest,
-  remoteUserPermFromRequest,
-  viewerIdentityMismatchWarning,
-} from "./viewer-identity.js";
+import { clearanceLabel, effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
 
 const CACHE_TTL_MS = Number(process.env.DCS_IDENTITY_CACHE_MS || 60_000);
 let cached = null;
 let cachedAt = 0;
 
-function workloadUserForRanger(req) {
-  const explicit = String(process.env.DCS_RANGER_USER ?? "").trim();
-  if (explicit) return explicit;
-  return effectiveWorkloadUser(req);
+function workloadUserForRanger() {
+  return effectiveWorkloadUser();
 }
 
 function buildEffectiveLayer(sources, ctxOpts) {
@@ -48,19 +40,17 @@ function buildEffectiveLayer(sources, ctxOpts) {
   };
 }
 
-export async function resolveDcsIdentity({ refresh = false, req = null } = {}) {
+export async function resolveDcsIdentity({ refresh = false } = {}) {
   const now = Date.now();
-  const cacheKey = `${effectiveWorkloadUser(req) ?? ""}:${remoteUserFromRequest(req) ?? ""}`;
+  const cacheKey = effectiveWorkloadUser() ?? "";
   if (!refresh && cached && cached.cacheKey === cacheKey && now - cachedAt < CACHE_TTL_MS) {
     return cached.payload;
   }
 
-  const trinoUser = effectiveWorkloadUser(req);
-  const remoteUser = remoteUserFromRequest(req);
-  const mismatchWarning = viewerIdentityMismatchWarning(trinoUser, remoteUser);
-  const ctxOpts = { trinoUser, remoteUser, mismatchWarning };
+  const trinoUser = effectiveWorkloadUser();
+  const ctxOpts = { trinoUser };
   const staticCtx = getDcsUserContext(ctxOpts);
-  const rangerUser = workloadUserForRanger(req);
+  const rangerUser = workloadUserForRanger();
 
   const sources = {
     env: null,
@@ -114,9 +104,6 @@ export async function resolveDcsIdentity({ refresh = false, req = null } = {}) {
       effective.trinoUser || effective.natoNationality || effective.natoClearanceLevel
     ),
     trinoUser: trinoUser ?? staticCtx.trinoUser ?? rangerUser,
-    remoteUser,
-    remoteUserPerm: remoteUserPermFromRequest(req),
-    mismatchWarning,
     rangerLookupUser: rangerUser,
     effective,
     note:
