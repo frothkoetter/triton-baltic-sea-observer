@@ -518,7 +518,12 @@ class LidarSimulator(FlowFileTransform):
             "lidar.heading_deg": str(spec.heading_deg),
             "lidar.classification": str(class_code),
         }
-        attrs.update(lidar_dcs_nifi_attributes(class_code, center_lat, center_lon))
+        # DCS / nearest-land (haversine over harbour seeds) — only here, not a separate NiFi processor.
+        dcs_attrs = lidar_dcs_nifi_attributes(class_code, center_lat, center_lon)
+        if dcs_attrs:
+            attrs.update(dcs_attrs)
+        else:
+            attrs["dcs.mls_applies"] = "false"
 
         return FlowFileTransformResult(
             relationship="success",

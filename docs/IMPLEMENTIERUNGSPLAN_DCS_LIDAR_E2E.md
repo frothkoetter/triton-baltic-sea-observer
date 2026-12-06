@@ -12,8 +12,7 @@ Ziel: Geschützte LiDAR-Szenen (`classification` 0, 6–9) von zivilen Szenen tr
 ```mermaid
 flowchart LR
   subgraph ingest [NiFi]
-    LS[LidarSimulator.py]
-    GE[LidarDcsGeoEnrich.py optional]
+    LS[LidarSimulator.py + lidar_dcs_attributes]
     S3[PutS3 / LAS]
     ICE[PutIceberg metadata]
   end
@@ -29,9 +28,8 @@ flowchart LR
     API[lidarScans query]
     BR[lidar-las-bridge S3]
   end
-  LS --> GE
-  GE --> S3
-  GE --> ICE
+  LS --> S3
+  LS --> ICE
   ICE --> TBL
   S3 --> LAS
   TBL --> AT
@@ -72,8 +70,9 @@ Siehe `ontology/enums/lidar_classification_codes.yaml`.
 | Datei | Rolle |
 | :---- | :---- |
 | `lidar_dcs_attributes.py` | Haversine zu **~15 Baltic-Harbour-Seeds** → STANAG-1059-Trigraph; `releasable_to = {TRIGR},NATO` |
-| `LidarSimulator.py` | Ruft DCS-Attribute nach Szenenerzeugung auf (**integriert**) |
-| `LidarDcsGeoEnrich.py` | **Optionaler** separater Processor, wenn LAS ohne Simulator (nur Attribute anreichern) |
+| `LidarSimulator.py` | Einziger NiFi-Schritt für Geo+DCS: nach Szenenerzeugung `lidar_dcs_nifi_attributes(classification, center_lat, center_lon)` |
+
+**Kein** separater GeoEnrich-Processor — nearest land und `row_releasable_to` entstehen im Simulator aus dem Szenenmittelpunkt (`lidar.center.*`).
 
 ### 3.2 FlowFile-Attribute (MLS-Zeilen)
 
@@ -89,10 +88,9 @@ Zivile Szenen: `dcs.mls_applies=false`, keine `row_*`.
 
 ### 3.3 NiFi-Flow (Showcase / proj_triton)
 
-1. `LidarSimulator` → `success`  
-2. *(Optional, wenn DCS aus Simulator entfernt)* `LidarDcsGeoEnrich`  
-3. PutS3 → `hadoop.file.url`  
-4. `AttributesToJSON` — Attributliste **erweitern**:
+1. `LidarSimulator` → `success` (liefert LAS + `lidar.*` + `dcs.*`)  
+2. PutS3 → `hadoop.file.url`  
+3. `AttributesToJSON` — Attributliste **erweitern**:
 
 ```text
 lidar.filename,lidar.vessel_type,lidar.vessel_name,lidar.center.lat,lidar.center.lon,
@@ -100,7 +98,7 @@ lidar.heading_deg,lidar.classification,lidar.point_count,hadoop.file.url,
 dcs.row_classification_level,dcs.row_releasable_to,dcs.row_near_country,dcs.nearest_land_km
 ```
 
-5. PutIceberg → `iceberg.defense.lidar_simulation_metadata`
+4. PutIceberg → `iceberg.defense.lidar_simulation_metadata`
 
 **Performance:** eine Haversine-Schleife über Seeds pro FlowFile (µs–ms), **kein** Trino-Join zur Laufzeit.
 
@@ -218,7 +216,7 @@ ORDER BY ingested_at DESC;
 | Phase | Inhalt | Deliverable |
 | :---- | :---- | :---- |
 | **L-0** | DDL + Doku | `dcs_lidar_ddl.sql`, diese Datei |
-| **L-1** | NiFi deploy `lidar_dcs_attributes.py`, `LidarDcsGeoEnrich.py`, Simulator | `upload/` + Flow-Attributliste |
+| **L-1** | NiFi deploy `lidar_dcs_attributes.py` + `LidarSimulator.py` (DCS integriert) | `upload/` + Flow-Attributliste |
 | **L-2** | Ranger Row Filter + Demo-Rollen A–D | Policy in UI + `dcs_lidar_rls_policy.sql` |
 | **L-3** | triton-ui Endnutzer-Trino + LAS-Gate | `queries.js`, `lidar.js` |
 | **L-4** | Regression | `cdw-analyse/sql/dcs_lidar_regression.sql` (optional) |
@@ -240,8 +238,8 @@ PYTHONPATH=upload python3 -m unittest tests.test_lidar_dcs_attributes -v
 
 | Artefakt | Pfad |
 | :---- | :---- |
-| DCS-Geo-Logik | `nifi-processors/upload/lidar_dcs_attributes.py` |
-| NiFi Enrich Processor | `nifi-processors/upload/LidarDcsGeoEnrich.py` |
+| DCS-Geo-Logik (Library) | `nifi-processors/upload/lidar_dcs_attributes.py` |
+| NiFi (Simulator only) | `nifi-processors/upload/LidarSimulator.py` |
 | Ranger-Filter | `cdw-analyse/sql/dcs_lidar_rls_policy.sql` |
 | Demo-Rollen (JSON) | `cdw-analyse/ranger/lidar_demo_roles.json` |
 | UI Query | `triton-ui/server/queries.js` → `lidarScans` |

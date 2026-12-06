@@ -22,6 +22,7 @@ class TestLidarDcsAttributes(unittest.TestCase):
         self.assertIn("NATO", attrs["dcs.row_releasable_to"])
         self.assertEqual(attrs["dcs.row_near_country"], "DEU")
         self.assertEqual(attrs["dcs.mls_applies"], "true")
+        self.assertIn("dcs.nearest_land_km", attrs)
 
     def test_unclassified_class_zero_protected(self):
         self.assertIn(0, LIDAR_MLS_CLASSIFICATIONS)

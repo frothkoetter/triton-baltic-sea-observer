@@ -2,6 +2,7 @@
 LiDAR DCS ingest helpers: MLS row attributes at NiFi processor time (no Trino geo join).
 
 Nearest coastal state via in-memory Baltic harbour seeds — O(n) per scene, one flowfile.
+Called from ``LidarSimulator.py`` after scene center is known (no separate GeoEnrich processor).
 """
 
 from __future__ import annotations
