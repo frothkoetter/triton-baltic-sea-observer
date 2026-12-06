@@ -4,6 +4,7 @@ import type { LidarScan } from "../lib/lidar";
 import {
   classificationDescription,
   formatReleasableTo,
+  formatRowClassificationLevel,
   normalizeViewerPoints,
   pseudoLidarPoints,
 } from "../lib/lidar";
@@ -122,6 +123,10 @@ export function LidarPointPreview({ scan }: Props) {
           <tr>
             <th>Released to</th>
             <td className="mono">{formatReleasableTo(scan)}</td>
+          </tr>
+          <tr>
+            <th>Row classification</th>
+            <td>{formatRowClassificationLevel(scan.row_classification_level)}</td>
           </tr>
           <tr>
             <th>Center</th>
