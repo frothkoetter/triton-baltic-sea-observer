@@ -151,6 +151,9 @@ OR (
 
 ## 6. Demo-Benutzer (Ranger Role Retriever)
 
+**Schritt-für-Schritt CDP UI & Ranger REST:** [`DCS_RANGER_USER_ROLES_CDP.md`](./DCS_RANGER_USER_ROLES_CDP.md)  
+**triton-ui Anzeige:** Header/Footer + LiDAR-Hinweis aus `TRINO_USER` / [`triton_ui_user_bindings.json`](../cdw-analyse/ranger/triton_ui_user_bindings.json).
+
 Konfiguration unter Ranger **Settings → Roles** (User erhält Rollen; UserSync optional parallel).
 
 | Ranger-Rolle | Abgeleitetes Attribut | Wert |

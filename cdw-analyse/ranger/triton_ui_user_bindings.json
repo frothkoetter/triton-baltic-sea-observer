@@ -1,0 +1,11 @@
+{
+  "description": "Maps Trino/LDAP usernames (TRINO_USER on CML Application) to LiDAR demo personas in lidar_demo_roles.json. Ranger must assign the same rangerRoles to these users.",
+  "personaFile": "lidar_demo_roles.json",
+  "bindings": {
+    "deu_analyst": "A — DEU Analyst (GEHEIM)",
+    "analyst_deu": "A — DEU Analyst (GEHEIM)",
+    "swe_observer": "B — SWE Observer (GEHEIM)",
+    "pol_analyst": "C — POL Analyst (GEHEIM)",
+    "deu_nc": "D — DEU NC-only (no GEHEIM LiDAR)"
+  }
+}

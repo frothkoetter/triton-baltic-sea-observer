@@ -1,0 +1,13 @@
+/** Mirrors GET /api/health → dcs (Ranger lab identity for display). */
+export type DcsUserContext = {
+  ok?: boolean;
+  source?: string;
+  persona?: string | null;
+  trinoUser?: string | null;
+  rangerRoles?: string[];
+  natoNationality?: string | null;
+  natoClearanceLevel?: string | null;
+  clearanceLabel?: string | null;
+  hint?: string;
+  warning?: string;
+};
