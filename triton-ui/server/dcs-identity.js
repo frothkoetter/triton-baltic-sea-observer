@@ -9,7 +9,7 @@ import {
   effectiveWorkloadUser,
   remoteUserFromRequest,
   remoteUserPermFromRequest,
-  trinoImpersonationEnabled,
+  viewerIdentityMismatchWarning,
 } from "./viewer-identity.js";
 
 const CACHE_TTL_MS = Number(process.env.DCS_IDENTITY_CACHE_MS || 60_000);
@@ -55,10 +55,10 @@ export async function resolveDcsIdentity({ refresh = false, req = null } = {}) {
     return cached.payload;
   }
 
-  const impersonation = trinoImpersonationEnabled();
-  const sessionUser = effectiveWorkloadUser(req);
-  const authUser = String(process.env.TRINO_USER ?? "").trim() || null;
-  const ctxOpts = { sessionUser, authUser, impersonation };
+  const trinoUser = effectiveWorkloadUser(req);
+  const remoteUser = remoteUserFromRequest(req);
+  const mismatchWarning = viewerIdentityMismatchWarning(trinoUser, remoteUser);
+  const ctxOpts = { trinoUser, remoteUser, mismatchWarning };
   const staticCtx = getDcsUserContext(ctxOpts);
   const rangerUser = workloadUserForRanger(req);
 
@@ -111,19 +111,17 @@ export async function resolveDcsIdentity({ refresh = false, req = null } = {}) {
   const effective = buildEffectiveLayer(sources, ctxOpts);
   const result = {
     ok: Boolean(
-      effective.trinoUser ||
-        effective.natoNationality ||
-        effective.natoClearanceLevel ||
-        effective.trinoAuthUser
+      effective.trinoUser || effective.natoNationality || effective.natoClearanceLevel
     ),
-    trinoUser: sessionUser ?? staticCtx.trinoUser ?? rangerUser,
-    trinoAuthUser: authUser,
-    trinoSessionUser: sessionUser,
-    impersonation,
-    remoteUser: remoteUserFromRequest(req),
+    trinoUser: trinoUser ?? staticCtx.trinoUser ?? rangerUser,
+    remoteUser,
     remoteUserPerm: remoteUserPermFromRequest(req),
+    mismatchWarning,
     rangerLookupUser: rangerUser,
     effective,
+    note:
+      "TRINO_USER in der Application-Env ist der Trino-Session-User (z. B. frothkoetter). " +
+      "CDP-Impersonation auf dem Coordinator ändert daran nichts — kein separater System-Account in der UI.",
     sources,
     apis: {
       ranger: rangerFetch ?? {

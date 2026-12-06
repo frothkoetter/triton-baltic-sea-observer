@@ -95,10 +95,10 @@ import { runTrino, trinoConfigured, trinoEnvDiagnostics } from "./trino-client.j
 import { getDataQualitySummary } from "./dq-score.js";
 import { getDcsUserContext } from "./dcs-user-context.js";
 import { resolveDcsIdentity } from "./dcs-identity.js";
-import { runWithRequestSession } from "./request-session-store.js";
 import {
   effectiveWorkloadUser,
-  trinoImpersonationEnabled,
+  remoteUserFromRequest,
+  viewerIdentityMismatchWarning,
 } from "./viewer-identity.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -125,15 +125,6 @@ app.use((req, res, next) => {
   runWithDataMode(req, () => next());
 });
 
-app.use((req, res, next) => {
-  runWithRequestSession(
-    {
-      sessionUser: effectiveWorkloadUser(req),
-      impersonation: trinoImpersonationEnabled(req),
-    },
-    () => next()
-  );
-});
 
 app.get("/api/s3/diagnose", async (req, res) => {
   const { spawn } = await import("node:child_process");
@@ -269,23 +260,22 @@ app.get("/api/health", async (req, res) => {
       ...trinoEnvDiagnostics(),
     },
     dataQuality: getDataQualitySummary(),
-    dcs: getDcsUserContext({
-      sessionUser: effectiveWorkloadUser(req),
-      authUser: String(process.env.TRINO_USER ?? "").trim() || null,
-      impersonation: trinoImpersonationEnabled(req),
-    }),
+    dcs: getDcsUserContext(dcsContextOpts(req)),
   });
 });
 
+function dcsContextOpts(req) {
+  const trinoUser = effectiveWorkloadUser(req);
+  const remoteUser = remoteUserFromRequest(req);
+  return {
+    trinoUser,
+    remoteUser,
+    mismatchWarning: viewerIdentityMismatchWarning(trinoUser, remoteUser),
+  };
+}
+
 app.get("/api/dcs/context", (req, res) => {
-  res.json({
-    ok: true,
-    ...getDcsUserContext({
-      sessionUser: effectiveWorkloadUser(req),
-      authUser: String(process.env.TRINO_USER ?? "").trim() || null,
-      impersonation: trinoImpersonationEnabled(req),
-    }),
-  });
+  res.json({ ok: true, ...getDcsUserContext(dcsContextOpts(req)) });
 });
 
 app.get("/api/dcs/identity", async (req, res) => {

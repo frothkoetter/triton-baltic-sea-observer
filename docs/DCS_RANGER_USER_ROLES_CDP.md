@@ -16,7 +16,7 @@ Trino-User → Persona: [`cdw-analyse/ranger/triton_ui_user_bindings.json`](../c
 | **IdP / LDAP** | Benutzer `deu_analyst`, `swe_observer`, … mit Passwort für Trino |
 | **Ranger** | Rollen `natoNationality.DEU` + `natoClearanceLevel.3` → Attribute `natoNationality`, `natoClearanceLevel` in der Trino-Session |
 | **Ranger Policy** | Row-Filter aus [`dcs_lidar_rls_policy.sql`](../cdw-analyse/sql/dcs_lidar_rls_policy.sql) auf `cm_trino` |
-| **CML Application (triton-ui)** | Trino **Impersonation**: JDBC-Auth (`TRINO_USER`) ≠ Session-User (`REMOTE-USER` vom CML-Proxy); DCS/Ranger-Lookup auf Session-User |
+| **CML Application (triton-ui)** | `TRINO_USER` in der Application-Env = Endnutzer (z. B. `frothkoetter`); Trino-Impersonation passiert **auf dem Coordinator**, nicht als zweiter User in der App |
 | **triton-ui** | Anzeige **Nation · Clearance** (aus Bindings oder `DCS_NATO_*`) |
 
 **Wichtig:** Ranger wertet nur die Identität aus, mit der **Trino** verbunden ist. Die UI-Anzeige ist eine **Lab-Hilfe** — sie ersetzt keinen Ranger-Check.
@@ -141,16 +141,14 @@ curl -s -u "${RANGER_USER}:${RANGER_PASS}" \
 
 | Variable | Zweck |
 | :---- | :---- |
-| `TRINO_USER` / `TRINO_PASSWORD` | JDBC-Principal mit Impersonationsrecht (nicht die MLS-Identität) |
-| `TRINO_IMPERSONATION` | `true` — Session-User aus `REMOTE-USER` (CML Transparent Auth), nicht aus `TRINO_USER` |
-| `TRINO_SESSION_USER` | *(Lab ohne CML-Header)* fester impersonierter User, z. B. `deu_analyst` |
+| `TRINO_USER` / `TRINO_PASSWORD` | Endnutzer = Trino-Session = Ranger-User (kein separater System-Account in der Env) |
 | `DCS_NATO_NATIONALITY` | *(optional)* UI-Override, z. B. `DEU` |
 | `DCS_NATO_CLEARANCE_LEVEL` | *(optional)* UI-Override, z. B. `3` |
 | `DCS_PERSONA_LABEL` | *(optional)* Anzeige-Text |
 
-**CML** setzt pro Browser-Request `REMOTE-USER=<workload-user>` — das ist der Ranger-/Trino-`current_user` für DCS.
+CML kann zusätzlich `REMOTE-USER` setzen (Transparent Auth) — die UI zeigt das nur zum Abgleich; **maßgeblich ist `TRINO_USER`** auf der Application.
 
-Ohne `DCS_*`: UI liest **`triton_ui_user_bindings.json`** anhand des **Session-Users** (nicht des JDBC-Auth-Users).
+Ohne `DCS_*`: UI liest **`triton_ui_user_bindings.json`** anhand von `TRINO_USER`.
 
 ### 4.2 CDP Control Plane API (IAM) vs. Ranger (MLS-Attribute)
 
@@ -170,7 +168,7 @@ Signing-Spezifikation: [CDP Request Signing V1](https://cloudera.github.io/cdp-d
 | :---- | :---- |
 | `RANGER_GATEWAY_URL` | Knox-Ranger-Basis, z. B. `https://<host>/<topology>/cdp-proxy-api/ranger/service` |
 | `RANGER_USER` / `RANGER_PASS` | Ranger-Admin oder lesender Service-User für Rollen-Lookup |
-| `DCS_RANGER_USER` | *(optional)* Ranger-Lookup-User (Default: impersonierter Session-User / `REMOTE-USER`) |
+| `DCS_RANGER_USER` | *(optional)* Ranger-Lookup-User (Default: `TRINO_USER`) |
 | `CDP_ACCESS_KEY_ID` / `CDP_PRIVATE_KEY` | IAM-API (Control Plane) |
 | `CDP_REGION` | *(optional)* Default `us-west-1` → `iamapi.<region>.altus.cloudera.com` |
 | `DCS_CDP_USER_ID` | *(optional)* `getUser` / `listGroupsForUser` für festen User statt Key-Inhaber |

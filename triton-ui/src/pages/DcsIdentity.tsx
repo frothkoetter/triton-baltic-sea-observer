@@ -107,16 +107,18 @@ export function DcsIdentityPage() {
               {eff.natoClearanceLevel ?? "—"}
               {eff.clearanceLabel ? ` — ${eff.clearanceLabel}` : ""}
             </dd>
-            <dt>Trino-Session (impersoniert)</dt>
-            <dd className="mono">{eff.trinoUser ?? data?.trinoSessionUser ?? data?.rangerLookupUser ?? "—"}</dd>
-            {data?.impersonation ? (
+            <dt>Trino-User (TRINO_USER)</dt>
+            <dd className="mono">{eff.trinoUser ?? data?.trinoUser ?? data?.rangerLookupUser ?? "—"}</dd>
+            {data?.remoteUser ? (
               <>
-                <dt>Trino-Auth (JDBC)</dt>
-                <dd className="mono">{data.trinoAuthUser ?? "—"}</dd>
-                <dt>CDP REMOTE-USER</dt>
-                <dd className="mono">{data.remoteUser ?? "—"}</dd>
+                <dt>CML REMOTE-USER</dt>
+                <dd className="mono">{data.remoteUser}</dd>
               </>
             ) : null}
+            {data?.mismatchWarning ? (
+              <p className="status-warn">{String(data.mismatchWarning)}</p>
+            ) : null}
+            {data?.note ? <p className="muted">{String(data.note)}</p> : null}
             <dt>Ranger-Rollen</dt>
             <dd className="mono">{eff.rangerRoles?.join(", ") || "—"}</dd>
           </dl>

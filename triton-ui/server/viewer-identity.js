@@ -1,19 +1,9 @@
 /**
- * Cloudera AI Application transparent auth: REMOTE-USER / REMOTE-USER-PERM headers.
+ * Optional CML transparent auth headers (informational cross-check).
+ * MLS / Ranger identity for triton-ui comes from Application env `TRINO_USER`
+ * (e.g. frothkoetter), not from a separate system account.
  * @see https://docs.cloudera.com/machine-learning/cloud/applications/topics/ml-securing-applications.html
  */
-
-import { getRequestSessionUser } from "./request-session-store.js";
-
-export function trinoImpersonationEnabled(req) {
-  const flag = String(process.env.TRINO_IMPERSONATION ?? "").trim().toLowerCase();
-  if (flag === "1" || flag === "true" || flag === "yes") return true;
-  if (String(process.env.TRINO_SESSION_USER ?? "").trim()) return true;
-  const auth = String(process.env.TRINO_USER ?? "").trim();
-  const remote = req ? remoteUserFromRequest(req) : getRequestSessionUser();
-  if (remote && auth && remote !== auth) return true;
-  return false;
-}
 
 /** HTTP header from CML proxy (case-insensitive). */
 export function remoteUserFromRequest(req) {
@@ -38,14 +28,20 @@ export function remoteUserPermFromRequest(req) {
 }
 
 /**
- * User whose Ranger roles / Trino session apply (impersonation target).
- * When impersonation is on, do not treat TRINO_USER (auth principal) as MLS identity.
+ * Workload user for Ranger bindings/API — `TRINO_USER` on the Application is authoritative.
  */
-export function effectiveWorkloadUser(req) {
-  const fromProxy = remoteUserFromRequest(req);
-  if (fromProxy) return fromProxy;
-  const sessionEnv = String(process.env.TRINO_SESSION_USER ?? "").trim();
-  if (sessionEnv) return sessionEnv;
-  if (trinoImpersonationEnabled()) return null;
+export function effectiveWorkloadUser(_req) {
+  const explicit = String(process.env.DCS_RANGER_USER ?? "").trim();
+  if (explicit) return explicit;
+  const override = String(process.env.TRINO_SESSION_USER ?? "").trim();
+  if (override) return override;
   return String(process.env.TRINO_USER ?? "").trim() || null;
+}
+
+export function viewerIdentityMismatchWarning(trinoUser, remoteUser) {
+  if (!trinoUser || !remoteUser || trinoUser === remoteUser) return null;
+  return (
+    `CML REMOTE-USER (${remoteUser}) weicht von TRINO_USER (${trinoUser}) ab — ` +
+    "für MLS/Ranger gilt TRINO_USER aus der Application-Env."
+  );
 }

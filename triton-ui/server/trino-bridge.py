@@ -71,19 +71,18 @@ def resolved_host() -> str:
 def connect():
     apply_trino_env()
     host = resolved_host()
-    auth_user = os.environ.get("TRINO_USER", "")
-    session_user = os.environ.get("TRINO_SESSION_USER", "").strip() or auth_user
+    user = os.environ.get("TRINO_USER", "")
     password = os.environ.get("TRINO_PASSWORD", "")
-    if not auth_user or not password:
+    if not user or not password:
         raise RuntimeError("Set TRINO_USER and TRINO_PASSWORD (or TRINO_JDBC_URL)")
     return trino.dbapi.connect(
         host=host,
         port=int(os.environ.get("TRINO_PORT", "443")),
-        user=session_user,
+        user=user,
         catalog=os.environ.get("TRINO_CATALOG", "iceberg"),
         schema=os.environ.get("TRINO_SCHEMA", "defense"),
         http_scheme="https",
-        auth=BasicAuthentication(auth_user, password),
+        auth=BasicAuthentication(user, password),
     )
 
 

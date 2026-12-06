@@ -3,11 +3,10 @@ export type DcsUserContext = {
   ok?: boolean;
   source?: string;
   persona?: string | null;
-  /** Impersonated workload user (Ranger / row filter). */
+  /** Trino session user from Application env (TRINO_USER). */
   trinoUser?: string | null;
-  trinoAuthUser?: string | null;
-  trinoSessionUser?: string | null;
-  impersonation?: boolean;
+  remoteUser?: string | null;
+  mismatchWarning?: string | null;
   rangerRoles?: string[];
   natoNationality?: string | null;
   natoClearanceLevel?: string | null;
