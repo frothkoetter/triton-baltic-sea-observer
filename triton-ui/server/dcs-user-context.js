@@ -35,7 +35,7 @@ function loadBindings() {
   return cachedBindingsDoc;
 }
 
-function clearanceLabel(level) {
+export function clearanceLabel(level) {
   const key = String(level ?? "").trim();
   return CLEARANCE_LABELS[key] ?? (key ? `Level ${key}` : null);
 }

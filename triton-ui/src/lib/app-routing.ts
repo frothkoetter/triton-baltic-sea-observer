@@ -7,7 +7,8 @@ export type AppZone =
   | "socmint"
   | "sitrep"
   | "agents"
-  | "nba";
+  | "nba"
+  | "dcs";
 
 /** Analysen sub-tabs — must match `TABS` in Analysen.tsx. */
 export const ANALYSEN_TAB_IDS = [
@@ -37,6 +38,7 @@ export function zoneFromLocationHash(rawHash: string): AppZone {
   if (h === "sitrep") return "sitrep";
   if (h === "agents") return "agents";
   if (h === "nba") return "nba";
+  if (h === "dcs") return "dcs";
   return "lagebild";
 }
 

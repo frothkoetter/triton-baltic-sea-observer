@@ -151,14 +151,39 @@ Ohne `DCS_*`: UI liest **`triton_ui_user_bindings.json`** anhand von `TRINO_USER
 
 Pro Persona **eigene CML Application** (oder Projekt-Env wechseln) mit passendem `TRINO_USER` ist das einfachste Lab-Setup.
 
-### 4.2 API
+### 4.2 CDP Control Plane API (IAM) vs. Ranger (MLS-Attribute)
 
-- `GET /api/health` → Objekt `dcs` (Nation, Clearance, Ranger-Rollen, Persona)
-- `GET /api/dcs/context` → nur DCS-Kontext
+| Quelle | API | Liefert für DCS |
+| :---- | :---- | :---- |
+| **CDP IAM** | `POST https://iamapi.<region>.altus.cloudera.com/iam/getUser` mit signiertem Request (`CDP_ACCESS_KEY_ID` + `CDP_PRIVATE_KEY`) | E-Mail, `workloadUsername`, Status — **keine** `natoNationality` / `natoClearanceLevel` |
+| **CDP IAM** | `POST /iam/listGroupsForUser` | CDP-Gruppen (CRNs); optional `POST /iam/listGroups` für Namen |
+| **Ranger (Data Hub)** | `GET …/ranger/service/public/v2/api/roles/user/{workloadUser}` (Knox: `RANGER_GATEWAY_URL`, Basic Auth `RANGER_USER` / `RANGER_PASS`) | Rollen `natoNationality.DEU`, `natoClearanceLevel.3` → wirksame MLS-Attribute in Trino |
 
-### 4.3 Anzeige in der UI
+Ohne Body bei `getUser` gilt der User der **Access Keys**. Für einen anderen Control-Plane-User: `{"userId":"<id oder CRN>"}` (Admin-Key) oder auf der Application `DCS_CDP_USER_ID` setzen.
 
-- **Header:** Badge `DCS DEU · Clr 3 · GEHEIM`
+Signing-Spezifikation: [CDP Request Signing V1](https://cloudera.github.io/cdp-dev-docs/api-docs/swagger/request_signing.html). Bequem zum Testen: `cdpcurl --profile … -X POST -d '{}' https://iamapi.us-west-1.altus.cloudera.com/iam/getUser`.
+
+### 4.3 triton-ui API & Umgebungsvariablen
+
+| Variable | Zweck |
+| :---- | :---- |
+| `RANGER_GATEWAY_URL` | Knox-Ranger-Basis, z. B. `https://<host>/<topology>/cdp-proxy-api/ranger/service` |
+| `RANGER_USER` / `RANGER_PASS` | Ranger-Admin oder lesender Service-User für Rollen-Lookup |
+| `DCS_RANGER_USER` | *(optional)* LDAP/Workload-User für Ranger-Lookup (Default: `TRINO_USER`) |
+| `CDP_ACCESS_KEY_ID` / `CDP_PRIVATE_KEY` | IAM-API (Control Plane) |
+| `CDP_REGION` | *(optional)* Default `us-west-1` → `iamapi.<region>.altus.cloudera.com` |
+| `DCS_CDP_USER_ID` | *(optional)* `getUser` / `listGroupsForUser` für festen User statt Key-Inhaber |
+
+HTTP:
+
+- `GET /api/health` → Objekt `dcs` (schneller Kontext: Env → Bindings)
+- `GET /api/dcs/context` → wie `dcs` in health
+- `GET /api/dcs/identity` → **voller Screen**: Ranger-API, IAM, Schichten, wirksame Nation/Clearance (`?refresh=1` umgeht 60s-Cache)
+
+### 4.4 Anzeige in der UI
+
+- **Header:** Badge `DCS DEU · Clr 3 · GEHEIM` (Klick → `#dcs` Info-Screen)
+- **Seite `#dcs`:** Meine DCS-Rollen & Security Context (API-Status, CDP IAM, Ranger-Schichten)
 - **Footer:** Trino-User + Ranger-Rollen (kurz)
 - **LiDAR-Seite:** Hinweis, welche MLS-Zeilen für diese Identität erwartet werden
 

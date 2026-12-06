@@ -90,6 +90,113 @@ a {
   font-weight: 500;
 }
 
+.dcs-badge--btn {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.dcs-badge--btn:hover {
+  border-color: var(--accent-amber);
+}
+
+.dcs-identity-page {
+  padding: 16px 20px 32px;
+  max-width: 1100px;
+}
+
+.dcs-identity-header h1 {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+}
+
+.dcs-identity-header p {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  max-width: 72ch;
+}
+
+.dcs-identity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.dcs-identity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dcs-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.dcs-card--highlight {
+  border-color: #3d5a80;
+  background: #121a28;
+}
+
+.dcs-card--compact {
+  font-size: 12px;
+}
+
+.dcs-card h2,
+.dcs-card h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.dcs-dl {
+  display: grid;
+  grid-template-columns: minmax(120px, 34%) 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.dcs-dl dt {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.dcs-dl dd {
+  margin: 0;
+}
+
+.dcs-dl--hero dd {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dcs-source-tag {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #1a2840;
+  color: var(--accent-amber);
+  vertical-align: middle;
+}
+
+.dcs-api-list {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
 .dcs-badge__label {
   color: var(--accent-amber);
 }

@@ -1,0 +1,189 @@
+import { useCallback, useEffect, useState } from "react";
+import { fetchJson } from "../api";
+import type { DcsIdentityLayer, DcsIdentityResponse } from "../lib/dcs-identity";
+
+function SourceTag({ source }: { source?: string }) {
+  const label = source ?? "—";
+  return <span className="dcs-source-tag">{label}</span>;
+}
+
+function LayerTable({ title, layer }: { title: string; layer?: DcsIdentityLayer | null }) {
+  if (!layer) {
+    return (
+      <section className="dcs-card">
+        <h3>{title}</h3>
+        <p className="muted">Nicht aktiv / keine Daten</p>
+      </section>
+    );
+  }
+  const roles = layer.rangerRoles?.length ? layer.rangerRoles.join(", ") : "—";
+  return (
+    <section className="dcs-card">
+      <h3>{title}</h3>
+      <dl className="dcs-dl">
+        <dt>Persona</dt>
+        <dd>{layer.persona ?? "—"}</dd>
+        <dt>Trino / Workload-User</dt>
+        <dd className="mono">{layer.trinoUser ?? "—"}</dd>
+        <dt>Nation (natoNationality)</dt>
+        <dd>{layer.natoNationality ?? "—"}</dd>
+        <dt>Clearance (natoClearanceLevel)</dt>
+        <dd>{layer.natoClearanceLevel ?? "—"}</dd>
+        <dt>Ranger-Rollen</dt>
+        <dd className="mono">{roles}</dd>
+      </dl>
+    </section>
+  );
+}
+
+export function DcsIdentityPage() {
+  const [data, setData] = useState<DcsIdentityResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (refresh = false) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const q = refresh ? "?refresh=1" : "";
+      const res = await fetchJson<DcsIdentityResponse>(`/api/dcs/identity${q}`);
+      if (!res.ok && res.error) throw new Error(res.error);
+      setData(res);
+    } catch (e) {
+      setError(String((e as Error).message || e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(false);
+  }, [load]);
+
+  const eff = data?.effective;
+  const cdp = data?.apis?.cdpIam as Record<string, unknown> | undefined;
+  const ranger = data?.apis?.ranger as Record<string, unknown> | undefined;
+  const cdpUser = cdp?.user as Record<string, unknown> | undefined;
+  const cdpGroups = (cdp?.groups as { name?: string | null; crn?: string }[]) ?? [];
+
+  return (
+    <div className="dcs-identity-page">
+      <header className="dcs-identity-header">
+        <h1>Meine DCS-Rollen &amp; Security Context</h1>
+        <p>
+          Nation und Clearance für MLS/Row-Filter stammen aus <strong>Ranger-Rollen</strong> am Data
+          Hub. Die <strong>CDP IAM API</strong> zeigt die Control-Plane-Identität (E-Mail, Gruppen) —
+          nicht die NATO-Attribute.
+        </p>
+        <div className="dcs-identity-actions">
+          <button type="button" className="nav-btn" disabled={loading} onClick={() => void load(false)}>
+            Aktualisieren
+          </button>
+          <button
+            type="button"
+            className="nav-btn"
+            disabled={loading}
+            onClick={() => void load(true)}
+            title="Cache umgehen (60s TTL)"
+          >
+            Neu von APIs laden
+          </button>
+        </div>
+      </header>
+
+      {loading && !data ? <p>Lade …</p> : null}
+      {error ? <p className="status-warn">{error}</p> : null}
+
+      {eff ? (
+        <section className="dcs-card dcs-card--highlight">
+          <h2>
+            Wirksame Anzeige (Trino-Session) <SourceTag source={eff.source} />
+          </h2>
+          <dl className="dcs-dl dcs-dl--hero">
+            <dt>Nation</dt>
+            <dd>{eff.natoNationality ?? "—"}</dd>
+            <dt>Clearance</dt>
+            <dd>
+              {eff.natoClearanceLevel ?? "—"}
+              {eff.clearanceLabel ? ` — ${eff.clearanceLabel}` : ""}
+            </dd>
+            <dt>Trino-User</dt>
+            <dd className="mono">{eff.trinoUser ?? data?.rangerLookupUser ?? "—"}</dd>
+            <dt>Ranger-Rollen</dt>
+            <dd className="mono">{eff.rangerRoles?.join(", ") || "—"}</dd>
+          </dl>
+          {eff.hint ? <p className="muted">{eff.hint}</p> : null}
+          {eff.warning ? <p className="status-warn">{eff.warning}</p> : null}
+        </section>
+      ) : null}
+
+      <div className="dcs-identity-grid">
+        <LayerTable title="Ranger API (Data Hub)" layer={data?.sources?.rangerApi ?? undefined} />
+        <LayerTable title="UI-Bindings (Repo)" layer={data?.sources?.bindings ?? undefined} />
+        <LayerTable title="Env-Override (DCS_*)" layer={data?.sources?.env ?? undefined} />
+      </div>
+
+      <section className="dcs-card">
+        <h2>CDP Control Plane (IAM API)</h2>
+        {cdp?.configured === false || cdp?.skipped ? (
+          <p className="muted">
+            {(cdp?.hint as string) ??
+              "CDP_ACCESS_KEY_ID und CDP_PRIVATE_KEY auf der Application setzen (Access Key des Users oder Admin-Lookup mit DCS_CDP_USER_ID)."}
+          </p>
+        ) : cdp?.ok === false ? (
+          <p className="status-warn">{String(cdp?.error ?? "IAM-Anfrage fehlgeschlagen")}</p>
+        ) : (
+          <>
+            <p className="muted">{String(cdp?.note ?? "")}</p>
+            <dl className="dcs-dl">
+              <dt>E-Mail</dt>
+              <dd>{String(cdpUser?.email ?? "—")}</dd>
+              <dt>Workload-Username</dt>
+              <dd className="mono">{String(cdpUser?.workloadUsername ?? "—")}</dd>
+              <dt>Status</dt>
+              <dd>{String(cdpUser?.status ?? "—")}</dd>
+              <dt>CDP-Gruppen</dt>
+              <dd>
+                {cdpGroups.length
+                  ? cdpGroups.map((g) => g.name || g.crn).join(", ")
+                  : "—"}
+              </dd>
+            </dl>
+            {cdp?.groupsError ? (
+              <p className="status-warn">Gruppen: {String(cdp.groupsError)}</p>
+            ) : null}
+          </>
+        )}
+      </section>
+
+      <section className="dcs-card">
+        <h2>API-Status Ranger</h2>
+        {ranger?.ok ? (
+          <p className="status-ok mono">OK — {String(ranger.gateway ?? "")}</p>
+        ) : (
+          <p className="muted">
+            {String(ranger?.error ?? ranger?.hint ?? "Ranger REST nicht konfiguriert")}
+          </p>
+        )}
+      </section>
+
+      {data?.documentation ? (
+        <section className="dcs-card dcs-card--compact">
+          <h3>Referenz</h3>
+          <ul className="dcs-api-list">
+            <li>
+              <span className="mono">CDP IAM</span>: {data.documentation.cdpIamGetUser}
+            </li>
+            <li>
+              <span className="mono">CDP IAM</span>: {data.documentation.cdpIamGroups}
+            </li>
+            <li>
+              <span className="mono">Ranger</span>: {data.documentation.rangerRoles}
+            </li>
+            <li>Runbook: {data.documentation.runbook}</li>
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
