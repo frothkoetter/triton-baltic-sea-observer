@@ -1,22 +1,23 @@
 import type { LidarScan } from "../lib/lidar";
-import { classificationDescription, formatReleasableTo, isMlsProtectedClassification } from "../lib/lidar";
+import {
+  classificationDescription,
+  formatReleasableTo,
+  formatRowClassificationLevel,
+} from "../lib/lidar";
 
 type Props = { scan: LidarScan };
 
 /** Hover box for LiDAR markers (Lagebild + LiDAR page). */
 export function LidarScanTooltip({ scan }: Props) {
-  const mls = isMlsProtectedClassification(scan.classification);
   return (
     <div className="map-lidar-tooltip">
       <div className="map-lidar-tooltip__title">{scan.vessel_name ?? "UNCLASSIFIED"}</div>
       <TooltipRow label="Vessel type" value={scan.vessel_type ?? "—"} />
       <TooltipRow label="Classification" value={classificationDescription(scan.classification, scan.vessel_type)} />
       <TooltipRow label="Released to" value={formatReleasableTo(scan)} />
+      <TooltipRow label="Row classification" value={formatRowClassificationLevel(scan.row_classification_level)} />
       {scan.row_near_country ? (
         <TooltipRow label="Nearest coast" value={scan.row_near_country} />
-      ) : null}
-      {mls && scan.row_classification_level != null ? (
-        <TooltipRow label="Row level" value={String(scan.row_classification_level)} />
       ) : null}
       <TooltipRow
         label="Points"

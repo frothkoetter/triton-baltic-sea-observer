@@ -67,6 +67,22 @@ export function classificationDescription(
   return base;
 }
 
+/** C-M(2002)49 / LiDAR ingest row level (0 = open traffic, 3 = GEHEIM / NATO SECRET). */
+const ROW_CLASSIFICATION_LABELS: Record<number, string> = {
+  0: "NATO UNCLASSIFIED (open)",
+  1: "NATO RESTRICTED",
+  2: "NATO CONFIDENTIAL (NC)",
+  3: "NATO SECRET / GEHEIM (NS)",
+  4: "TOP SECRET",
+};
+
+export function formatRowClassificationLevel(level: number | null | undefined): string {
+  if (level == null || Number.isNaN(Number(level))) return "—";
+  const n = Number(level);
+  const label = ROW_CLASSIFICATION_LABELS[n];
+  return label ? `${n} — ${label}` : String(n);
+}
+
 /** STANAG releasable-to CSV (e.g. NATO,DEU) or civilian hint. */
 export function formatReleasableTo(scan: Pick<LidarScan, "row_releasable_to" | "classification">): string {
   const rel = scan.row_releasable_to?.trim();
