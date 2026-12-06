@@ -3,6 +3,7 @@ import {
   classificationDescription,
   formatReleasableTo,
   formatRowClassificationLevel,
+  LIDAR_SECURITY_CLASSIFICATION_LABEL,
 } from "../lib/lidar";
 
 type Props = { scan: LidarScan };
@@ -15,7 +16,10 @@ export function LidarScanTooltip({ scan }: Props) {
       <TooltipRow label="Vessel type" value={scan.vessel_type ?? "—"} />
       <TooltipRow label="Classification" value={classificationDescription(scan.classification, scan.vessel_type)} />
       <TooltipRow label="Released to" value={formatReleasableTo(scan)} />
-      <TooltipRow label="Row classification" value={formatRowClassificationLevel(scan.row_classification_level)} />
+      <TooltipRow
+        label={LIDAR_SECURITY_CLASSIFICATION_LABEL}
+        value={formatRowClassificationLevel(scan.row_classification_level)}
+      />
       {scan.row_near_country ? (
         <TooltipRow label="Nearest coast" value={scan.row_near_country} />
       ) : null}
