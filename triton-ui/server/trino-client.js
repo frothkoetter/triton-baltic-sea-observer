@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { getRequestSessionUser } from "./request-session-store.js";
+import { trinoImpersonationEnabled } from "./viewer-identity.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BRIDGE = path.join(__dirname, "trino-bridge.py");
@@ -55,10 +57,20 @@ export function qualifyDefenseSql(sql) {
   return out;
 }
 
+function trinoChildEnv() {
+  const env = { ...process.env };
+  const sessionUser =
+    getRequestSessionUser() || String(process.env.TRINO_SESSION_USER ?? "").trim() || null;
+  if (sessionUser && (trinoImpersonationEnabled() || sessionUser !== env.TRINO_USER)) {
+    env.TRINO_SESSION_USER = sessionUser;
+  }
+  return env;
+}
+
 export function runTrino(sql, mode = "query") {
   return new Promise((resolve, reject) => {
     const child = spawn("python3", [BRIDGE, sql, mode], {
-      env: { ...process.env },
+      env: trinoChildEnv(),
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";

@@ -96,31 +96,59 @@ function resolveFromBindings(trinoUser) {
 }
 
 /**
- * Effective DCS identity shown in triton-ui — must match Ranger UserSync / Role Retriever + Trino session.
+ * Effective DCS identity shown in triton-ui — must match Ranger + impersonated Trino session.
+ * @param {{ sessionUser?: string | null, authUser?: string | null, impersonation?: boolean }} [opts]
  */
-export function getDcsUserContext() {
-  const trinoUser = String(process.env.TRINO_USER ?? "").trim() || null;
+export function getDcsUserContext(opts = {}) {
+  const authUser = opts.authUser ?? (String(process.env.TRINO_USER ?? "").trim() || null);
+  const impersonation = opts.impersonation ?? false;
+  const sessionUser =
+    opts.sessionUser !== undefined
+      ? opts.sessionUser
+      : impersonation
+        ? null
+        : authUser;
+  const identityUser = sessionUser ?? (impersonation ? null : authUser);
+
   const fromEnv = resolveFromEnv();
   if (fromEnv) {
-    return { ok: true, ...fromEnv };
+    return {
+      ok: true,
+      ...fromEnv,
+      trinoAuthUser: authUser,
+      trinoSessionUser: sessionUser,
+      impersonation,
+    };
   }
-  if (trinoUser) {
-    const fromBindings = resolveFromBindings(trinoUser);
+  if (identityUser) {
+    const fromBindings = resolveFromBindings(identityUser);
     if (fromBindings) {
-      return { ok: true, ...fromBindings };
+      return {
+        ok: true,
+        ...fromBindings,
+        trinoUser: identityUser,
+        trinoAuthUser: authUser,
+        trinoSessionUser: sessionUser,
+        impersonation,
+      };
     }
   }
   return {
-    ok: Boolean(trinoUser),
-    source: trinoUser ? "unmapped" : "none",
+    ok: Boolean(identityUser || authUser),
+    source: identityUser ? "unmapped" : impersonation ? "impersonation-pending" : "none",
     persona: null,
-    trinoUser,
+    trinoUser: identityUser,
+    trinoAuthUser: authUser,
+    trinoSessionUser: sessionUser,
+    impersonation,
     rangerRoles: [],
     natoNationality: null,
     natoClearanceLevel: null,
     clearanceLabel: null,
-    hint: trinoUser
-      ? `Add ${trinoUser} to cdw-analyse/ranger/triton_ui_user_bindings.json or set DCS_NATO_NATIONALITY / DCS_NATO_CLEARANCE_LEVEL on the Application`
-      : "Set TRINO_USER (and Ranger roles) for live DCS enforcement",
+    hint: impersonation && !identityUser
+      ? "Trino-Impersonation aktiv — CDP REMOTE-USER Header fehlt (CML Transparent Auth) oder TRINO_SESSION_USER fürs Lab"
+      : identityUser
+        ? `Add ${identityUser} to cdw-analyse/ranger/triton_ui_user_bindings.json or set DCS_NATO_* / Ranger API`
+        : "Set TRINO_USER (auth) + impersonation target (REMOTE-USER) für live DCS",
   };
 }

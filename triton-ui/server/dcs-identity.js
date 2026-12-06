@@ -5,18 +5,24 @@ import {
   rangerApiConfigured,
 } from "./ranger-api-client.js";
 import { clearanceLabel, getDcsUserContext } from "./dcs-user-context.js";
+import {
+  effectiveWorkloadUser,
+  remoteUserFromRequest,
+  remoteUserPermFromRequest,
+  trinoImpersonationEnabled,
+} from "./viewer-identity.js";
 
 const CACHE_TTL_MS = Number(process.env.DCS_IDENTITY_CACHE_MS || 60_000);
 let cached = null;
 let cachedAt = 0;
 
-function workloadUserForRanger() {
-  return (
-    String(process.env.DCS_RANGER_USER ?? process.env.TRINO_USER ?? "").trim() || null
-  );
+function workloadUserForRanger(req) {
+  const explicit = String(process.env.DCS_RANGER_USER ?? "").trim();
+  if (explicit) return explicit;
+  return effectiveWorkloadUser(req);
 }
 
-function buildEffectiveLayer(sources) {
+function buildEffectiveLayer(sources, ctxOpts) {
   const order = ["env", "rangerApi", "bindings", "none"];
   for (const key of order) {
     const layer = sources[key];
@@ -28,7 +34,7 @@ function buildEffectiveLayer(sources) {
       };
     }
   }
-  const fallback = getDcsUserContext();
+  const fallback = getDcsUserContext(ctxOpts);
   return {
     source: fallback.source ?? "none",
     persona: fallback.persona ?? null,
@@ -42,14 +48,19 @@ function buildEffectiveLayer(sources) {
   };
 }
 
-export async function resolveDcsIdentity({ refresh = false } = {}) {
+export async function resolveDcsIdentity({ refresh = false, req = null } = {}) {
   const now = Date.now();
-  if (!refresh && cached && now - cachedAt < CACHE_TTL_MS) {
-    return cached;
+  const cacheKey = `${effectiveWorkloadUser(req) ?? ""}:${remoteUserFromRequest(req) ?? ""}`;
+  if (!refresh && cached && cached.cacheKey === cacheKey && now - cachedAt < CACHE_TTL_MS) {
+    return cached.payload;
   }
 
-  const staticCtx = getDcsUserContext();
-  const rangerUser = workloadUserForRanger();
+  const impersonation = trinoImpersonationEnabled();
+  const sessionUser = effectiveWorkloadUser(req);
+  const authUser = String(process.env.TRINO_USER ?? "").trim() || null;
+  const ctxOpts = { sessionUser, authUser, impersonation };
+  const staticCtx = getDcsUserContext(ctxOpts);
+  const rangerUser = workloadUserForRanger(req);
 
   const sources = {
     env: null,
@@ -97,10 +108,20 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
     });
   }
 
-  const effective = buildEffectiveLayer(sources);
+  const effective = buildEffectiveLayer(sources, ctxOpts);
   const result = {
-    ok: Boolean(effective.trinoUser || effective.natoNationality || effective.natoClearanceLevel),
-    trinoUser: staticCtx.trinoUser ?? rangerUser,
+    ok: Boolean(
+      effective.trinoUser ||
+        effective.natoNationality ||
+        effective.natoClearanceLevel ||
+        effective.trinoAuthUser
+    ),
+    trinoUser: sessionUser ?? staticCtx.trinoUser ?? rangerUser,
+    trinoAuthUser: authUser,
+    trinoSessionUser: sessionUser,
+    impersonation,
+    remoteUser: remoteUserFromRequest(req),
+    remoteUserPerm: remoteUserPermFromRequest(req),
     rangerLookupUser: rangerUser,
     effective,
     sources,
@@ -124,7 +145,7 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
     },
   };
 
-  cached = result;
+  cached = { cacheKey, payload: result };
   cachedAt = now;
   return result;
 }

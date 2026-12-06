@@ -34,7 +34,8 @@ Per [Cloudera AI Applications](https://docs.cloudera.com/machine-learning/cloud/
 
    | Name | Example |
    |------|---------|
-   | `TRINO_USER` | LDAP user |
+   | `TRINO_USER` / `TRINO_PASSWORD` | Trino JDBC auth (with impersonation: not the MLS session user) |
+   | `TRINO_IMPERSONATION` | `true` when CML passes `REMOTE-USER` (session user for Ranger/DCS + queries) |
    | `TRINO_PASSWORD` | secret |
    | `TRINO_CATALOG` | `iceberg` |
    | `TRINO_SCHEMA` | `defense` |
