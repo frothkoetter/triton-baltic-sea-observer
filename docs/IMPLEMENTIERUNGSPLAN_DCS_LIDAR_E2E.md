@@ -220,7 +220,7 @@ ORDER BY ingested_at DESC;
 | :---- | :---- | :---- |
 | **L-0** | DDL + Doku | `dcs_lidar_ddl.sql`, diese Datei |
 | **L-1** | NiFi deploy `lidar_dcs_attributes.py` + `LidarSimulator.py` (DCS integriert) | `upload/` + Flow-Attributliste |
-| **L-2** | Ranger Row Filter + Demo-Rollen A–D | Policy in UI + `dcs_lidar_rls_policy.sql` |
+| **L-2** | Ranger Row Filter + Demo-Rollen A–D | UI oder **ranger-mcp-server** (`mcp/lidar_cm_trino_rowfilter_policy.json`, `lidar_ranger_bootstrap.md`) |
 | **L-3** | triton-ui Endnutzer-Trino + LAS-Gate | `queries.js`, `lidar.js` |
 | **L-4** | Regression | `cdw-analyse/sql/dcs_lidar_regression.sql` (optional) |
 

@@ -1,0 +1,31 @@
+{
+  "mcpServers": {
+    "ranger-mcp-server": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/frothkoetter/ranger-mcp-server.git@master",
+        "run-server"
+      ],
+      "env": {
+        "RANGER_GATEWAY_URL": "https://<host>/<topology>/cdp-proxy-api/ranger/service",
+        "RANGER_USER": "<ranger_admin>",
+        "RANGER_PASS": "<secret>"
+      }
+    },
+    "data-marketplace": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/frothkoetter/data-marketplace-mcp-server.git@main",
+        "run-marketplace"
+      ],
+      "env": {
+        "ATLAS_GATEWAY_URL": "https://<host>/<topology>/cdp-proxy-api/atlas/api/atlas/",
+        "ATLAS_USER": "<user>",
+        "ATLAS_PASS": "<secret>",
+        "MARKETPLACE_DATA_DIR": "/tmp/triton-marketplace-data"
+      }
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # Ranger-Benutzerrollen in CDP (UI & CLI) — LiDAR DCS Pilot
 
+**Agent / MCP (empfohlen für Lab-Automation):** [`DCS_MCP_RANGER_ATLAS.md`](./DCS_MCP_RANGER_ATLAS.md) — [ranger-mcp-server](https://github.com/frothkoetter/ranger-mcp-server) + [data-marketplace-mcp-server](https://github.com/frothkoetter/data-marketplace-mcp-server) (Atlas REST).
+
 Dieses Dokument beschreibt, wie **Demo-Personas A–D** (`natoNationality.*`, `natoClearanceLevel.*`) in **Apache Ranger** angelegt und Benutzern zugewiesen werden, sodass **Trino Row-Level Filter** auf `iceberg.defense.lidar_simulation_metadata` greifen. Die **triton-ui** zeigt dieselbe Identität im Header/Footer (siehe `TRINO_USER` + Bindings).
 
 Referenz-Rollen: [`cdw-analyse/ranger/lidar_demo_roles.json`](../cdw-analyse/ranger/lidar_demo_roles.json)  

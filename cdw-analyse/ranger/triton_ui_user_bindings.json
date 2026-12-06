@@ -7,5 +7,18 @@
     "swe_observer": "B — SWE Observer (GEHEIM)",
     "pol_analyst": "C — POL Analyst (GEHEIM)",
     "deu_nc": "D — DEU NC-only (no GEHEIM LiDAR)"
+  },
+  "userRangerRoles": {
+    "deu_analyst": ["natoNationality.DEU", "natoClearanceLevel.3"],
+    "analyst_deu": ["natoNationality.DEU", "natoClearanceLevel.3"],
+    "swe_observer": ["natoNationality.SWE", "natoClearanceLevel.3"],
+    "pol_analyst": ["natoNationality.POL", "natoClearanceLevel.3"],
+    "deu_nc": ["natoNationality.DEU", "natoClearanceLevel.2"]
+  },
+  "mcpBootstrap": {
+    "rangerRepo": "https://github.com/frothkoetter/ranger-mcp-server",
+    "atlasMarketplaceRepo": "https://github.com/frothkoetter/data-marketplace-mcp-server",
+    "runbook": "cdw-analyse/ranger/mcp/lidar_ranger_bootstrap.md",
+    "rowFilterPolicyJson": "cdw-analyse/ranger/mcp/lidar_cm_trino_rowfilter_policy.json"
   }
 }
