@@ -44,9 +44,17 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.asin(min(1.0, math.sqrt(a)))
 
 
+def format_row_releasable_to(near_country_trigraph: str) -> str:
+    """Ingest rule: always ``NATO`` plus exactly one STANAG 1059 trigraph, comma-separated."""
+    nation = near_country_trigraph.strip().upper()
+    if nation == "NATO":
+        raise ValueError("nearest land must be a nation trigraph, not NATO")
+    return f"NATO,{nation}"
+
+
 def nearest_stanag_country(lat: float, lon: float) -> str:
     """STANAG 1059 trigraph for nearest seeded harbour (Baltic)."""
-    best = "NATO"
+    best = _BALTIC_HARBOR_SEEDS[0][2]
     best_d = float("inf")
     for hlat, hlon, code in _BALTIC_HARBOR_SEEDS:
         d = _haversine_km(lat, lon, hlat, hlon)
@@ -68,10 +76,10 @@ def nearest_land_distance_km(lat: float, lon: float) -> float:
 
 def releasable_to_for_scene(lat: float, lon: float) -> Tuple[str, str]:
     """
-    Returns (near_country_trigraph, releasable_to_csv) e.g. ('DEU', 'DEU,NATO').
+    Returns (near_country_trigraph, releasable_to_csv) e.g. ('DEU', 'NATO,DEU').
     """
     near = nearest_stanag_country(lat, lon)
-    return near, f"{near},NATO"
+    return near, format_row_releasable_to(near)
 
 
 def lidar_dcs_nifi_attributes(

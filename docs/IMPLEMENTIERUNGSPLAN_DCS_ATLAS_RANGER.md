@@ -165,7 +165,7 @@ Triton speichert LiDAR in **`defense.lidar_simulation_metadata`** (Trino/Iceberg
 | FlowFile-Attribut | Iceberg-Spalte | Wert (MLS) |
 | :---- | :---- | :---- |
 | `dcs.row_classification_level` | `row_classification_level` | `3` (GEHEIM / NS) |
-| `dcs.row_releasable_to` | `row_releasable_to` | z. B. `DEU,NATO` (nächster Trigraph + `NATO`) |
+| `dcs.row_releasable_to` | `row_releasable_to` | z. B. `NATO,DEU` (immer `NATO` + genau ein nächster Trigraph, Komma) |
 | `dcs.row_near_country` | `row_near_country` | z. B. `DEU` |
 | `dcs.mls_applies` | (Audit) | `true` |
 
@@ -197,7 +197,7 @@ OR (
 | :---- | :---- |
 | `classification IN (0,6,7,8,9)` | Nur militärische / unklassifizierte Objekte unterliegen RLS |
 | `row_classification_level <= natoClearanceLevel` | Nutzer braucht mind. **3** für GEHEIM-Zeilen (`natoClearanceLevel.3`) |
-| `releasable_to` ∩ `natoNationality` | Partner **SWE** sieht Kontakt vor Schweden (`…,SWE,NATO`), nicht nur `DEU`-Szenen |
+| `releasable_to` ∩ `natoNationality` | Partner **SWE** sieht Kontakt vor Schweden (`NATO,SWE`), nicht nur `NATO,DEU`-Szenen (über `NATO`-Token) |
 
 **Ergänzend (optional):** Tag-Based Deny auf Spaltengruppe `center_lat`/`center_lon`/`hadoop_file_url` — gleiche `classification`-Bedingung in Mask-Policy oder nur Row-Filter (einfacher).
 

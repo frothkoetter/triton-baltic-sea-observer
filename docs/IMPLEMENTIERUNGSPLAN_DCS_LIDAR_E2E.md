@@ -69,7 +69,7 @@ Siehe `ontology/enums/lidar_classification_codes.yaml`.
 
 | Datei | Rolle |
 | :---- | :---- |
-| `lidar_dcs_attributes.py` | Haversine zu **~15 Baltic-Harbour-Seeds** → STANAG-1059-Trigraph; `releasable_to = {TRIGR},NATO` |
+| `lidar_dcs_attributes.py` | Haversine → ein Trigraph; **`row_releasable_to` immer `NATO,<TRIGR>`** (genau zwei Einträge, Komma) |
 | `LidarSimulator.py` | Einziger NiFi-Schritt für Geo+DCS: nach Szenenerzeugung `lidar_dcs_nifi_attributes(classification, center_lat, center_lon)` |
 
 **Kein** separater GeoEnrich-Processor — nearest land und `row_releasable_to` entstehen im Simulator aus dem Szenenmittelpunkt (`lidar.center.*`).
@@ -79,7 +79,7 @@ Siehe `ontology/enums/lidar_classification_codes.yaml`.
 | Attribut | Iceberg-Spalte | Beispiel |
 | :---- | :---- | :---- |
 | `dcs.row_classification_level` | `row_classification_level` | `3` (GEHEIM / NS) |
-| `dcs.row_releasable_to` | `row_releasable_to` | `DEU,NATO` |
+| `dcs.row_releasable_to` | `row_releasable_to` | `NATO,DEU` |
 | `dcs.row_near_country` | `row_near_country` | `DEU` |
 | `dcs.nearest_land_km` | optional `nearest_land_km` | `42.18` (Audit) |
 | `dcs.mls_applies` | — | `true` / `false` |
@@ -145,7 +145,7 @@ OR (
 )
 ```
 
-**Hinweis `NATO` im `row_releasable_to`:** Koalitions-Analysten mit beliebiger `natoNationality.*` und Clearance ≥ 3 sehen alle mit `NATO`-Suffix. Für **strikte nation-only**-Übungen Ingest auf `DEU` ohne `,NATO` konfigurieren (`lidar_dcs_attributes.py`).
+**Format `row_releasable_to`:** Immer **`NATO,<Land>`** — Koalitions-Analysten mit Clearance ≥ 3 treffen über das `NATO`-Token; das Land ist der nearest-coast-Trigraph aus dem Simulator (`format_row_releasable_to` in `lidar_dcs_attributes.py`).
 
 ---
 
@@ -178,9 +178,9 @@ Annahme nach Ingest:
 
 | `filename` | `classification` | Szene (ca.) | `row_near_country` | `row_releasable_to` |
 | :---- | :---- | :---- | :---- | :---- |
-| `corvette_rostock.las` | 6 | vor Rostock | `DEU` | `DEU,NATO` |
-| `corvette_stockholm.las` | 6 | vor Stockholm | `SWE` | `SWE,NATO` |
-| `undef_gdynia.las` | 0 | vor Gdynia | `POL` | `POL,NATO` |
+| `corvette_rostock.las` | 6 | vor Rostock | `DEU` | `NATO,DEU` |
+| `corvette_stockholm.las` | 6 | vor Stockholm | `SWE` | `NATO,SWE` |
+| `undef_gdynia.las` | 0 | vor Gdynia | `POL` | `NATO,POL` |
 | `sailing_demo.las` | 5 | beliebig | `NULL` | `NULL` |
 | `tanker_demo.las` | 1 | beliebig | `NULL` | `NULL` |
 
@@ -194,7 +194,7 @@ Annahme nach Ingest:
 | `sailing_demo.las` | ✓ | ✓ | ✓ | ✓ |
 | `tanker_demo.las` | ✓ | ✓ | ✓ | ✓ |
 
-¹ Mit `,NATO` im `row_releasable_to` sehen alle Clearance-3-Nationen die Zeile. **Striktes Demo ohne NATO:** Ingest nur `DEU` / `SWE` / `POL` — dann sieht B **nicht** `corvette_rostock.las`, A **nicht** `corvette_stockholm.las`.
+¹ Das feste `NATO`-Token erlaubt allen Clearance-3-Nationen die Zeile; das zweite Token schränkt die **Dokumentation** der nearest coast ein (`row_near_country` = gleicher Trigraph wie nach dem Komma).
 
 ### 7.2 SQL-Smoke (Persona A)
 

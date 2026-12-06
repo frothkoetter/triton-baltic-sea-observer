@@ -11,7 +11,7 @@
 -- ---------------------------------------------------------------------------
 -- NiFi FlowFile attributes (set on success when classification in 0,6,7,8,9):
 --   dcs.row_classification_level = 3
---   dcs.row_releasable_to          = <NEAR_TRIGRAPH>,NATO  (e.g. DEU,NATO)
+--   dcs.row_releasable_to          = NATO,<NEAR_TRIGRAPH>  (e.g. NATO,DEU)
 --   dcs.row_near_country           = <NEAR_TRIGRAPH>
 --   dcs.mls_applies                = true
 -- Map these keys in AttributesToJSON → Iceberg columns (after DDL ADD COLUMN).
