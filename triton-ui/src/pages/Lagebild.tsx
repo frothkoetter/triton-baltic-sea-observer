@@ -26,6 +26,7 @@ import type { LagebildLegendLayers } from "../lib/nato-app6";
 import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
 import type { WeatherMapData } from "../lib/nba-weather-map";
 import type { LidarScan } from "../lib/lidar";
+import { openLidarScanFromLagebild } from "../lib/lidar-nav";
 
 export type AisRow = {
   mmsi: number;
@@ -491,6 +492,7 @@ export function LagebildPage({ filters }: Props) {
           showWeatherMap={layers.weatherMap}
           lidarScans={lidarScans}
           showLidar={layers.lidar}
+          onLidarScanClick={openLidarScanFromLagebild}
           lagebildLegendLayers={lagebildLegendLayers}
         />
       </section>

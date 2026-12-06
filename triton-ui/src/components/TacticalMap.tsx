@@ -111,6 +111,7 @@ type Props = {
   showWeatherMap?: boolean;
   lidarScans?: LidarScan[];
   showLidar?: boolean;
+  onLidarScanClick?: (scan: LidarScan) => void;
   /** APP-6-inspired surface frames for fleets & AIS (training). */
   useApp6VesselSymbols?: boolean;
   /** Compact bottom-right map legend (Lagebild); when set, infra legend is merged here. */
@@ -137,6 +138,7 @@ export function TacticalMap({
   showWeatherMap = false,
   lidarScans = [],
   showLidar = false,
+  onLidarScanClick,
   useApp6VesselSymbols = true,
   lagebildLegendLayers,
 }: Props) {
@@ -449,10 +451,15 @@ export function TacticalMap({
                   fillColor: color,
                   fillOpacity: 0.88,
                   weight: 2,
+                  className: onLidarScanClick ? "lidar-marker-clickable" : undefined,
+                }}
+                eventHandlers={{
+                  click: () => onLidarScanClick?.(scan),
                 }}
               >
                 <Tooltip sticky className="map-lidar-tooltip-leaflet">
                   <LidarScanTooltip scan={scan} />
+                  <div className="map-lidar-tooltip__hint">Click — LiDAR view</div>
                 </Tooltip>
               </CircleMarker>
             );

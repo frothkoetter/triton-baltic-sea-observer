@@ -149,6 +149,14 @@ a {
   word-break: break-word;
 }
 
+.map-lidar-tooltip__hint {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 10px;
+  color: var(--link);
+}
+
 .leaflet-tooltip.map-lidar-tooltip-leaflet {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);

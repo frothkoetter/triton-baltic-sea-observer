@@ -6,6 +6,7 @@ import { LidarMap } from "../components/LidarMap";
 import { LidarPointPreview } from "../components/LidarPointPreview";
 import type { LidarScan } from "../lib/lidar";
 import { scanKey } from "../lib/lidar";
+import { consumeLidarScanSelection } from "../lib/lidar-nav";
 
 export function LidarPage() {
   const [scans, setScans] = useState<LidarScan[]>([]);
@@ -26,6 +27,15 @@ export function LidarPage() {
       const rows = res.rows ?? [];
       setScans(rows);
       setSource(res.source ?? "unknown");
+      const pending = consumeLidarScanSelection();
+      if (pending) {
+        const match = rows.find((s) => scanKey(s) === pending || s.filename === pending);
+        if (match) {
+          setFilterType("");
+          setSelectedKey(scanKey(match));
+          return;
+        }
+      }
       if (rows[0]) setSelectedKey(scanKey(rows[0]));
     })();
   }, []);
