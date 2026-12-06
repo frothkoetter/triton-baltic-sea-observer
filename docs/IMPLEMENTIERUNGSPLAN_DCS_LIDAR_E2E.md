@@ -109,17 +109,24 @@ dcs.row_classification_level,dcs.row_releasable_to,dcs.row_near_country,dcs.near
 Datei: `cdw-analyse/sql/dcs_lidar_ddl.sql`
 
 ```sql
-ALTER TABLE iceberg.defense.lidar_simulation_metadata
-  ADD COLUMN IF NOT EXISTS row_classification_level integer;
-ALTER TABLE iceberg.defense.lidar_simulation_metadata
-  ADD COLUMN IF NOT EXISTS row_releasable_to varchar;
-ALTER TABLE iceberg.defense.lidar_simulation_metadata
-  ADD COLUMN IF NOT EXISTS row_near_country varchar;
-ALTER TABLE iceberg.defense.lidar_simulation_metadata
-  ADD COLUMN IF NOT EXISTS nearest_land_km double;
+ALTER TABLE lidar_simulation_metadata ADD COLUMN IF NOT EXISTS row_classification_level integer;
+ALTER TABLE lidar_simulation_metadata ADD COLUMN IF NOT EXISTS row_releasable_to varchar;
+ALTER TABLE lidar_simulation_metadata ADD COLUMN IF NOT EXISTS row_near_country varchar;
+ALTER TABLE lidar_simulation_metadata ADD COLUMN IF NOT EXISTS nearest_land_km double;
 ```
 
-Anwenden: `python3 run_trino_ddl.py sql/dcs_lidar_ddl.sql`
+(`run_trino_ddl.py` setzt die Session auf Catalog/Schema `iceberg.defense` — kein `USE` in der Datei nötig.)
+
+**Bestehende CDW-Tabelle** (nur die vier Spalten, Daten bleiben):
+
+```bash
+cd cdw-analyse && set -a && source .env.trino.local && set +a
+python3 trino_cdw_doctor.py && python3 run_trino_ddl.py sql/dcs_lidar_ddl.sql
+```
+
+Alternativ mit dem übrigen Supplemental-Bundle: `./apply_supplemental_trino_ddl.sh` (enthält `sql/dcs_lidar_ddl.sql`). **Neuinstallationen** erhalten die Spalten bereits aus `create_db_tables_trino.sql`.
+
+Nach dem ALTER: **Neu-Ingest** über NiFi (oder Backfill), damit `row_*` gefüllt werden — Ranger und Lagebild-Tooltip lesen diese Felder.
 
 ---
 

@@ -6,4 +6,5 @@ sql/nba_schema_phase5_decision.sql
 sql/nba_schema_phase6_materialize.sql
 sql/nba_schema_mp0_readiness.sql
 sql/nba_schema_mp1_mission.sql
+sql/dcs_lidar_ddl.sql
 vessel_route_geojson.sql
