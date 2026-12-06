@@ -130,7 +130,7 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 
 DDL-Lieferort (geplant): `cdw-analyse/sql/dcs_row_security_columns.sql`.
 
-**LiDAR-Ausnahme:** Zivile Szenen füllen `row_*` **nicht** (oder `lidar_access_tier=OPEN`) — Ranger-Filter lässt diese Zeilen **ohne** Clearance/Mission durch (§4.5).
+**LiDAR-Ausnahme:** Zivile Szenen (`classification` ∉ `{0,6,7,8,9}`) haben **keine** MLS-Zeilenattribute — nur Standard-**Row-Level-Filter** auf der Iceberg-Tabelle (§4.5), kein separates Tag-Modell nötig.
 
 ### 4.5 LiDAR: selektive Row-Level Security (militärisch / unklassifiziert vs. zivil)
 
@@ -149,58 +149,61 @@ Triton speichert LiDAR in **`defense.lidar_simulation_metadata`** (Trino/Iceberg
 
 **ML-Spalten:** `predicted_vessel_type` / `model_confidence` — wenn Inference „corvette“ o. Ä. liefert, Ingest auf `PROTECTED` heben (oder Zeile bis Analysten-Review nicht freigeben).
 
-#### 4.5.2 Steuer-Spalte am Ingest (NiFi `LidarSimulator` oder Iceberg-Writer)
+#### 4.5.2 Ingest: MLS-Spalten nur für `classification ∈ {0, 6, 7, 8, 9}`
 
-| Spalte | Typ | Wert |
-| :---- | :---- | :---- |
-| `lidar_access_tier` | `varchar` | `OPEN` (zivil) oder `PROTECTED` (militärisch / unklassifiziert) |
-| `row_*` | wie §4.2 | Nur wenn `lidar_access_tier=PROTECTED` (aus 4774/DQ oder Default `NC`/`REL NATO` Übung) |
+Die **bestehende Spalte `classification`** ist der RLS-Schalter — keine Pflicht für `lidar_access_tier` (optional nur als Audit-Spiegel).
 
-Ableitung (deterministisch, im Processor oder SQL-Merge):
+| Situation | `row_classification_level` | `row_releasable_to` (STANAG 1059) | Sonstiges |
+| :---- | :---- | :---- | :---- |
+| `classification` 1–5, 10, 11 (zivil) | `NULL` | `NULL` | Keine MLS-Spalten |
+| `classification` 0, 6–9 | **`3`** (= NATO SECRET / DEU **GEHEIM**, C-M(2002)49 Mapping §2 NATO-DCS) | Ländercodes aus **Geo-Nähe** (unten) + `NATO` | `row_quality_tier` z. B. `2`; Mission-Caveat optional |
 
-```text
-PROTECTED IF classification IN (0, 6, 7, 8, 9)
-          OR lower(vessel_type) IN (corvette, frigate, submarine, landing_ship, undefined)
-          OR predicted_vessel_type ∈ Militärliste (Policy)
-ELSE OPEN
-```
+**Releasable To nach Lage (Ingest):** Aus `center_lat` / `center_lon` das **nahe Küstenstaat** bestimmen (Triton: Join auf `baltic_sea_harbours` oder `observation_areas.country`, Haversine &lt; Schwellwert z. B. 80 km oder „nächster Hafen“), Landname → Trigraph (`Germany`→`DEU`, `Sweden`→`SWE`, `Poland`→`POL`, …). Ergebnis z. B. `DEU,NATO` wenn Szene vor deutsche Küste — **zusätzliche** Koalitionscodes nur per 4774-Label, nicht blind alle Nachbarn.
 
-#### 4.5.3 Ranger Row-Level Filter (`lidar_simulation_metadata`)
+Optionale Spalten: `row_near_country` (Trigraph), `row_releasable_to` (kommasepariert, indexiert für RLS).
 
-Gemischte Tabelle: Filter gilt **nur** auf `PROTECTED`-Zeilen.
+#### 4.5.3 Standard Ranger Policy (Row-Level Filter, `cm_trino`)
+
+**Ja — umsetzbar mit der normalen Ranger Resource Policy** (Tabelle `iceberg.defense.lidar_simulation_metadata` → Row Filtering), **ohne** LiDAR-spezifische Tag-Policies. Nutzer-Clearance kommt aus **Role Retriever / UserSync** (`natoClearanceLevel` in Rolle `natoClearanceLevel.3` = GEHEIM/NS).
+
+Filterlogik (equivalent NATO-DCS §6.4):
 
 ```sql
--- Konzept cm_trino (ANSI); OPEN-Zeilen immer sichtbar
-lidar_access_tier = 'OPEN'
+-- Zivile LAS-Metadaten: immer sichtbar
+classification NOT IN (0, 6, 7, 8, 9)
 OR (
-  lidar_access_tier = 'PROTECTED'
+  classification IN (0, 6, 7, 8, 9)
   AND row_classification_level <= COALESCE(CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1)
+  AND row_classification_level IS NOT NULL
   AND (
     contains(split(row_releasable_to, ','), '${{USER.natoNationality}}')
     OR contains(split(row_releasable_to, ','), 'NATO')
   )
-  AND (
-    row_mission_code IS NULL
-    OR contains(split('${{USER.natoMissions}}', ','), row_mission_code)
-  )
-  AND row_quality_tier >= COALESCE(CAST(NULLIF('${{USER.natoMinDqTier}}', '') AS INT), 99)
 )
 ```
 
-**Column Masking:** Für `PROTECTED` zusätzlich Masking auf `center_lat`, `center_lon`, `hadoop_file_url`, `vessel_name` bei Clearance-Mismatch; für `OPEN` **keine** Masking-Policies.
+| Prüfung | Bedeutung |
+| :---- | :---- |
+| `classification IN (0,6,7,8,9)` | Nur militärische / unklassifizierte Objekte unterliegen RLS |
+| `row_classification_level <= natoClearanceLevel` | Nutzer braucht mind. **3** für GEHEIM-Zeilen (`natoClearanceLevel.3`) |
+| `releasable_to` ∩ `natoNationality` | Partner **SWE** sieht Kontakt vor Schweden (`…,SWE,NATO`), nicht nur `DEU`-Szenen |
+
+**Ergänzend (optional):** Tag-Based Deny auf Spaltengruppe `center_lat`/`center_lon`/`hadoop_file_url` — gleiche `classification`-Bedingung in Mask-Policy oder nur Row-Filter (einfacher).
+
+**Column Masking:** Nur wenn Zeile sichtbar, aber Spalten-Clearance &gt; User (selten bei LiDAR) — sonst reicht Row-Filter + `hide-inaccessible-columns`.
 
 #### 4.5.4 Object Store (LAS) — RAZ + API
 
 | Pfad | Heute | DCS |
 | :---- | :---- | :---- |
 | Metadaten | `triton-ui` `lidarScans` ohne User-RLS | Trino mit Endnutzer → Ranger filtert Zeilen |
-| LAS-Bytes | `fetchLidarPointsFromS3` / `lidar-las-bridge.py` liest S3 nach URI | **Vor** LAS-Read: Metadaten-Zeile mit gleicher URI + `lidar_access_tier` prüfen; `PROTECTED` nur wenn Ranger sichtbar; **RAZ** auf Bucket mit Pfad-Trennung empfohlen (`…/lidar/open/` vs `…/lidar/protected/`) |
+| LAS-Bytes | `fetchLidarPointsFromS3` / `lidar-las-bridge.py` liest S3 nach URI | **Vor** LAS-Read: Metadaten-Zeile sichtbar laut Ranger (`classification` + Clearance/REL); **RAZ** auf Bucket empfohlen |
 
 Zivile LAS (`OPEN`) bleiben für alle konsumierbar; militärische/unklassifizierte nur mit passender Identität.
 
 #### 4.5.5 Ist-Lücke im Repo
 
-- Keine Spalte `lidar_access_tier` / kein `row_*` in `create_db_tables_trino.sql`.  
+- Keine Spalten `row_classification_level` / `row_releasable_to` / `row_near_country` in `create_db_tables_trino.sql`.  
 - `queries.js` `lidarScans` liefert **alle** Zeilen an die UI.  
 - S3-Bridge prüft **nicht** DCS-Tier.
 
@@ -359,7 +362,7 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 | :-- | :---- | :---- |
 | 1.1 | Atlas typedef REST (NATO_* Classifications) | `cdw-analyse/atlas/nato_dcs_typedefs.json` |
 | 1.2 | Quarantine-Tabelle/Topic + Runbook (kein Staging-Schema) | DDL `defense_quarantine` + NiFi-Route |
-| 1.3 | DDL `lidar_access_tier` + `row_*` auf geschützten Tabellen inkl. `lidar_simulation_metadata` (selektiv §4.5; nicht AIS) | `sql/dcs_row_security_columns.sql`, `sql/dcs_lidar_rls_policy.sql` |
+| 1.3 | DDL `row_*` + Geo-REL auf `lidar_simulation_metadata`; Ranger **Standard**-RLS auf `classification` 0,6–9 (§4.5.3) | `sql/dcs_row_security_columns.sql`, `sql/dcs_lidar_rls_policy.sql` |
 | 1.4 | Manuell: Tags auf 2 Pilot-Tabellen in Lab-Atlas (z. B. NBA + STANAG; AIS nur NU-Kennzeichnung) | Testreport |
 | 1.5 | Ranger Default-Deny auf `iceberg.defense` für Analysten-Gruppe | Policy-Export + Test |
 
