@@ -16,6 +16,8 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 
 **Leitprinzip:** Policies werden **einmal in Ranger** definiert und **an jeder Engine** durchgesetzt. Die **triton-ui** konsumiert Trino **mit Endnutzer-Identität** (kein technischer Superuser für Lagebild), damit Masking und RLS nicht umgangen werden.
 
+**Scope-Abgrenzung (Betrieb):** **Kein Staging-Schema** — alle operativen Iceberg-Objekte leben in `iceberg.defense`; Ingest schreibt direkt dorthin. Ungültige 4778-Payloads landen nur in **Quarantine** (eigene Tabelle/Topic), nicht in einem Zwischenkatalog.
+
 **Scope-Abgrenzung (AIS):** **AIS-Daten gelten als öffentlich** (Broadcast-Maritime-Domain, vergleichbar *NATO UNCLASSIFIED* / OFFEN). Die Tabelle `ais_events_ice` und zivil simulierte AIS-Streams sind **außerhalb des DCS-Schutzumfangs**: keine 4774/4778-Pflicht am AIS-Ingest, keine `row_*`-Sicherheitsspalten, keine Ranger Row-Filter oder Column-Masks auf AIS-Koordinaten. DCS gilt für **militärische Aufklärung, NBA/HITL, STANAG-Lage, Flotten-Simulationen (nicht-öffentlich), LiDAR/Bojen-Sensorik und abgeleitete veredelte Produkte** — nicht für Roh-AIS.
 
 ---
@@ -42,8 +44,8 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 │  • ValidateResourceBundle (STANAG 4778 / SPIF) — neuer Processor oder Java-NAR │
 │  • Parse 4774 → FlowFile-Attrs + Iceberg-Spalten (Row-Level-Felder)         │
 │  • DQ: admiraltyCode, qualityTier, validationStatus (STANAG 2591 / NCMS)      │
-│  • Atlas REST: classify entity (table/column) nach erfolgreichem Load         │
-│  • Quarantine: defense_staging.* → Promote nach defense.* nur mit Pflicht-Tags │
+│  • Atlas REST: classify (table/column) unmittelbar nach Load / CTAS            │
+│  • Quarantine: nur fehlgeschlagene 4778/Label-Payloads (kein Promote-Pfad)      │
 └─────────────────────────────────────────────────────────────────────────────┘
                                       │
                                       v
@@ -65,14 +67,21 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 3.1 Schema-Erweiterung: Staging vs Produktion
+### 3.1 Ein Schema `iceberg.defense` (ohne Staging)
 
-| Katalog / Schema | Zweck | Default-Zugriff |
+| Objekt | Zweck | Zugriff |
 | :---- | :---- | :---- |
-| `iceberg.defense_staging` | Neue/partielle Loads, CTAS-Intermediate | **Deny all** (nur Ingest-Service) |
-| `iceberg.defense` | Freigegebene operative Tabellen | Analysten nach Ranger-Policies |
+| `iceberg.defense.*` | Operative Tabellen + neue CTAS-Ergebnisse | Ranger Tag-Policies + Default-Deny auf **neue** Tabellen bis Atlas-Tags synchronisiert |
+| `iceberg.defense_quarantine` (oder Kafka-Topic) | Abgewiesene Ingest-Payloads (`binding_valid=false`, SPIF-Fail) | Nur Security/Ingest-Rolle; **kein** Lesen für Analysten |
 
-Promotion-Job (NiFi oder CML): `INSERT INTO defense.<t> SELECT … FROM defense_staging.<t>` nur wenn Atlas-API meldet: Pflicht-Classifications auf Tabelle **und** kritischen Spalten gesetzt.
+**Ablauf ohne Staging:**
+
+1. NiFi / Flink / NBA schreiben **direkt** nach `iceberg.defense.<table>` (wie heute).  
+2. **Vor** breiter Analysten-Freigabe neuer Tabellen: Atlas-Classifications setzen → TagSync abwarten → Smoke-`SELECT` unter Test-Persona.  
+3. Ranger **Default Deny** auf `iceberg.defense` für Gruppe `analysts`, explizites Allow nur für getaggte Entitäten (Tag-Based Allow ergänzt Deny-First aus §6).  
+4. CTAS/Spark-Materialize: Job setzt Atlas-Tags im selben Workflow (Hook nach `CREATE TABLE`), kein zweites Schema.
+
+**Zero-Day-Fenster (TagSync-Latenz):** Mitigation über Default-Deny + blockierende Atlas-Klassifizierung im Ingest-Processor — **nicht** über Schema-Promotion.
 
 ---
 
@@ -215,14 +224,14 @@ Testfall (Pflicht): `SELECT` mit Join `ais_events_ice` + `nba_incidents` → Par
 | :---- | :---- |
 | `STANAGSimulator.py` / `stanag_message_engine.py` | Erweiterung: 4774-Label-Fragment im FlowFile |
 | `proj_triton` Surveillance Report | AttributesToJSON → später Label + 4778-Signatur (Demo: Stub-Validator) |
-| Iceberg Writer | Ziel `defense_staging` → Promotion |
+| Iceberg Writer | Ziel `iceberg.defense` (direkt) |
 
 ### 7.2 Neue / erweiterte Processors (Backlog)
 
 1. **`Stanag4774Extract`**: XML/JSON Label → Attributes `dcs.classificationLevel`, `dcs.releasableTo`, `dcs.missionCode`.  
 2. **`Stanag4778Verify`**: binding_valid; bei Fail Route to `quarantine` Relationship.  
-3. **`AtlasClassifyEntity`**: Nach erfolgreichem PutIceberg REST `POST .../entity/classifications`.  
-4. **`DcsPromoteToProd`**: Prüft Atlas, kopiert nach `defense.*`.
+3. **`AtlasClassifyEntity`**: Nach PutIceberg REST `POST .../entity/classifications` (Pflicht vor Freigabe neuer Tabellen).  
+4. **`DcsIngestGate`**: Optional — blockt NiFi-Relationship `success` wenn Atlas-Pflicht-Tags fehlen (Alert an Betrieb, kein Staging).
 
 Lab-Modus: Signaturprüfung mit Testkeystore; Produktion: HSM / nationale PKI-Anbindung (außerhalb Repo).
 
@@ -262,14 +271,15 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 | 0.2 | Inventar `iceberg.defense` Tabellen → DCS-Kritikalität | Abschnitt 4 dieses Dokuments (pflegen) |
 | 0.3 | Service-Accounts inventarisieren (NiFi, UI, CML) | Tabelle „technical vs human“ |
 
-### Phase DCS-1 — Atlas-Taxonomie & Staging (2 Sprints)
+### Phase DCS-1 — Atlas-Taxonomie & Quarantine (2 Sprints)
 
 | # | Arbeitspaket | Deliverable |
 | :-- | :---- | :---- |
 | 1.1 | Atlas typedef REST (NATO_* Classifications) | `cdw-analyse/atlas/nato_dcs_typedefs.json` |
-| 1.2 | Schema `defense_staging` + Promotion-Prozess | DDL + Runbook |
+| 1.2 | Quarantine-Tabelle/Topic + Runbook (kein Staging-Schema) | DDL `defense_quarantine` + NiFi-Route |
 | 1.3 | DDL Row-Level-Spalten auf `nba_incidents`, `maritime_surveillance_reports`, `rus_naval_fleet_positions` (nicht AIS) | `sql/dcs_row_security_columns.sql` |
 | 1.4 | Manuell: Tags auf 2 Pilot-Tabellen in Lab-Atlas (z. B. NBA + STANAG; AIS nur NU-Kennzeichnung) | Testreport |
+| 1.5 | Ranger Default-Deny auf `iceberg.defense` für Analysten-Gruppe | Policy-Export + Test |
 
 ### Phase DCS-2 — Ranger Policies & Identität (2–3 Sprints)
 
@@ -299,7 +309,7 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 
 ### Phase DCS-5 — Produktion & Audit (laufend)
 
-Checkliste aus NATO-DCS §9 (STANAG-4778-Boundary, Staging→Prod, Deny-First, Multi-Engine-Tests, RAZ).
+Checkliste aus NATO-DCS §9 (STANAG-4778-Boundary, Atlas-Tags vor Analysten-Zugriff, Deny-First, Multi-Engine-Tests, RAZ) — **ohne** Staging→Prod-Pfad.
 
 ---
 
@@ -339,11 +349,11 @@ Automatisierung: `dcs_policy_regression.sql` mit festen Testidentitäten (Trino 
 
 | Risiko | Mitigation |
 | :---- | :---- |
-| Zero-Day zwischen CREATE TABLE und TagSync | Staging + Promotion (§3.1) |
+| Zero-Day zwischen CREATE TABLE und TagSync | Default-Deny + Atlas classify im Ingest (§3.1); kein Staging |
 | UI umgeht Ranger mit Admin-JDBC | Phase DCS-4.1 Pflicht; RAZ auf Bucket |
 | Inferenz über Telemetrie auf **geschützten** Tracks | Column-Group ABAC (§4.3); AIS ausgenommen |
 | Join AIS + NBA leakt geschützte Felder | Getrennte Policies; Views/CTAS-Lineage nur auf geschützten Spalten (§6.3) |
-| Simulatoren ohne echte 4778-Signatur | Lab `binding_valid=true` nur in `defense_staging`; Prod-Gate |
+| Simulatoren ohne echte 4778-Signatur | Lab: Stub-Signatur oder Zeilen mit `row_binding_valid=false` + Ranger-Filter; Quarantine für echte Prod-Fails |
 | CDP 7.3.1 ohne MultiSourceUserStoreRetriever | Fallback `RangerAdminUserStoreRetriever` (NATO-DCS §5.2) |
 | Policy-Drift Trino vs Impala | Zentrale Exporte + gleiche `row_*`-Spalten |
 
