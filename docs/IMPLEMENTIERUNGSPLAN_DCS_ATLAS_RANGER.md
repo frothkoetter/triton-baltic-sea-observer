@@ -12,11 +12,13 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 
 1. **Ingress/Egress** — STANAG 4778 an der Datenkante (NiFi), Extraktion 4774 + DQ in Spalten und Atlas-Tags.  
 2. **Governance** — Vier Atlas-Classifications (`NATO_CLASSIFICATION`, `NATO_RELEASABILITY`, `NATO_MISSION`, `NATO_DATA_QUALITY`) inkl. Lineage-Propagation.  
-3. **Enforcement** — Ranger Tag-Policies (Deny-First, High-Water-Mark), Row-Level Filter und Column Masking über **cm_trino**, **cm_hive** und **Spark Native FGAC**; RAZ für direkten Object-Storage.
+3. **Enforcement** — Ranger Tag-Policies (Deny-First, High-Water-Mark), Row-Level Filter und Column Masking über **cm_trino** und **cm_hive** (Impala); RAZ für direkten Object-Storage.
 
 **Leitprinzip:** Policies werden **einmal in Ranger** definiert und **an jeder Engine** durchgesetzt. Die **triton-ui** konsumiert Trino **mit Endnutzer-Identität** (kein technischer Superuser für Lagebild), damit Masking und RLS nicht umgangen werden.
 
 **Scope-Abgrenzung (Betrieb):** **Kein Staging-Schema** — alle operativen Iceberg-Objekte leben in `iceberg.defense`; Ingest schreibt direkt dorthin. Ungültige 4778-Payloads landen nur in **Quarantine** (eigene Tabelle/Topic), nicht in einem Zwischenkatalog.
+
+**Scope-Abgrenzung (Engines):** **Kein Apache Spark** im Triton-Betrieb — kein Spark Native FGAC, keine **CTAS-/Spark-Materialize-Jobs** für DCS. Atlas-Tags und `row_*`-Spalten werden beim **NiFi-/Flink-/NBA-Ingest** bzw. nach **DDL + manuellem Atlas-Tagging** gesetzt; Abfragen laufen über **Trino** (primär) und **Impala**.
 
 **Scope-Abgrenzung (AIS):** **AIS-Daten gelten als öffentlich** (Broadcast-Maritime-Domain, vergleichbar *NATO UNCLASSIFIED* / OFFEN). Die Tabelle `ais_events_ice` und zivil simulierte AIS-Streams sind **außerhalb des DCS-Schutzumfangs**: keine 4774/4778-Pflicht am AIS-Ingest, keine `row_*`-Sicherheitsspalten, keine Ranger Row-Filter oder Column-Masks auf AIS-Koordinaten. DCS gilt für **militärische Aufklärung, NBA/HITL, STANAG-Lage, Flotten-Simulationen (nicht-öffentlich), LiDAR/Bojen-Sensorik und abgeleitete veredelte Produkte** — nicht für Roh-AIS.
 
@@ -44,7 +46,7 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 │  • ValidateResourceBundle (STANAG 4778 / SPIF) — neuer Processor oder Java-NAR │
 │  • Parse 4774 → FlowFile-Attrs + Iceberg-Spalten (Row-Level-Felder)         │
 │  • DQ: admiraltyCode, qualityTier, validationStatus (STANAG 2591 / NCMS)      │
-│  • Atlas REST: classify (table/column) unmittelbar nach Load / CTAS            │
+│  • Atlas REST: classify nach NiFi/Flink-PutIceberg (Processor oder Follow-up)   │
 │  • Quarantine: nur fehlgeschlagene 4778/Label-Payloads (kein Promote-Pfad)      │
 └─────────────────────────────────────────────────────────────────────────────┘
                                       │
@@ -53,12 +55,12 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 │ ZONE 2 — ATLAS (Cloudera SDX)                                                │
 │  • Typedefs: NATO_* Classifications (wie NATO-DCS-Doc §4.1)                 │
 │  • Tags auf iceberg.defense.<table> + sensitive columns                       │
-│  • Lineage: NiFi → Iceberg, Flink → Iceberg, Trino CTAS → propagateTags       │
+│  • Lineage: NiFi → Iceberg, Flink CSA → Iceberg (propagateTags wo aktiv)       │
 └─────────────────────────────────────────────────────────────────────────────┘
                                       │ Ranger TagSync (Kafka)
                                       v
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ ZONE 3 — RANGER (cm_trino, cm_hive, Spark FGAC, RAZ)                         │
+│ ZONE 3 — RANGER (cm_trino, cm_hive, RAZ)                                      │
 │  • User attrs: natoNationality, natoClearanceLevel, natoMissions,            │
 │    natoMinDqTier, natoAssignedRegion (IdP UserSync oder Role Retriever)      │
 │  • Deny-First Tag Policies: Clearance, Releasability, Mission, DQ             │
@@ -71,7 +73,7 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 
 | Objekt | Zweck | Zugriff |
 | :---- | :---- | :---- |
-| `iceberg.defense.*` | Operative Tabellen + neue CTAS-Ergebnisse | Ranger Tag-Policies + Default-Deny auf **neue** Tabellen bis Atlas-Tags synchronisiert |
+| `iceberg.defense.*` | Operative Iceberg-Tabellen (Ingest + DDL) | Ranger Tag-Policies + Default-Deny auf **neue** Tabellen bis Atlas-Tags synchronisiert |
 | `iceberg.defense_quarantine` (oder Kafka-Topic) | Abgewiesene Ingest-Payloads (`binding_valid=false`, SPIF-Fail) | Nur Security/Ingest-Rolle; **kein** Lesen für Analysten |
 
 **Ablauf ohne Staging:**
@@ -79,7 +81,7 @@ Dieser Plan beschreibt die **schrittweise Einführung datenzentrierter Sicherhei
 1. NiFi / Flink / NBA schreiben **direkt** nach `iceberg.defense.<table>` (wie heute).  
 2. **Vor** breiter Analysten-Freigabe neuer Tabellen: Atlas-Classifications setzen → TagSync abwarten → Smoke-`SELECT` unter Test-Persona.  
 3. Ranger **Default Deny** auf `iceberg.defense` für Gruppe `analysts`, explizites Allow nur für getaggte Entitäten (Tag-Based Allow ergänzt Deny-First aus §6).  
-4. CTAS/Spark-Materialize: Job setzt Atlas-Tags im selben Workflow (Hook nach `CREATE TABLE`), kein zweites Schema.
+4. Neue Tabellen (selten, per `run_trino_ddl.py`): nach `CREATE TABLE` **Atlas classify** vor Analysten-Freigabe — kein Spark-Workflow.
 
 **Zero-Day-Fenster (TagSync-Latenz):** Mitigation über Default-Deny + blockierende Atlas-Klassifizierung im Ingest-Processor — **nicht** über Schema-Promotion.
 
@@ -276,8 +278,7 @@ Akzeptanz: Gleiche SQL-Abfrage als `DEU`-Analyst vs `SWE`-Partner liefert **unte
 | Service | Triton-Nutzung |
 | :---- | :---- |
 | `cm_trino` | triton-ui, CDV (Trino), CML JDBC, NBA-Pipeline |
-| `cm_hive` | Legacy Impala/CDV-Fallback |
-| Spark FGAC | CML Spark / große Materialisierungen `nba_schema_phase6_*` |
+| `cm_hive` | Impala / CDV-Fallback |
 | `cm_tag` | Alle Tag-Based Deny/Mask Policies |
 | RAZ | Block direkter S3/HDFS auf Iceberg-Pfad ohne Engine |
 
@@ -304,7 +305,7 @@ Lagebild und NBA-SQL joinen häufig **öffentliches AIS** mit **geschützten** T
 
 - AIS-Seite: **keine** Tags / kein Masking.  
 - Geschützte Seite: volle Atlas-Tags + Ranger Deny/Mask.  
-- **CTAS / Views:** Lineage (`propagateTags`) erbt nur von geschützten Quellspalten; AIS-Spalten bleiben untagged (NU). Ergebnis-Views, die geschützte Felder exponieren, tragen Tags der **strengsten geschützten** Eingabe — nicht von AIS.
+- **Joins / SQL-Views (Trino):** Keine neuen Materialize-Tabellen nötig; wo Views geschützte Felder exponieren, in Atlas taggen. AIS-Spalten bleiben untagged (NU). Lineage aus NiFi/Flink-Sinks, nicht aus Spark-CTAS.
 
 Testfall (Pflicht): `SELECT` mit Join `ais_events_ice` + `nba_incidents` → Partner ohne Mission/Clearance sieht **volles AIS**, aber `decision_record_json` / Incident-Koordinaten **maskiert oder Zeile gefiltert** — kein Leak über JOIN-Selektion auf geschützte Spalten.
 
@@ -348,7 +349,7 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 | **Lagebild** (`triton-ui`) | Endnutzer-Trino; `hide-inaccessible-columns=true` in Trino-Session |
 | **NBA HITL** | Incidents mit `row_*`; COA-Approve nur wenn `row_binding_valid` und DQ ≥ Schwelle |
 | **CDV** | Connection als **personalisiertes** CDP-Konto; keine geteilten Admin-Creds |
-| **CML / CrewAI** | Spark FGAC für Materialize-Jobs; Agents nur `natoMinDqTier` ≥ konfiguriert |
+| **CML / CrewAI** | JDBC **Trino** mit Endnutzer-/Job-Identität (wie NBA); Agents nur `natoMinDqTier` ≥ konfiguriert — **kein Spark** |
 | **Egress** (SITREP PDF, Semantica) | Export-Service neu: 4778-Encapsulated Bundle; filtert vor Export wie Ranger |
 
 **Agenten-Tab:** Kein Bypass — Tools (`mcp iceberg query`) mit **gleicher** Ranger-identität; **öffentliches AIS** darf in LLM-Kontext; **NBA/STANAG/FLotten** nur gemäß Clearance/DQ (Gate Phase 8 verschärfen).
@@ -361,7 +362,7 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 
 | # | Arbeitspaket | Deliverable |
 | :-- | :---- | :---- |
-| 0.1 | CDP-Versionen prüfen (Ranger 2.8+, Trino Atlas-Plugin, Spark FGAC) | `docs/DCS_PLATFORM_PREREQUISITES.md` (Kurzcheck) |
+| 0.1 | CDP-Versionen prüfen (Ranger 2.8+, Trino Atlas-Plugin, Impala Masking) | `docs/DCS_PLATFORM_PREREQUISITES.md` (Kurzcheck) |
 | 0.2 | Inventar `iceberg.defense` Tabellen → DCS-Kritikalität | Abschnitt 4 dieses Dokuments (pflegen) |
 | 0.3 | Service-Accounts inventarisieren (NiFi, UI, CML) | Tabelle „technical vs human“ |
 
@@ -403,7 +404,7 @@ NBA `alert_detector` setzt bei Persistenz `row_quality_tier` — Upgrade auf 3 n
 
 ### Phase DCS-5 — Produktion & Audit (laufend)
 
-Checkliste aus NATO-DCS §9 (STANAG-4778-Boundary, Atlas-Tags vor Analysten-Zugriff, Deny-First, Multi-Engine-Tests, RAZ) — **ohne** Staging→Prod-Pfad.
+Checkliste aus NATO-DCS §9 (STANAG-4778-Boundary, Atlas-Tags vor Analysten-Zugriff, Deny-First, **Trino + Impala**-Tests, RAZ) — **ohne** Staging und **ohne** Spark/CTAS.
 
 ---
 
@@ -446,7 +447,7 @@ Automatisierung: `dcs_policy_regression.sql` mit festen Testidentitäten (Trino 
 | Zero-Day zwischen CREATE TABLE und TagSync | Default-Deny + Atlas classify im Ingest (§3.1); kein Staging |
 | UI umgeht Ranger mit Admin-JDBC | Phase DCS-4.1 Pflicht; RAZ auf Bucket |
 | Inferenz über Telemetrie auf **geschützten** Tracks | Column-Group ABAC (§4.3); AIS ausgenommen |
-| Join AIS + NBA leakt geschützte Felder | Getrennte Policies; Views/CTAS-Lineage nur auf geschützten Spalten (§6.3) |
+| Join AIS + NBA leakt geschützte Felder | Getrennte Policies; View-/Join-Design (§6.3), kein Spark-Lineage |
 | Simulatoren ohne echte 4778-Signatur | Lab: Stub-Signatur oder Zeilen mit `row_binding_valid=false` + Ranger-Filter; Quarantine für echte Prod-Fails |
 | CDP 7.3.1 ohne MultiSourceUserStoreRetriever | Fallback `RangerAdminUserStoreRetriever` (NATO-DCS §5.2) |
 | Policy-Drift Trino vs Impala | Zentrale Exporte + gleiche `row_*`-Spalten |
