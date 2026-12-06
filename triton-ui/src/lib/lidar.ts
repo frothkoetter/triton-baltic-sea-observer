@@ -11,7 +11,32 @@ export type LidarScan = {
   predicted_vessel_type?: string | null;
   model_confidence?: number | null;
   ingested_at?: string | null;
+  row_releasable_to?: string | null;
+  row_near_country?: string | null;
+  row_classification_level?: number | null;
 };
+
+/** ontology/enums/lidar_classification_codes.yaml */
+const LIDAR_CLASSIFICATION_NAMES: Record<number, string> = {
+  0: "never classified (undefined)",
+  1: "oil tanker",
+  2: "gas tanker",
+  3: "container ship",
+  4: "ferry",
+  5: "sailing",
+  6: "corvette",
+  7: "frigate",
+  8: "submarine",
+  9: "landing ship",
+  10: "water surface",
+  11: "fishing boat",
+};
+
+const MLS_CLASSIFICATIONS = new Set([0, 6, 7, 8, 9]);
+
+export function isMlsProtectedClassification(code: number | null | undefined): boolean {
+  return code != null && MLS_CLASSIFICATIONS.has(Number(code));
+}
 
 export function lidarMarkerColor(vesselType: string | null | undefined, classification?: number | null): string {
   if (classification === 0) return "#ffd54f";
@@ -24,10 +49,30 @@ export function lidarMarkerColor(vesselType: string | null | undefined, classifi
 }
 
 export function classificationLabel(code: number | null | undefined): string {
-  if (code == null) return "—";
-  if (code === 0) return "0 — unclassified";
-  if (code === 10) return "10 — water surface";
-  return String(code);
+  return classificationDescription(code);
+}
+
+/** Human-readable LAS class for map tooltips and tables. */
+export function classificationDescription(
+  code: number | null | undefined,
+  vesselType?: string | null
+): string {
+  if (code == null || Number.isNaN(Number(code))) return "—";
+  const n = Number(code);
+  const name = LIDAR_CLASSIFICATION_NAMES[n];
+  const base = name ? `${n} — ${name}` : `${n}`;
+  if (vesselType && name && !String(vesselType).toLowerCase().includes(name.split(" ")[0])) {
+    return `${base} (${vesselType})`;
+  }
+  return base;
+}
+
+/** STANAG releasable-to CSV (e.g. NATO,DEU) or civilian hint. */
+export function formatReleasableTo(scan: Pick<LidarScan, "row_releasable_to" | "classification">): string {
+  const rel = scan.row_releasable_to?.trim();
+  if (rel) return rel;
+  if (isMlsProtectedClassification(scan.classification)) return "— (MLS row; REL missing in catalog)";
+  return "— (public / no MLS)";
 }
 
 export type PseudoPoint = { x: number; y: number; z: number; cls: number };

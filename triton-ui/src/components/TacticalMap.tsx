@@ -17,6 +17,9 @@ import type { LagebildLegendLayers } from "../lib/nato-app6";
 import { App6SymbologyLegend } from "./App6SymbologyLegend";
 import { resolveUnitClassSidc, sidcForAisShip } from "../lib/app6-milsymbol";
 import { App6SurfaceMarker } from "./App6SurfaceMarker";
+import type { LidarScan } from "../lib/lidar";
+import { lidarMarkerColor, scanKey } from "../lib/lidar";
+import { LidarScanTooltip } from "./LidarScanTooltip";
 
 export type ObservationArea = {
   area_id: string;
@@ -106,6 +109,9 @@ type Props = {
   showInfrastructure: boolean;
   weatherMap?: WeatherMapData | null;
   showWeatherMap?: boolean;
+  lidarScans?: LidarScan[];
+  showLidar?: boolean;
+  onLidarScanClick?: (scan: LidarScan) => void;
   /** APP-6-inspired surface frames for fleets & AIS (training). */
   useApp6VesselSymbols?: boolean;
   /** Compact bottom-right map legend (Lagebild); when set, infra legend is merged here. */
@@ -130,6 +136,9 @@ export function TacticalMap({
   showInfrastructure,
   weatherMap = null,
   showWeatherMap = false,
+  lidarScans = [],
+  showLidar = false,
+  onLidarScanClick,
   useApp6VesselSymbols = true,
   lagebildLegendLayers,
 }: Props) {
@@ -427,6 +436,34 @@ export function TacticalMap({
             );
           })}
         {showGpsJammer ? <GpsJammerGeohashLayer events={gpsJammerEvents} /> : null}
+        {showLidar &&
+          lidarScans.map((scan) => {
+            const key = scanKey(scan);
+            const color = lidarMarkerColor(scan.vessel_type, scan.classification);
+            const radius = Math.min(9, 5 + Math.log10((scan.point_count ?? 1000) + 1));
+            return (
+              <CircleMarker
+                key={`lidar-${key}`}
+                center={[scan.center_lat, scan.center_lon]}
+                radius={radius}
+                pathOptions={{
+                  color: "#1b2838",
+                  fillColor: color,
+                  fillOpacity: 0.88,
+                  weight: 2,
+                  className: onLidarScanClick ? "lidar-marker-clickable" : undefined,
+                }}
+                eventHandlers={{
+                  click: () => onLidarScanClick?.(scan),
+                }}
+              >
+                <Tooltip sticky className="map-lidar-tooltip-leaflet">
+                  <LidarScanTooltip scan={scan} />
+                  <div className="map-lidar-tooltip__hint">Click — LiDAR view</div>
+                </Tooltip>
+              </CircleMarker>
+            );
+          })}
         {outliers.map((o) => {
           const sev = Number(o.severity_level ?? 50);
           const color = sev >= 75 ? "#FF5252" : sev >= 55 ? "#FF9800" : "#FFB74D";

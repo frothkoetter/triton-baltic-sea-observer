@@ -19,20 +19,22 @@ def normalize_trino_coordinator_host(host: str) -> str:
     return host
 
 
-def apply_jdbc_url_env() -> None:
-    """Populate TRINO_HOST/PORT/CATALOG/SCHEMA from TRINO_JDBC_URL when set."""
-    url = os.environ.get("TRINO_JDBC_URL", "").strip()
-    if not url:
-        return
-    m = re.match(
-        r"^jdbc:trino://([^:/?#]+)(?::(\d+))?(?:/([^/?#]+))?(?:/([^/?#]+))?",
-        url,
-        re.IGNORECASE,
-    )
+_JDBC_TRINO_RE = re.compile(
+    r"^jdbc:trino://([^:/?#]+)(?::(\d+))?(?:/([^/?#]+))?(?:/([^/?#]+))?",
+    re.IGNORECASE,
+)
+
+
+def parse_jdbc_trino_url(url: str) -> Tuple[str, str | None, str | None, str | None]:
+    """Return (host, port, catalog, schema) from a Trino JDBC URL."""
+    m = _JDBC_TRINO_RE.match(url.strip())
     if not m:
-        raise ValueError(f"Invalid TRINO_JDBC_URL: {url}")
+        raise ValueError(f"Invalid Trino JDBC URL: {url}")
     host, port, catalog, schema = m.groups()
-    host = normalize_trino_coordinator_host(host)
+    return normalize_trino_coordinator_host(host), port, catalog, schema
+
+
+def _apply_jdbc_fields(host: str, port: str | None, catalog: str | None, schema: str | None) -> None:
     os.environ["TRINO_HOST"] = host
     if port:
         os.environ.setdefault("TRINO_PORT", port)
@@ -42,21 +44,51 @@ def apply_jdbc_url_env() -> None:
         os.environ.setdefault("TRINO_SCHEMA", schema)
 
 
+def apply_jdbc_url_env() -> None:
+    """Populate TRINO_HOST/PORT/CATALOG/SCHEMA from TRINO_JDBC_URL when set."""
+    url = os.environ.get("TRINO_JDBC_URL", "").strip()
+    if not url:
+        return
+    host, port, catalog, schema = parse_jdbc_trino_url(url)
+    _apply_jdbc_fields(host, port, catalog, schema)
+
+
 def apply_trino_server_env() -> None:
     """
-    TRINO_SERVER = URL from CDW **Copy Trino URL** (not JDBC, not DW overview link).
-    Example: https://cdw-triton.env-hash.region.cloudera.site:443
+    TRINO_SERVER = HTTPS URL from CDW **Copy Trino URL** (not ``jdbc:trino://``).
+
+    Example: https://triton-trino.env-hash.region.cloudera.site:443
+
+    If a JDBC URL was pasted here by mistake, it is parsed like TRINO_JDBC_URL (no crash).
     """
     server = os.environ.get("TRINO_SERVER", "").strip()
     if not server:
         return
+    if _JDBC_TRINO_RE.match(server):
+        host, port, catalog, schema = parse_jdbc_trino_url(server)
+        _apply_jdbc_fields(host, port, catalog, schema)
+        return
     if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", server):
         server = "https://" + server
     parsed = urlparse(server)
+    # ``jdbc:trino://host:443`` is misparsed as scheme=jdbc path=trino://host:443
+    if not parsed.hostname and parsed.path.lower().startswith("trino://"):
+        try:
+            host, port, catalog, schema = parse_jdbc_trino_url("jdbc:" + parsed.path)
+            _apply_jdbc_fields(host, port, catalog, schema)
+            return
+        except ValueError:
+            pass
     if parsed.hostname:
         os.environ["TRINO_HOST"] = normalize_trino_coordinator_host(parsed.hostname)
-    if parsed.port:
-        os.environ["TRINO_PORT"] = str(parsed.port)
+    port_val: str | None = None
+    try:
+        if parsed.port is not None:
+            port_val = str(parsed.port)
+    except ValueError:
+        port_val = None
+    if port_val:
+        os.environ["TRINO_PORT"] = port_val
     elif parsed.scheme == "https":
         os.environ.setdefault("TRINO_PORT", "443")
     if parsed.path and parsed.path not in ("", "/"):
@@ -70,6 +102,25 @@ def apply_all_trino_env() -> None:
     raw = os.environ.get("TRINO_HOST", "").strip()
     if raw:
         os.environ["TRINO_HOST"] = normalize_trino_coordinator_host(raw)
+
+
+def trino_connectivity_warnings() -> List[str]:
+    """Hints when .env still points at the DW overview host instead of Copy Trino URL."""
+    lines: List[str] = []
+    server = os.environ.get("TRINO_SERVER", "")
+    jdbc = os.environ.get("TRINO_JDBC_URL", "")
+    if re.search(r"cdw-triton\.", server, re.I) or re.search(r"cdw-triton\.", jdbc, re.I):
+        lines.append(
+            "TRINO_SERVER / TRINO_JDBC_URL use host cdw-triton.* (DW UI overview). "
+            "Open the **Trino Virtual Warehouse** row → ⋮ → **Copy Trino URL** and use "
+            "that HTTPS host (usually triton-trino.<same-env>.cloudera.site:443)."
+        )
+    host = os.environ.get("TRINO_HOST", "")
+    if host and not re.search(r"triton-trino\.|cdw-triton\.", host, re.I):
+        lines.append(
+            f"TRINO_HOST={host!r} is not a typical CDW Trino hostname — confirm Copy Trino URL."
+        )
+    return lines
 
 
 def apply_statement_path_to_client() -> None:
@@ -89,6 +140,8 @@ def statement_paths_to_try() -> List[str]:
         "/v1/statement",
         "/trino/v1/statement",
         "/cloudera/trino/v1/statement",
+        "/cdw/trino/v1/statement",
+        "/cdp-proxy-api/trino/v1/statement",
     ]
 
 

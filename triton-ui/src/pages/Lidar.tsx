@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchJson } from "../api";
+import type { DcsUserContext } from "../lib/dcs-user-context";
 import { DataTable } from "../components/DataTable";
 import { LidarMap } from "../components/LidarMap";
 import { LidarPointPreview } from "../components/LidarPointPreview";
 import type { LidarScan } from "../lib/lidar";
 import { scanKey } from "../lib/lidar";
+import { consumeLidarScanSelection } from "../lib/lidar-nav";
 
 export function LidarPage() {
   const [scans, setScans] = useState<LidarScan[]>([]);
   const [source, setSource] = useState("…");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [filterType, setFilterType] = useState("");
+  const [dcs, setDcs] = useState<DcsUserContext | null>(null);
+
+  useEffect(() => {
+    void fetchJson<{ dcs?: DcsUserContext }>("/api/health").then((h) => setDcs(h.dcs ?? null));
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -20,6 +27,15 @@ export function LidarPage() {
       const rows = res.rows ?? [];
       setScans(rows);
       setSource(res.source ?? "unknown");
+      const pending = consumeLidarScanSelection();
+      if (pending) {
+        const match = rows.find((s) => scanKey(s) === pending || s.filename === pending);
+        if (match) {
+          setFilterType("");
+          setSelectedKey(scanKey(match));
+          return;
+        }
+      }
       if (rows[0]) setSelectedKey(scanKey(rows[0]));
     })();
   }, []);
@@ -38,6 +54,14 @@ export function LidarPage() {
   return (
     <div className="lidar-page">
       <div className="lidar-toolbar">
+        {dcs?.natoNationality || dcs?.natoClearanceLevel ? (
+          <p className="lidar-dcs-hint">
+            Ranger/Trino identity: <strong>{dcs.natoNationality ?? "—"}</strong> · clearance{" "}
+            <strong>{dcs.natoClearanceLevel ?? "—"}</strong>
+            {dcs.clearanceLabel ? ` (${dcs.clearanceLabel})` : ""}. MLS-protected scans (class 0, 6–9)
+            are filtered server-side; civilian vessel types remain visible to all users.
+          </p>
+        ) : null}
         {source === "sample-snapshot" ? (
           <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)", display: "block", marginBottom: 6 }}>
             Demo catalog from live-snapshot · LAS point clouds still loaded from S3 (

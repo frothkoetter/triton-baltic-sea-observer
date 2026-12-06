@@ -802,7 +802,8 @@ export const PREDEFINED = {
   lidarScans: `
     SELECT filename, vessel_name, vessel_type, classification,
            center_lat, center_lon, heading_deg, point_count,
-           hadoop_file_url, predicted_vessel_type, model_confidence, ingested_at
+           hadoop_file_url, predicted_vessel_type, model_confidence, ingested_at,
+           row_releasable_to, row_near_country, row_classification_level
     FROM defense.lidar_simulation_metadata
     ORDER BY ingested_at DESC
     LIMIT 200

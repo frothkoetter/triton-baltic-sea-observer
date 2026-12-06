@@ -61,9 +61,108 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-panel);
+}
+
+.dcs-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid #3d5a80;
+  background: #1a2840;
+  color: var(--text-primary);
+  max-width: 280px;
+}
+
+.dcs-badge--muted {
+  border-color: var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.dcs-badge__label {
+  color: var(--accent-amber);
+}
+
+.dcs-badge__sep {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.dcs-badge__clr {
+  font-weight: 500;
+  color: #7eb8ff;
+}
+
+.dcs-footer {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lidar-dcs-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  border-left: 3px solid var(--accent-amber);
+  padding-left: 10px;
+}
+
+.map-lidar-tooltip {
+  min-width: 200px;
+  max-width: 280px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.map-lidar-tooltip__title {
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--accent-amber);
+}
+
+.map-lidar-tooltip__row {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.map-lidar-tooltip__label {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.map-lidar-tooltip__value {
+  font-size: 11px;
+  word-break: break-word;
+}
+
+.map-lidar-tooltip__hint {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 10px;
+  color: var(--link);
+}
+
+.leaflet-tooltip.map-lidar-tooltip-leaflet {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 
 .app-brand {

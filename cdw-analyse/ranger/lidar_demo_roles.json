@@ -1,0 +1,43 @@
+{
+  "description": "Ranger Role Retriever demo personas for LiDAR Row-Level Filter pilot. Assign role sets to lab users; see docs/IMPLEMENTIERUNGSPLAN_DCS_LIDAR_E2E.md §6.",
+  "contextEnricher": "RangerMultiSourceUserStoreRetriever",
+  "roles": [
+    {
+      "persona": "A — DEU Analyst (GEHEIM)",
+      "rangerRoles": ["natoNationality.DEU", "natoClearanceLevel.3"],
+      "effectiveAttributes": {
+        "natoNationality": "DEU",
+        "natoClearanceLevel": "3"
+      }
+    },
+    {
+      "persona": "B — SWE Observer (GEHEIM)",
+      "rangerRoles": ["natoNationality.SWE", "natoClearanceLevel.3"],
+      "effectiveAttributes": {
+        "natoNationality": "SWE",
+        "natoClearanceLevel": "3"
+      }
+    },
+    {
+      "persona": "C — POL Analyst (GEHEIM)",
+      "rangerRoles": ["natoNationality.POL", "natoClearanceLevel.3"],
+      "effectiveAttributes": {
+        "natoNationality": "POL",
+        "natoClearanceLevel": "3"
+      }
+    },
+    {
+      "persona": "D — DEU NC-only (no GEHEIM LiDAR)",
+      "rangerRoles": ["natoNationality.DEU", "natoClearanceLevel.2"],
+      "effectiveAttributes": {
+        "natoNationality": "DEU",
+        "natoClearanceLevel": "2"
+      }
+    }
+  ],
+  "rowLevelFilter": {
+    "service": "cm_trino",
+    "resource": "iceberg.defense.lidar_simulation_metadata",
+    "expressionFile": "cdw-analyse/sql/dcs_lidar_rls_policy.sql"
+  }
+}

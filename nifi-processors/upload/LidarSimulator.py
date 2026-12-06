@@ -35,6 +35,7 @@ from baltic_water_placement import (
     random_position_near_port_water,
 )
 from lidar_sea_surface import LAS_CLASS_WATER_SURFACE, SeaSurfaceConfig, sample_sparse_sea_surface_local
+from lidar_dcs_attributes import lidar_dcs_nifi_attributes
 from lidar_vessel_geometry import (
     LAS_CLASS_NEVER_CLASSIFIED,
     VESSEL_TYPE_CODES,
@@ -517,6 +518,12 @@ class LidarSimulator(FlowFileTransform):
             "lidar.heading_deg": str(spec.heading_deg),
             "lidar.classification": str(class_code),
         }
+        # DCS / nearest-land (haversine over harbour seeds) — only here, not a separate NiFi processor.
+        dcs_attrs = lidar_dcs_nifi_attributes(class_code, center_lat, center_lon)
+        if dcs_attrs:
+            attrs.update(dcs_attrs)
+        else:
+            attrs["dcs.mls_applies"] = "false"
 
         return FlowFileTransformResult(
             relationship="success",

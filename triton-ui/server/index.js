@@ -93,6 +93,7 @@ import {
 } from "./data-mode.js";
 import { runTrino, trinoConfigured, trinoEnvDiagnostics } from "./trino-client.js";
 import { getDataQualitySummary } from "./dq-score.js";
+import { getDcsUserContext } from "./dcs-user-context.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, "..", ".env.local") });
@@ -252,7 +253,12 @@ app.get("/api/health", async (req, res) => {
       ...trinoEnvDiagnostics(),
     },
     dataQuality: getDataQualitySummary(),
+    dcs: getDcsUserContext(),
   });
+});
+
+app.get("/api/dcs/context", (_req, res) => {
+  res.json({ ok: true, ...getDcsUserContext() });
 });
 
 app.get("/api/data-quality", (_req, res) => {

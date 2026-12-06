@@ -1,0 +1,52 @@
+{
+  "service": "cm_trino",
+  "name": "triton-lidar-simulation-metadata-rls",
+  "policyType": 2,
+  "description": "LiDAR DCS pilot — row filter on MLS classifications (0,6-9). Expression from cdw-analyse/sql/dcs_lidar_rls_policy.sql",
+  "isEnabled": true,
+  "isAuditEnabled": true,
+  "resources": {
+    "catalog": {
+      "values": ["iceberg"],
+      "isExcludes": false,
+      "isRecursive": false
+    },
+    "schema": {
+      "values": ["defense"],
+      "isExcludes": false,
+      "isRecursive": false
+    },
+    "table": {
+      "values": ["lidar_simulation_metadata"],
+      "isExcludes": false,
+      "isRecursive": false
+    }
+  },
+  "policyItems": [
+    {
+      "accesses": [{ "type": "select", "isAllowed": true }],
+      "users": [],
+      "groups": ["triton_analysts"],
+      "roles": [],
+      "conditions": [],
+      "delegateAdmin": false
+    }
+  ],
+  "rowFilterPolicyItems": [
+    {
+      "accesses": [{ "type": "select", "isAllowed": true }],
+      "users": [],
+      "groups": ["triton_analysts"],
+      "roles": [],
+      "conditions": [],
+      "delegateAdmin": false,
+      "rowFilterInfo": {
+        "filterExpr": "classification NOT IN (0, 6, 7, 8, 9) OR (classification IN (0, 6, 7, 8, 9) AND row_classification_level <= COALESCE(CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1) AND row_classification_level IS NOT NULL AND (contains(split(row_releasable_to, ','), '${{USER.natoNationality}}') OR contains(split(row_releasable_to, ','), 'NATO')))"
+      }
+    }
+  ],
+  "denyPolicyItems": [],
+  "allowExceptions": [],
+  "denyExceptions": [],
+  "dataMaskPolicyItems": []
+}

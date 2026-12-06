@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchJson } from "../api";
 import type { LidarScan } from "../lib/lidar";
-import { classificationLabel, normalizeViewerPoints, pseudoLidarPoints } from "../lib/lidar";
+import {
+  classificationDescription,
+  formatReleasableTo,
+  normalizeViewerPoints,
+  pseudoLidarPoints,
+} from "../lib/lidar";
 import { LidarPointCanvas, type ViewerPoint } from "./LidarPointCanvas";
 
 type Props = {
@@ -112,7 +117,11 @@ export function LidarPointPreview({ scan }: Props) {
         <tbody>
           <tr>
             <th>Classification</th>
-            <td>{classificationLabel(scan.classification)}</td>
+            <td>{classificationDescription(scan.classification, scan.vessel_type)}</td>
+          </tr>
+          <tr>
+            <th>Released to</th>
+            <td className="mono">{formatReleasableTo(scan)}</td>
           </tr>
           <tr>
             <th>Center</th>

@@ -16,6 +16,7 @@ import { introAlreadySeen, TritonIntroSplash } from "./components/TritonIntroSpl
 import { DataQualityScore } from "./components/DataQualityScore";
 import type { DataQualitySummary } from "./lib/dq-score";
 import { zoneFromLocationHash, type AppZone } from "./lib/app-routing";
+import type { DcsUserContext } from "./lib/dcs-user-context";
 
 type Zone = AppZone;
 
@@ -47,6 +48,7 @@ type Health = {
   impala: { lastError?: string | null; engine?: string | null };
   nba?: { trinoLive?: boolean; lastError?: string | null };
   dataQuality?: DataQualitySummary;
+  dcs?: DcsUserContext;
 };
 
 function isLiveFeed(source: string | undefined) {
@@ -190,6 +192,7 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <DcsIdentityBadge dcs={health?.dcs} />
         <div className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
           Zulu: {zulu}
         </div>
@@ -254,6 +257,7 @@ export default function App() {
           <span title={health.impala.lastError}>Warehouse: offline</span>
         )}
         <DataQualityScore summary={health?.dataQuality ?? null} compact />
+        <DcsIdentityFooter dcs={health?.dcs} />
         <span className="mono" title="UI build — if missing, run bash cdsw-build.sh">
           Build {TRITON_UI_BUILD}
         </span>
@@ -265,4 +269,42 @@ export default function App() {
 
 function uniq(values: string[]) {
   return [...new Set(values)].sort();
+}
+
+function DcsIdentityBadge({ dcs }: { dcs?: DcsUserContext }) {
+  if (!dcs) return null;
+  const nat = dcs.natoNationality;
+  const clr = dcs.natoClearanceLevel;
+  if (!nat && !clr) {
+    return (
+      <span className="dcs-badge dcs-badge--muted" title={dcs.hint ?? "Keine DCS-Attribute"}>
+        DCS — {dcs.trinoUser ? `User ${dcs.trinoUser}` : "kein Trino-User"}
+      </span>
+    );
+  }
+  const title = [dcs.persona, dcs.rangerRoles?.join(", "), dcs.hint].filter(Boolean).join(" · ");
+  return (
+    <span className="dcs-badge" title={title}>
+      <span className="dcs-badge__label">DCS</span>
+      <span>{nat ?? "—"}</span>
+      <span className="dcs-badge__sep">·</span>
+      <span>Clr {clr ?? "—"}</span>
+      {dcs.clearanceLabel ? (
+        <>
+          <span className="dcs-badge__sep">·</span>
+          <span className="dcs-badge__clr">{dcs.clearanceLabel}</span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+function DcsIdentityFooter({ dcs }: { dcs?: DcsUserContext }) {
+  if (!dcs?.trinoUser && !dcs?.rangerRoles?.length) return null;
+  const roles = dcs.rangerRoles?.length ? dcs.rangerRoles.join(", ") : "—";
+  return (
+    <span className="mono dcs-footer" title="Trino session user + Ranger roles (lab display)">
+      DCS: {dcs.trinoUser ?? "—"} · {roles}
+    </span>
+  );
 }

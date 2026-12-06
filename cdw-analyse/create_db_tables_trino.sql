@@ -622,6 +622,10 @@ CREATE TABLE lidar_simulation_metadata (
   vessel_type varchar COMMENT 'Simulator vessel type key, e.g. corvette (lidar.vessel_type).',
   predicted_vessel_type varchar COMMENT 'ML-predicted vessel type label (inference pipeline).',
   model_confidence double COMMENT 'Model confidence for predicted_vessel_type (0.0–1.0).',
+  row_classification_level integer COMMENT 'MLS row level at ingest (dcs.row_classification_level), e.g. 3=GEHEIM.',
+  row_releasable_to varchar COMMENT 'STANAG releasable_to CSV at ingest, e.g. NATO,DEU (dcs.row_releasable_to).',
+  row_near_country varchar COMMENT 'Nearest-coast STANAG trigraph at ingest (dcs.row_near_country).',
+  nearest_land_km double COMMENT 'Distance km to nearest harbour seed at ingest (dcs.nearest_land_km).',
   ingested_at timestamp COMMENT 'When the metadata row was recorded (set at ingest).'
 ) WITH (partitioning = ARRAY['day(ingested_at)']);
 
