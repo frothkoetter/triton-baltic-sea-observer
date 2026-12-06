@@ -84,7 +84,7 @@ Siehe `ontology/enums/lidar_classification_codes.yaml`.
 | `dcs.nearest_land_km` | optional `nearest_land_km` | `42.18` (Audit) |
 | `dcs.mls_applies` | — | `true` / `false` |
 
-Zivile Szenen: `dcs.mls_applies=false`, keine `row_*`.
+Zivile Szenen: `dcs.mls_applies=false`, **`row_classification_level=0`**, gleiche **`row_releasable_to`**-Regel `NATO,<TRIGR>` wie MLS (keine NULL-Spalten für Ranger).
 
 ### 3.3 NiFi-Flow (Showcase / proj_triton)
 
@@ -95,7 +95,9 @@ Zivile Szenen: `dcs.mls_applies=false`, keine `row_*`.
 ```text
 lidar.filename,lidar.vessel_type,lidar.vessel_name,lidar.center.lat,lidar.center.lon,
 lidar.heading_deg,lidar.classification,lidar.point_count,hadoop.file.url,
-dcs.row_classification_level,dcs.row_releasable_to,dcs.row_near_country,dcs.nearest_land_km
+row_classification_level,row_releasable_to,row_near_country,nearest_land_km
+
+(UpdateAttribute: `row_classification_level=${dcs.row_classification_level}` usw. — Details: `nifi-processors/docs/LIDAR_DCS_NIFI_METADATA_MAP.md`.)
 ```
 
 4. PutIceberg → `iceberg.defense.lidar_simulation_metadata`

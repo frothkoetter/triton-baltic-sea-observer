@@ -368,7 +368,7 @@ class LidarSimulator(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "4.5.0"
+        version = "4.5.1"
         description = (
             "Generates one random parametric vessel as LAS 1.4 EPSG:4326. "
             "Positions are offshore Baltic water only. "
@@ -518,12 +518,8 @@ class LidarSimulator(FlowFileTransform):
             "lidar.heading_deg": str(spec.heading_deg),
             "lidar.classification": str(class_code),
         }
-        # DCS / nearest-land (haversine over harbour seeds) — only here, not a separate NiFi processor.
-        dcs_attrs = lidar_dcs_nifi_attributes(class_code, center_lat, center_lon)
-        if dcs_attrs:
-            attrs.update(dcs_attrs)
-        else:
-            attrs["dcs.mls_applies"] = "false"
+        # DCS / nearest-land (haversine over harbour seeds) — every scene, not a separate NiFi processor.
+        attrs.update(lidar_dcs_nifi_attributes(class_code, center_lat, center_lon))
 
         return FlowFileTransformResult(
             relationship="success",

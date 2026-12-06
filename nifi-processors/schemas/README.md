@@ -10,15 +10,17 @@ Field names match **UpdateAttribute** column names and **AttributesToJSON** list
 
 ## JsonTreeReader (controller service)
 
-### Path A — same as LiDAR (formatted timestamp string)
+### Path A — LiDAR (`lidar_simulation_metadata.avsc`, formatted timestamp string)
 
 From **`JsonTreeReader-lidar`** in `proj_triton_showcase-version-2.json`:
 
 | Property | Value |
 |----------|--------|
-| **Schema Access Strategy** | **`infer-schema`** (not “Use Schema Text Property”) |
+| **Schema Access Strategy** | **Use 'Schema Text' Property** — paste `lidar_simulation_metadata.avsc` |
 | **Timestamp Format** | `yyyy-MM-dd HH:mm:ss.SSS` |
 | **Schema Application Strategy** | `SELECTED_PART` |
+
+DCS columns (`row_*`, `nearest_land_km`) must be in **UpdateAttribute**, **AttributesToJSON**, and the Avro schema — see [`docs/LIDAR_DCS_NIFI_METADATA_MAP.md`](../docs/LIDAR_DCS_NIFI_METADATA_MAP.md). Do not rely on **infer-schema** on **MergeContent** batches (civilian rows omit `row_*` → military rows in the same batch can land as NULL).
 
 **UpdateAttribute:** `ingested_at` = `${now():toNumber():toDate():format("yyyy-MM-dd HH:mm:ss.SSS")}`
 
