@@ -84,7 +84,7 @@ Siehe `ontology/enums/lidar_classification_codes.yaml`.
 | `dcs.nearest_land_km` | optional `nearest_land_km` | `42.18` (Audit) |
 | `dcs.mls_applies` | — | `true` / `false` |
 
-Zivile Szenen: `dcs.mls_applies=false`, keine `row_*`.
+Zivile Szenen: `dcs.mls_applies=false`, **`row_classification_level=0`**, gleiche **`row_releasable_to`**-Regel `NATO,<TRIGR>` wie MLS (keine NULL-Spalten für Ranger).
 
 ### 3.3 NiFi-Flow (Showcase / proj_triton)
 

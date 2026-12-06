@@ -13,8 +13,9 @@ from typing import Dict, FrozenSet, List, Tuple
 # Military + never-classified LAS classes (ontology/enums/lidar_classification_codes.yaml)
 LIDAR_MLS_CLASSIFICATIONS: FrozenSet[int] = frozenset({0, 6, 7, 8, 9})
 
-# C-M(2002)49 platform mapping: 3 = NATO SECRET / DEU GEHEIM
-ROW_CLASSIFICATION_LEVEL_GEHEIM = 3
+# C-M(2002)49 platform mapping (LiDAR ingest defaults)
+ROW_CLASSIFICATION_LEVEL_UNCLASSIFIED = 0  # civilian LAS types — always non-null for Ranger row filters
+ROW_CLASSIFICATION_LEVEL_GEHEIM = 3  # MLS scenes: class 0, 6–9
 
 # (latitude, longitude, STANAG 1059 trigraph) — subset of defense.baltic_sea_harbours
 _BALTIC_HARBOR_SEEDS: List[Tuple[float, float, str]] = [
@@ -82,24 +83,33 @@ def releasable_to_for_scene(lat: float, lon: float) -> Tuple[str, str]:
     return near, format_row_releasable_to(near)
 
 
+def row_classification_level_for_lidar(classification: int) -> int:
+    """GEHEIM (3) for protected LAS classes; unclassified (0) for civilian simulator types."""
+    if int(classification) in LIDAR_MLS_CLASSIFICATIONS:
+        return ROW_CLASSIFICATION_LEVEL_GEHEIM
+    return ROW_CLASSIFICATION_LEVEL_UNCLASSIFIED
+
+
 def lidar_dcs_nifi_attributes(
     classification: int,
     center_lat: float,
     center_lon: float,
 ) -> Dict[str, str]:
     """
-    FlowFile attributes for Iceberg row_* columns when MLS applies.
-    Empty dict for civilian classifications (no ingest-time MLS).
+    FlowFile attributes for Iceberg ``row_*`` columns on every scene.
+
+    ``row_releasable_to`` is always ``NATO,<TRIGR>`` from nearest harbour seed (same rule as MLS).
+    ``row_classification_level`` is 3 for class 0,6–9 and 0 for civilian types so Ranger never sees NULL.
     """
-    if int(classification) not in LIDAR_MLS_CLASSIFICATIONS:
-        return {}
     lat_f, lon_f = float(center_lat), float(center_lon)
     near, rel = releasable_to_for_scene(lat_f, lon_f)
     dist_km = nearest_land_distance_km(lat_f, lon_f)
+    mls = int(classification) in LIDAR_MLS_CLASSIFICATIONS
+    level = row_classification_level_for_lidar(classification)
     return {
-        "dcs.row_classification_level": str(ROW_CLASSIFICATION_LEVEL_GEHEIM),
+        "dcs.row_classification_level": str(level),
         "dcs.row_releasable_to": rel,
         "dcs.row_near_country": near,
         "dcs.nearest_land_km": f"{dist_km:.2f}",
-        "dcs.mls_applies": "true",
+        "dcs.mls_applies": "true" if mls else "false",
     }

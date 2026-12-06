@@ -2,7 +2,7 @@
 -- Table: iceberg.defense.lidar_simulation_metadata
 -- Doc: docs/IMPLEMENTIERUNGSPLAN_DCS_ATLAS_RANGER.md §4.5
 
--- row_classification_level, row_releasable_to, row_near_country are populated at
+-- row_classification_level (0 civilian, 3 MLS), row_releasable_to, row_near_country populated at
 -- NiFi ingest (LidarSimulator + lidar_dcs_attributes.py) — NOT via Trino geo joins.
 
 -- Protected rows: classification IN (0, 6, 7, 8, 9)

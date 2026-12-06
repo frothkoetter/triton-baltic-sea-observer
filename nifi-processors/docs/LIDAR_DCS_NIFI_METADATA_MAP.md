@@ -4,10 +4,16 @@
 
 There are two separate causes; check **classification** first.
 
-### 1. By design — civilian LAS classes (expected NULL)
+### 1. Classification level — civilian vs MLS (LidarSimulator 4.5.1+)
 
-`lidar_dcs_attributes.lidar_dcs_nifi_attributes()` only runs for **MLS classifications** `{0, 6, 7, 8, 9}`.  
-Simulator types such as **gas_tanker (2)**, **container_ship (3)**, **ferry (4)**, **fishing_boat (11)** set `dcs.mls_applies=false` and **no** `dcs.row_*` attributes. Iceberg should store **NULL** on `row_classification_level`, `row_releasable_to`, `row_near_country`, `nearest_land_km`.
+Every scene sets **`row_releasable_to`**, **`row_near_country`**, **`nearest_land_km`**, and **`row_classification_level`** (no NULLs for Ranger).
+
+| LAS `classification` | `row_classification_level` | `dcs.mls_applies` |
+|------------------------|----------------------------|-------------------|
+| **0, 6, 7, 8, 9** (MLS) | **3** (GEHEIM / NS) | `true` |
+| **1–5, 10, 11, …** (civilian) | **0** (unclassified) | `false` |
+
+`row_releasable_to` is always **`NATO,<nearest STANAG trigraph>`** from harbour seeds (same geo rule as military). Ranger still hides MLS rows via `classification IN (0,6,7,8,9)` plus clearance; civilian rows pass the first branch of the row filter.
 
 ### 2. Pipeline gap — JSON has `row_*` but Iceberg does not
 
@@ -15,7 +21,7 @@ FlowFile JSON can include DCS keys only if **UpdateAttribute** copies `dcs.*` �
 
 | Step | Must include |
 |------|----------------|
-| **LidarSimulator** 4.5.0+ | `dcs.row_*` for class 0,6–9 |
+| **LidarSimulator** 4.5.1+ | `dcs.row_*` on **every** scene (level 0 or 3) |
 | **UpdateAttribute** | `row_classification_level=${dcs.row_classification_level}` (and three siblings) |
 | **AttributesToJSON** | `...,row_classification_level,row_releasable_to,row_near_country,nearest_land_km` |
 | **JsonTreeReader-lidar** | **Schema Text** = `lidar_simulation_metadata.avsc` (not infer-only batches) |
