@@ -3,6 +3,7 @@ import {
   fetchRangerRolesForUser,
   parseNatoAttributesFromRangerRoleNames,
   rangerApiConfigured,
+  rangerRolesFromEnvOverride,
 } from "./ranger-api-client.js";
 import { clearanceLabel, effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
 
@@ -89,16 +90,30 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
         roleNames: rangerFetch.roleNames,
       };
     } else {
+      const envRoles = rangerRolesFromEnvOverride();
+      const hasEnvRoles =
+        envRoles &&
+        (envRoles.natoNationality ||
+          envRoles.natoClearanceLevel ||
+          envRoles.rangerRoles?.length);
       sources.rangerApi = {
         persona: null,
         trinoUser: rangerUser,
-        rangerRoles: [],
-        natoNationality: null,
-        natoClearanceLevel: null,
+        rangerRoles: hasEnvRoles ? envRoles.rangerRoles : [],
+        natoNationality: hasEnvRoles ? envRoles.natoNationality : null,
+        natoClearanceLevel: hasEnvRoles ? envRoles.natoClearanceLevel : null,
+        roleNames: hasEnvRoles ? envRoles.roleNames : undefined,
         fetchError: rangerFetch.error,
         fetchStatus: rangerFetch.status,
         requestUrl: rangerFetch.requestUrl,
+        timeoutMs: rangerFetch.timeoutMs,
+        attempts: rangerFetch.attempts,
+        tcpProbe: rangerFetch.tcpProbe,
         troubleshooting: rangerFetch.troubleshooting,
+        rangerEnvFallback: hasEnvRoles ? "DCS_RANGER_ROLES" : undefined,
+        fallbackWarning: hasEnvRoles
+          ? "Ranger-API nicht erreichbar — MLS-Anzeige aus DCS_RANGER_ROLES (Trino-Policies weiter nur über Ranger am Data Hub)."
+          : undefined,
       };
     }
   }

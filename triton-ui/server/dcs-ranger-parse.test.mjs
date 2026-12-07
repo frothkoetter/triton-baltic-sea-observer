@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildCanonicalRequestString, signCdpRequest } from "./cdp-altus-sign.js";
-import { parseNatoAttributesFromRangerRoleNames } from "./ranger-api-client.js";
+import {
+  parseNatoAttributesFromRangerRoleNames,
+  rangerRolesFromEnvOverride,
+} from "./ranger-api-client.js";
 
 test("parseNatoAttributesFromRangerRoleNames", () => {
   const p = parseNatoAttributesFromRangerRoleNames([
@@ -16,6 +19,19 @@ test("parseNatoAttributesFromRangerRoleNames", () => {
     "natoClearanceLevel.3",
     "some_other_role",
   ]);
+});
+
+test("rangerRolesFromEnvOverride", () => {
+  const prev = process.env.DCS_RANGER_ROLES;
+  process.env.DCS_RANGER_ROLES = "natoNationality.DEU,natoClearanceLevel.3";
+  try {
+    const o = rangerRolesFromEnvOverride();
+    assert.equal(o?.natoNationality, "DEU");
+    assert.equal(o?.natoClearanceLevel, "3");
+  } finally {
+    if (prev === undefined) delete process.env.DCS_RANGER_ROLES;
+    else process.env.DCS_RANGER_ROLES = prev;
+  }
 });
 
 test("cdp canonical request string", () => {
