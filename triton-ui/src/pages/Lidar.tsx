@@ -5,7 +5,12 @@ import { DataTable } from "../components/DataTable";
 import { LidarMap } from "../components/LidarMap";
 import { LidarPointPreview } from "../components/LidarPointPreview";
 import type { LidarScan } from "../lib/lidar";
-import { scanKey } from "../lib/lidar";
+import {
+  formatReleasableTo,
+  formatRowClassificationLevel,
+  LIDAR_SECURITY_CLASSIFICATION_LABEL,
+  scanKey,
+} from "../lib/lidar";
 import { consumeLidarScanSelection } from "../lib/lidar-nav";
 
 export function LidarPage() {
@@ -48,6 +53,14 @@ export function LidarPage() {
     if (!filterType) return scans;
     return scans.filter((s) => String(s.vessel_type) === filterType);
   }, [scans, filterType]);
+
+  const scanTableRows = useMemo(() => {
+    return filtered.map((s) => ({
+      ...s,
+      "Released to": formatReleasableTo(s),
+      [LIDAR_SECURITY_CLASSIFICATION_LABEL]: formatRowClassificationLevel(s.row_classification_level),
+    }));
+  }, [filtered]);
 
   const selected = scans.find((s) => scanKey(s) === selectedKey) ?? null;
 
@@ -107,12 +120,14 @@ export function LidarPage() {
             "vessel_name",
             "vessel_type",
             "classification",
+            "Released to",
+            LIDAR_SECURITY_CLASSIFICATION_LABEL,
             "center_lat",
             "center_lon",
             "point_count",
             "ingested_at",
           ]}
-          rows={filtered as unknown as Record<string, unknown>[]}
+          rows={scanTableRows as unknown as Record<string, unknown>[]}
           onRowClick={(row) => {
             const fn = String(row.filename ?? "");
             const match = scans.find((s) => s.filename === fn);
