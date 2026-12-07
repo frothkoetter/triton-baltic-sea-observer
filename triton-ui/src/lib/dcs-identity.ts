@@ -3,7 +3,9 @@ import type { DcsUserContext } from "./dcs-user-context";
 export type DcsIdentityLayer = {
   persona?: string | null;
   trinoUser?: string | null;
+  iamRoles?: string[];
   rangerRoles?: string[];
+  iamMlsNote?: string;
   natoNationality?: string | null;
   natoClearanceLevel?: string | null;
   roleNames?: string[];

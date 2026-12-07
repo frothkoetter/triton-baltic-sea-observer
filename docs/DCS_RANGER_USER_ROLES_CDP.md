@@ -165,7 +165,9 @@ Ohne `DCS_*`: UI liest **`triton_ui_user_bindings.json`** anhand von `TRINO_USER
 
 Alle IAM-Calls: signiert mit `CDP_ACCESS_KEY_ID` + `CDP_PRIVATE_KEY` ([Request Signing](https://cloudera.github.io/cdp-dev-docs/api-docs/swagger/request_signing.html)).
 
-Ohne Body bei `getUser` gilt der User der **Access Keys**. Für einen anderen Control-Plane-User: `{"userId":"<id oder CRN>"}` (Admin-Key) oder auf der Application `DCS_CDP_USER_ID` setzen.
+Ohne Body bei `getUser` gilt der User der **Access Keys**. triton-ui löst ohne `DCS_CDP_USER_ID` zusätzlich per `POST …/iam/listUsers` den IAM-User auf, dessen `workloadUsername` dem Application-`TRINO_USER` entspricht (Admin-Key nötig). Alternativ: `DCS_CDP_USER_ID` oder Access Key des Ziel-Users.
+
+**Hinweis:** IAM-Rollen wie `EnvironmentAdmin` / `PowerUser` sind **keine** MLS-Attribute. Für die UI und Trino-Row-Filter zählen Ranger-Rollen `natoNationality.*` und `natoClearanceLevel.*` (nach UserSync).
 
 Signing-Spezifikation: [CDP Request Signing V1](https://cloudera.github.io/cdp-dev-docs/api-docs/swagger/request_signing.html). Bequem zum Testen: `cdpcurl --profile … -X POST -d '{}' https://iamapi.us-west-1.altus.cloudera.com/iam/getUser`.
 

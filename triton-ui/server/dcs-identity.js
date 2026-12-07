@@ -107,6 +107,7 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
   if (cdpIamConfigured()) {
     cdpIam = await fetchCdpIamIdentity({
       userId: process.env.DCS_CDP_USER_ID,
+      workloadUsername: trinoUser,
     });
     if (cdpIam.ok) {
       const hint = cdpIam.natoFromIamHints;
@@ -117,14 +118,24 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
       sources.cdpIam = {
         persona: null,
         trinoUser,
-        rangerRoles: roleLabels.length ? roleLabels : [],
+        iamRoles: roleLabels.length ? roleLabels : [],
+        rangerRoles: [],
         natoNationality: hint?.natoNationality ?? null,
         natoClearanceLevel: hint?.natoClearanceLevel ?? null,
+        iamMlsNote: cdpIam.iamMlsNote,
       };
     }
   }
 
   const effective = buildEffectiveLayer(sources, ctxOpts);
+  if (
+    (effective.source === "unmapped" || effective.source === "none") &&
+    cdpIam?.ok &&
+    !effective.natoNationality &&
+    !effective.natoClearanceLevel
+  ) {
+    effective.iamClarification = cdpIam.iamMlsNote;
+  }
   const result = {
     ok: Boolean(
       effective.trinoUser || effective.natoNationality || effective.natoClearanceLevel

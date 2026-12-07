@@ -16,7 +16,13 @@ function LayerTable({ title, layer }: { title: string; layer?: DcsIdentityLayer 
       </section>
     );
   }
-  const roles = layer.rangerRoles?.length ? layer.rangerRoles.join(", ") : "—";
+  const roles =
+    layer.iamRoles?.length
+      ? layer.iamRoles.join(", ")
+      : layer.rangerRoles?.length
+        ? layer.rangerRoles.join(", ")
+        : "—";
+  const rolesLabel = layer.iamRoles?.length ? "IAM-Rollen / Gruppen" : "Ranger-Rollen";
   const fetchError = (layer as { fetchError?: string }).fetchError;
   const troubleshooting = (layer as { troubleshooting?: string }).troubleshooting;
   const requestUrl = (layer as { requestUrl?: string }).requestUrl;
@@ -49,9 +55,14 @@ function LayerTable({ title, layer }: { title: string; layer?: DcsIdentityLayer 
         <dd>{layer.natoNationality ?? "—"}</dd>
         <dt>Clearance (natoClearanceLevel)</dt>
         <dd>{layer.natoClearanceLevel ?? "—"}</dd>
-        <dt>Ranger-Rollen</dt>
+        <dt>{rolesLabel}</dt>
         <dd className="mono">{roles}</dd>
       </dl>
+      {(layer as { iamMlsNote?: string }).iamMlsNote ? (
+        <p className="muted" style={{ marginTop: 8 }}>
+          {(layer as { iamMlsNote?: string }).iamMlsNote}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -135,6 +146,9 @@ export function DcsIdentityPage() {
             <dt>Ranger-Rollen</dt>
             <dd className="mono">{eff.rangerRoles?.join(", ") || "—"}</dd>
           </dl>
+          {(eff as { iamClarification?: string }).iamClarification ? (
+            <p className="muted">{(eff as { iamClarification?: string }).iamClarification}</p>
+          ) : null}
           {eff.hint ? <p className="muted">{eff.hint}</p> : null}
           {eff.warning ? <p className="status-warn">{eff.warning}</p> : null}
         </section>
@@ -165,6 +179,39 @@ export function DcsIdentityPage() {
         ) : (
           <>
             <p className="muted">{String(cdp?.note ?? "")}</p>
+            {cdp?.lookupMethod ? (
+              <p className="muted">
+                IAM-Lookup: <span className="mono">{String(cdp.lookupMethod)}</span>
+                {data?.trinoUser ? (
+                  <>
+                    {" "}
+                    · TRINO_USER <span className="mono">{String(data.trinoUser)}</span>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+            {cdp?.workloadMismatch ? (
+              <p className="status-warn">
+                IAM-User (
+                <span className="mono">
+                  {String((cdp.workloadMismatch as { actual?: string }).actual)}
+                </span>
+                ) weicht von TRINO_USER (
+                <span className="mono">
+                  {String((cdp.workloadMismatch as { expected?: string }).expected)}
+                </span>
+                ) ab — <span className="mono">DCS_CDP_USER_ID</span> setzen oder Access-Key des
+                Ziel-Users verwenden.
+              </p>
+            ) : null}
+            {cdp?.workloadLookup &&
+            (cdp.workloadLookup as { notFound?: boolean }).notFound ? (
+              <p className="status-warn">
+                Kein CDP-IAM-User mit workloadUsername = TRINO_USER gefunden (listUsers). Ranger
+                nutzt weiterhin <span className="mono">{String(data?.trinoUser ?? "—")}</span>.
+              </p>
+            ) : null}
+            {cdp?.iamMlsNote ? <p className="muted">{String(cdp.iamMlsNote)}</p> : null}
             <dl className="dcs-dl">
               <dt>E-Mail</dt>
               <dd>{String(cdpUser?.email ?? "—")}</dd>
