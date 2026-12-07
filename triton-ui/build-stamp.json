@@ -1,6 +1,6 @@
 {
   "version": "0.2.4",
-  "build": "0.2.46-analysen-routing-verify",
+  "build": "0.2.47-ttyd-no-app6-legend",
   "features": {
     "dataModeFooterToggle": true,
     "agentConsole": true,
