@@ -98,6 +98,9 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
         fetchError: rangerFetch.error,
         fetchStatus: rangerFetch.status,
         requestUrl: rangerFetch.requestUrl,
+        timeoutMs: rangerFetch.timeoutMs,
+        attempts: rangerFetch.attempts,
+        tcpProbe: rangerFetch.tcpProbe,
         troubleshooting: rangerFetch.troubleshooting,
       };
     }

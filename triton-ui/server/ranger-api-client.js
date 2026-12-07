@@ -1,6 +1,44 @@
 import http from "node:http";
 import https from "node:https";
+import net from "node:net";
 import { URL } from "node:url";
+
+function formatRangerFetchError(err, timeoutMs) {
+  const msg = String(err?.message || err);
+  if (/operation was aborted|aborted$/i.test(msg)) {
+    return `Ranger-API Timeout nach ${timeoutMs}ms (keine Antwort vom Gateway)`;
+  }
+  return msg;
+}
+
+function tcpReachabilityProbe(host, port, timeoutMs) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const socket = net.connect({ host, port, timeout: timeoutMs });
+    const done = (payload) => {
+      socket.removeAllListeners();
+      try {
+        socket.destroy();
+      } catch {
+        /* ignore */
+      }
+      resolve({ ...payload, host, port });
+    };
+    socket.once("connect", () => {
+      done({ ok: true, latencyMs: Date.now() - started });
+    });
+    socket.once("error", (e) => {
+      done({ ok: false, error: String(e.message || e), latencyMs: Date.now() - started });
+    });
+    socket.once("timeout", () => {
+      done({
+        ok: false,
+        error: `TCP-Verbindung Timeout nach ${timeoutMs}ms`,
+        latencyMs: Date.now() - started,
+      });
+    });
+  });
+}
 
 function rangerBaseUrl() {
   const raw =
@@ -160,7 +198,7 @@ async function fetchRangerRolesOnce(url, base, timeoutMs) {
       timeoutMs,
     };
   } catch (err) {
-    const msg = String(err.message || err);
+    const msg = formatRangerFetchError(err, timeoutMs);
     return {
       configured: true,
       ok: false,
@@ -209,7 +247,50 @@ export async function fetchRangerRolesForUser(userName) {
         .includes("abort");
     if (!retryable || attempt >= retries) break;
   }
-  return { ...last, userName: String(userName).trim(), attempts: retries + 1 };
+  const out = { ...last, userName: String(userName).trim(), attempts: retries + 1 };
+  const networkish =
+    !out.ok &&
+    (String(out.error || "")
+      .toLowerCase()
+      .includes("timeout") ||
+      String(out.error || "")
+        .toLowerCase()
+        .includes("gateway") ||
+      String(out.error || "")
+        .toLowerCase()
+        .includes("econn") ||
+      String(out.error || "")
+        .toLowerCase()
+        .includes("enotfound") ||
+      String(out.error || "")
+        .toLowerCase()
+        .includes("abort"));
+  if (networkish && out.requestUrl) {
+    try {
+      const u = new URL(out.requestUrl);
+      const port = Number(u.port) || (u.protocol === "https:" ? 443 : 80);
+      const probeMs = Math.min(15_000, Number(process.env.RANGER_TCP_PROBE_MS || 10_000));
+      out.tcpProbe = await tcpReachabilityProbe(u.hostname, port, probeMs);
+      if (out.tcpProbe.ok) {
+        out.troubleshooting = [
+          out.troubleshooting,
+          `TCP ${u.hostname}:${port} erreichbar (${out.tcpProbe.latencyMs}ms) — HTTP/Knox/Ranger antwortet aber nicht rechtzeitig; RANGER_HTTP_TIMEOUT_MS erhöhen oder Ranger-Service im Data Hub prüfen.`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+      } else {
+        out.troubleshooting = [
+          out.troubleshooting,
+          `TCP ${u.hostname}:${port} fehlgeschlagen: ${out.tcpProbe.error} — Egress vom CML-Pod zum Datalake-Gateway (Firewall/VPC) prüfen.`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+      }
+    } catch {
+      /* ignore probe parse errors */
+    }
+  }
+  return out;
 }
 
 function rangerTroubleshootingHint(status, message, timeoutMs) {

@@ -20,6 +20,10 @@ function LayerTable({ title, layer }: { title: string; layer?: DcsIdentityLayer 
   const fetchError = (layer as { fetchError?: string }).fetchError;
   const troubleshooting = (layer as { troubleshooting?: string }).troubleshooting;
   const requestUrl = (layer as { requestUrl?: string }).requestUrl;
+  const timeoutMs = (layer as { timeoutMs?: number }).timeoutMs;
+  const attempts = (layer as { attempts?: number }).attempts;
+  const tcpProbe = (layer as { tcpProbe?: { ok?: boolean; latencyMs?: number; error?: string } })
+    .tcpProbe;
   return (
     <section className="dcs-card">
       <h3>{title}</h3>
@@ -30,6 +34,26 @@ function LayerTable({ title, layer }: { title: string; layer?: DcsIdentityLayer 
             <>
               <br />
               <span className="mono">{requestUrl}</span>
+            </>
+          ) : null}
+          {timeoutMs ? (
+            <>
+              <br />
+              <span className="muted">
+                Timeout: {timeoutMs}ms
+                {attempts ? ` · Versuche: ${attempts}` : ""}
+              </span>
+            </>
+          ) : null}
+          {tcpProbe ? (
+            <>
+              <br />
+              <span className="muted">
+                TCP-Probe:{" "}
+                {tcpProbe.ok
+                  ? `OK (${tcpProbe.latencyMs ?? "?"}ms)`
+                  : `fehlgeschlagen — ${tcpProbe.error ?? "?"}`}
+              </span>
             </>
           ) : null}
           {troubleshooting ? (
@@ -205,6 +229,20 @@ export function DcsIdentityPage() {
             </p>
             {ranger?.requestUrl ? (
               <p className="mono muted">{String(ranger.requestUrl)}</p>
+            ) : null}
+            {ranger?.timeoutMs ? (
+              <p className="muted">
+                Timeout: {String(ranger.timeoutMs)}ms
+                {ranger?.attempts ? ` · Versuche: ${String(ranger.attempts)}` : ""}
+              </p>
+            ) : null}
+            {ranger?.tcpProbe ? (
+              <p className="muted">
+                TCP-Probe:{" "}
+                {(ranger.tcpProbe as { ok?: boolean }).ok
+                  ? `OK (${(ranger.tcpProbe as { latencyMs?: number }).latencyMs ?? "?"}ms)`
+                  : `fehlgeschlagen — ${String((ranger.tcpProbe as { error?: string }).error ?? "?")}`}
+              </p>
             ) : null}
             {ranger?.troubleshooting ? (
               <p className="muted">{String(ranger.troubleshooting)}</p>
