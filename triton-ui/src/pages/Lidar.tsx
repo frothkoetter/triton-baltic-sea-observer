@@ -8,6 +8,7 @@ import type { LidarScan } from "../lib/lidar";
 import {
   formatReleasableTo,
   formatRowClassificationLevel,
+  lidarEffectiveVesselType,
   LIDAR_SECURITY_CLASSIFICATION_LABEL,
   scanKey,
 } from "../lib/lidar";
@@ -46,13 +47,20 @@ export function LidarPage() {
   }, []);
 
   const types = useMemo(() => {
-    return [...new Set(scans.map((s) => String(s.vessel_type ?? "")).filter(Boolean))].sort();
+    return [...new Set(scans.map((s) => lidarEffectiveVesselType(s)).filter(Boolean))].sort();
   }, [scans]);
 
   const filtered = useMemo(() => {
     if (!filterType) return scans;
-    return scans.filter((s) => String(s.vessel_type) === filterType);
+    return scans.filter((s) => lidarEffectiveVesselType(s) === filterType);
   }, [scans, filterType]);
+
+  useEffect(() => {
+    if (!filterType) return;
+    if (filtered.some((s) => scanKey(s) === selectedKey)) return;
+    const next = filtered[0];
+    setSelectedKey(next ? scanKey(next) : null);
+  }, [filterType, filtered, selectedKey]);
 
   const scanTableRows = useMemo(() => {
     return filtered.map((s) => ({
@@ -102,6 +110,7 @@ export function LidarPage() {
           <h2 className="panel-title">LiDAR scene centers (24h catalog)</h2>
           <LidarMap
             scans={filtered}
+            markersLayerKey={filterType || "all"}
             selectedKey={selectedKey}
             onSelect={(s) => setSelectedKey(scanKey(s))}
           />

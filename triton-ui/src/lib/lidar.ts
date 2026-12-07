@@ -16,6 +16,16 @@ export type LidarScan = {
   row_classification_level?: number | null;
 };
 
+/** Catalog vessel type for filters/maps (falls back to ML label when simulator type is empty). */
+export function lidarEffectiveVesselType(
+  scan: Pick<LidarScan, "vessel_type" | "predicted_vessel_type">
+): string {
+  const primary = String(scan.vessel_type ?? "").trim();
+  if (primary && primary !== "undefined") return primary;
+  const predicted = String(scan.predicted_vessel_type ?? "").trim();
+  return predicted;
+}
+
 /** ontology/enums/lidar_classification_codes.yaml */
 const LIDAR_CLASSIFICATION_NAMES: Record<number, string> = {
   0: "never classified (undefined)",
