@@ -151,6 +151,7 @@ type FleetAnalyticsPayload = {
   ok?: boolean;
   source?: string;
   fallbackReason?: string;
+  stanagDiagnostics?: AnalyticsPanel & { hint?: string };
   panels?: {
     messagesFrom?: AnalyticsPanel;
     messagesTo?: AnalyticsPanel;
@@ -537,11 +538,19 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
               <h2 className="panel-title">STANAG outbound (message_from)</h2>
               <p className="panel-subtitle">Surveillance reports gesendet pro Einheit</p>
               <ChartBars data={chartRows(p?.messagesFrom?.rows)} />
+              <FleetStanagEmptyHint
+                rows={p?.messagesFrom?.rows}
+                hint={fleetAnalytics?.stanagDiagnostics?.hint}
+              />
             </section>
             <section className="panel">
               <h2 className="panel-title">STANAG Empfänger (message_to)</h2>
               <p className="panel-subtitle">Zieladresse aus maritime_surveillance_reports</p>
               <ChartBars data={chartRows(p?.messagesTo?.rows)} />
+              <FleetStanagEmptyHint
+                rows={p?.messagesTo?.rows}
+                hint={fleetAnalytics?.stanagDiagnostics?.hint}
+              />
             </section>
             <section className="panel">
               <h2 className="panel-title">Operational status</h2>
@@ -1108,6 +1117,22 @@ function aggregate(rows: Record<string, unknown>[], key: string) {
     map.set(k, (map.get(k) ?? 0) + 1);
   }
   return [...map.entries()].map(([name, value]) => ({ name, value }));
+}
+
+function FleetStanagEmptyHint({
+  rows,
+  hint,
+}: {
+  rows?: Record<string, unknown>[];
+  hint?: string;
+}) {
+  if (rows?.length) return null;
+  if (!hint) return null;
+  return (
+    <p className="panel-subtitle" style={{ marginTop: 8, maxWidth: "42rem" }}>
+      {hint}
+    </p>
+  );
 }
 
 function ChartBars({ data }: { data: { name: string; value: number }[] }) {

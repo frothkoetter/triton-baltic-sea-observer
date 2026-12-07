@@ -29,6 +29,10 @@ const GERMAN_FLEET_UNIQUE = `(
   WHERE gnf.rn = 1
 )`;
 
+/** STANAG unit outbound: message_from must match german_navy_fleet.name (FGS …). */
+const fleetMessageFromJoin = (msgAlias, fleetAlias) =>
+  `lower(trim(${msgAlias}.message_from)) = lower(trim(${fleetAlias}.name))`;
+
 const RUS_FLEET_UNIQUE = `(
   SELECT
     class,
@@ -823,7 +827,7 @@ export const PREDEFINED = {
   fleetAnalyticsMessagesFrom: `
     SELECT ms.message_from AS name, COUNT(*) AS value
     FROM ${GERMAN_FLEET_UNIQUE} fl
-    INNER JOIN defense.marine_messages ms ON ms.message_from = fl.name
+    INNER JOIN defense.marine_messages ms ON ${fleetMessageFromJoin("ms", "fl")}
     GROUP BY 1
     ORDER BY 2 DESC
     LIMIT 12
@@ -831,10 +835,24 @@ export const PREDEFINED = {
   fleetAnalyticsMessagesTo: `
     SELECT ms.message_to AS name, COUNT(*) AS value
     FROM defense.marine_messages ms
-    INNER JOIN ${GERMAN_FLEET_UNIQUE} fl ON ms.message_from = fl.name
+    INNER JOIN ${GERMAN_FLEET_UNIQUE} fl ON ${fleetMessageFromJoin("ms", "fl")}
     GROUP BY 1
     ORDER BY 2 DESC
     LIMIT 8
+  `,
+  fleetStanagDiagnostics: `
+    SELECT
+      (SELECT COUNT(*) FROM defense.maritime_surveillance_reports) AS messages_total,
+      (SELECT COUNT(*)
+       FROM defense.marine_messages ms
+       INNER JOIN ${GERMAN_FLEET_UNIQUE} fl ON ${fleetMessageFromJoin("ms", "fl")}
+      ) AS messages_joined_fleet_from,
+      (SELECT COUNT(DISTINCT lower(trim(message_from)))
+       FROM defense.marine_messages
+       WHERE lower(trim(message_from)) IN (
+         SELECT lower(trim(name)) FROM ${GERMAN_FLEET_UNIQUE}
+       )
+      ) AS distinct_fleet_senders
   `,
   fleetAnalyticsOperational: `
     WITH latest AS (
@@ -924,7 +942,7 @@ export const PREDEFINED = {
     msg_cnt AS (
       SELECT fl.name, COUNT(*) AS messages_out
       FROM ${GERMAN_FLEET_UNIQUE} fl
-      INNER JOIN defense.marine_messages ms ON ms.message_from = fl.name
+      INNER JOIN defense.marine_messages ms ON ${fleetMessageFromJoin("ms", "fl")}
       GROUP BY 1
     )
     SELECT
@@ -952,7 +970,7 @@ export const PREDEFINED = {
       ms.message_dtg,
       ms.message_subject
     FROM defense.marine_messages ms
-    INNER JOIN ${GERMAN_FLEET_UNIQUE} fl ON ms.message_from = fl.name
+    INNER JOIN ${GERMAN_FLEET_UNIQUE} fl ON ${fleetMessageFromJoin("ms", "fl")}
     ORDER BY ms.message_timestamp DESC
     LIMIT 40
   `,
