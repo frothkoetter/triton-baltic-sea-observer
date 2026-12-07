@@ -3,6 +3,43 @@ import { parseNatoAttributesFromRangerRoleNames } from "./ranger-api-client.js";
 
 const DEFAULT_IAM_HOST = "iamapi.us-west-1.altus.cloudera.com";
 
+/** @type {Map<string, { userId: string, crn?: string, at: number }>} */
+const workloadUserIdCache = new Map();
+const WORKLOAD_CACHE_MS = Number(process.env.DCS_IAM_WORKLOAD_CACHE_MS || 300_000);
+
+async function findIamUserByWorkloadUsername(workloadUsername) {
+  const want = String(workloadUsername ?? "").trim().toLowerCase();
+  if (!want) return null;
+  const cached = workloadUserIdCache.get(want);
+  if (cached && Date.now() - cached.at < WORKLOAD_CACHE_MS) {
+    return { userId: cached.userId, crn: cached.crn };
+  }
+  let startingToken;
+  for (let page = 0; page < 25; page += 1) {
+    const body = { pageSize: 500 };
+    if (startingToken) body.startingToken = startingToken;
+    const res = await postIam("/iam/listUsers", body);
+    if (!res.ok) {
+      return { error: res.error, status: res.status };
+    }
+    const users = res.body?.users ?? [];
+    const hit = users.find(
+      (u) => String(u.workloadUsername ?? "").trim().toLowerCase() === want
+    );
+    if (hit?.userId) {
+      workloadUserIdCache.set(want, {
+        userId: hit.userId,
+        crn: hit.crn,
+        at: Date.now(),
+      });
+      return { userId: hit.userId, crn: hit.crn, workloadUsername: hit.workloadUsername };
+    }
+    startingToken = res.body?.nextToken;
+    if (!startingToken) break;
+  }
+  return { notFound: true };
+}
+
 function iamBaseUrl() {
   const explicit = String(process.env.CDP_IAM_ENDPOINT ?? "").trim();
   if (explicit) return explicit.replace(/\/$/, "");
@@ -104,8 +141,21 @@ export async function fetchCdpIamIdentity(options = {}) {
   if (!cdpIamConfigured()) {
     return { configured: false, ok: false, error: "CDP IAM credentials not configured" };
   }
-  const lookupUserId =
+  const explicitUserId =
     String(options.userId ?? process.env.DCS_CDP_USER_ID ?? "").trim() || null;
+  const workloadHint = String(options.workloadUsername ?? "").trim() || null;
+  let lookupUserId = explicitUserId;
+  let lookupMethod = explicitUserId ? "DCS_CDP_USER_ID" : "access_key";
+  let workloadLookup = null;
+
+  if (!lookupUserId && workloadHint) {
+    workloadLookup = await findIamUserByWorkloadUsername(workloadHint);
+    if (workloadLookup?.userId) {
+      lookupUserId = workloadLookup.userId;
+      lookupMethod = "TRINO_USER_workload";
+    }
+  }
+
   const userRes = await cdpGetUser(lookupUserId);
   if (!userRes.ok) {
     return { configured: true, ok: false, error: userRes.error, status: userRes.status };
@@ -147,11 +197,26 @@ export async function fetchCdpIamIdentity(options = {}) {
     ...groups.map((g) => g.name).filter(Boolean),
   ];
   const parsedNato = parseNatoAttributesFromRangerRoleNames(roleNameHints);
+  const hasMlsHints = Boolean(parsedNato.natoNationality || parsedNato.natoClearanceLevel);
+  const workloadUsername = user?.workloadUsername ?? null;
+  const workloadMismatch =
+    workloadHint &&
+    workloadUsername &&
+    String(workloadUsername).trim().toLowerCase() !== workloadHint.toLowerCase()
+      ? { expected: workloadHint, actual: workloadUsername }
+      : null;
 
   return {
     configured: true,
     ok: true,
     endpoint: iamBaseUrl(),
+    lookupMethod,
+    workloadLookup,
+    workloadMismatch,
+    mlsFromIam: hasMlsHints,
+    iamMlsNote: hasMlsHints
+      ? null
+      : "CDP-IAM-Rollen (z. B. EnvironmentAdmin, PowerUser) sind Kontroll-Ebene — keine Trino-MLS-Attribute. Nation/Clearance für Row-Filter kommen von Ranger-Rollen natoNationality.* und natoClearanceLevel.* (nach UserSync).",
     user: user
       ? {
           userId: user.userId,
