@@ -34,11 +34,13 @@ Per [Cloudera AI Applications](https://docs.cloudera.com/machine-learning/cloud/
 
    | Name | Example |
    |------|---------|
-   | `TRINO_USER` | LDAP user |
+   | `TRINO_USER` | End user = Trino session + Ranger identity (e.g. `frothkoetter`) |
    | `TRINO_PASSWORD` | secret |
    | `TRINO_CATALOG` | `iceberg` |
    | `TRINO_SCHEMA` | `defense` |
-   | `DCS_NATO_NATIONALITY` / `DCS_NATO_CLEARANCE_LEVEL` | Optional LiDAR lab badge (else `cdw-analyse/ranger/triton_ui_user_bindings.json`) |
+   | `DCS_NATO_NATIONALITY` / `DCS_NATO_CLEARANCE_LEVEL` | Optional LiDAR lab badge (else bindings or Ranger API) |
+   | `RANGER_GATEWAY_URL`, `RANGER_USER`, `RANGER_PASS` | Ranger `roles/user/{TRINO_USER}` for nation/clearance (`GET /api/dcs/identity`, `#dcs` UI) |
+   | `CDP_ACCESS_KEY_ID`, `CDP_PRIVATE_KEY` | CDP IAM `getUser` / groups on `#dcs` (MLS attrs still from Ranger) |
    | `LAGEBILD_DATA_ENGINE` | `auto` (Lagebild AIS uses **Trino** when `TRINO_*` set) |
    | `TRITON_FORCE_SAMPLE_DATA` | `false` |
    | `CDSW_APP_POLLING_ENDPOINT` | `/healthz` (so status leaves **Starting**; same idea as [Flask sample](https://docs.cloudera.com/machine-learning/cloud/projects/topics/ml-projects-embedded-web-applications-example-flask-application.html)) |

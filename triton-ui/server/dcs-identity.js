@@ -1,0 +1,161 @@
+import { fetchCdpIamIdentity, cdpIamConfigured } from "./cdp-iam-client.js";
+import {
+  fetchRangerRolesForUser,
+  parseNatoAttributesFromRangerRoleNames,
+  rangerApiConfigured,
+} from "./ranger-api-client.js";
+import { clearanceLabel, effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
+
+const CACHE_TTL_MS = Number(process.env.DCS_IDENTITY_CACHE_MS || 60_000);
+let cached = null;
+let cachedAt = 0;
+
+function workloadUserForRanger() {
+  return effectiveWorkloadUser();
+}
+
+function buildEffectiveLayer(sources, ctxOpts) {
+  const order = ["env", "rangerApi", "cdpIam", "bindings", "none"];
+  for (const key of order) {
+    const layer = sources[key];
+    if (layer?.natoNationality || layer?.natoClearanceLevel) {
+      return {
+        source: key,
+        ...layer,
+        clearanceLabel: clearanceLabel(layer.natoClearanceLevel),
+      };
+    }
+  }
+  const fallback = getDcsUserContext(ctxOpts);
+  return {
+    source: fallback.source ?? "none",
+    persona: fallback.persona ?? null,
+    trinoUser: fallback.trinoUser ?? null,
+    rangerRoles: fallback.rangerRoles ?? [],
+    natoNationality: fallback.natoNationality ?? null,
+    natoClearanceLevel: fallback.natoClearanceLevel ?? null,
+    clearanceLabel: fallback.clearanceLabel ?? null,
+    hint: fallback.hint,
+    warning: fallback.warning,
+  };
+}
+
+export async function resolveDcsIdentity({ refresh = false } = {}) {
+  const now = Date.now();
+  const cacheKey = effectiveWorkloadUser() ?? "";
+  if (!refresh && cached && cached.cacheKey === cacheKey && now - cachedAt < CACHE_TTL_MS) {
+    return cached.payload;
+  }
+
+  const trinoUser = effectiveWorkloadUser();
+  const ctxOpts = { trinoUser };
+  const staticCtx = getDcsUserContext(ctxOpts);
+  const rangerUser = workloadUserForRanger();
+
+  const sources = {
+    env: null,
+    bindings: null,
+    rangerApi: null,
+  };
+
+  if (staticCtx.source === "env") {
+    sources.env = {
+      persona: staticCtx.persona,
+      trinoUser: staticCtx.trinoUser,
+      rangerRoles: staticCtx.rangerRoles,
+      natoNationality: staticCtx.natoNationality,
+      natoClearanceLevel: staticCtx.natoClearanceLevel,
+    };
+  } else if (staticCtx.source === "bindings") {
+    sources.bindings = {
+      persona: staticCtx.persona,
+      trinoUser: staticCtx.trinoUser,
+      rangerRoles: staticCtx.rangerRoles,
+      natoNationality: staticCtx.natoNationality,
+      natoClearanceLevel: staticCtx.natoClearanceLevel,
+    };
+  }
+
+  let rangerFetch = null;
+  if (rangerUser && rangerApiConfigured()) {
+    rangerFetch = await fetchRangerRolesForUser(rangerUser);
+    if (rangerFetch.ok) {
+      sources.rangerApi = {
+        persona: null,
+        trinoUser: rangerUser,
+        rangerRoles: rangerFetch.rangerRoles,
+        natoNationality: rangerFetch.natoNationality,
+        natoClearanceLevel: rangerFetch.natoClearanceLevel,
+        roleNames: rangerFetch.roleNames,
+      };
+    }
+  }
+
+  let cdpIam = null;
+  if (cdpIamConfigured()) {
+    cdpIam = await fetchCdpIamIdentity({
+      userId: process.env.DCS_CDP_USER_ID,
+    });
+    if (cdpIam.ok && cdpIam.natoFromIamHints) {
+      const hint = cdpIam.natoFromIamHints;
+      const roleLabels = [
+        ...cdpIam.assignedRoles.map((r) => r.crn),
+        ...cdpIam.groups.map((g) => g.name).filter(Boolean),
+      ];
+      if (
+        hint.natoNationality ||
+        hint.natoClearanceLevel ||
+        roleLabels.length
+      ) {
+        sources.cdpIam = {
+          persona: null,
+          trinoUser,
+          rangerRoles: roleLabels,
+          natoNationality: hint.natoNationality,
+          natoClearanceLevel: hint.natoClearanceLevel,
+        };
+      }
+    }
+  }
+
+  const effective = buildEffectiveLayer(sources, ctxOpts);
+  const result = {
+    ok: Boolean(
+      effective.trinoUser || effective.natoNationality || effective.natoClearanceLevel
+    ),
+    trinoUser: trinoUser ?? staticCtx.trinoUser ?? rangerUser,
+    rangerLookupUser: rangerUser,
+    effective,
+    architecture:
+      "CDP IAM: Rollen/Gruppen zuweisen → Ranger (Data Hub): Rollen in Session-Attribute → Policies filtern Zeilen in Trino.",
+    note:
+      "TRINO_USER auf der Application = Trino-Session-User. Ranger erzwingt MLS; die Rollenpflege erfolgt in CDP IAM.",
+    sources,
+    apis: {
+      ranger: rangerFetch ?? {
+        configured: rangerApiConfigured(),
+        skipped: !rangerApiConfigured(),
+        hint: "Set RANGER_GATEWAY_URL, RANGER_USER, RANGER_PASS on the Application",
+      },
+      cdpIam: cdpIam ?? {
+        configured: false,
+        skipped: true,
+        hint: "Set CDP_ACCESS_KEY_ID + CDP_PRIVATE_KEY for IAM getUser / listGroupsForUser",
+      },
+    },
+    documentation: {
+      cdpIamRoles:
+        "POST /iam/listUserAssignedRoles — dem User in CDP IAM zugewiesene Rollen (CRNs)",
+      cdpIamGroups: "POST /iam/listGroupsForUser — IAM-Gruppenmitgliedschaft",
+      rangerEnforcement:
+        "GET …/roles/user/{TRINO_USER} — effective Ranger-Rollen für Policy-Auswertung (nach Sync)",
+      runbook: "docs/DCS_RANGER_USER_ROLES_CDP.md",
+    },
+  };
+
+  cached = { cacheKey, payload: result };
+  cachedAt = now;
+  return result;
+}
+
+export { parseNatoAttributesFromRangerRoleNames };

@@ -3,6 +3,7 @@ export type DcsUserContext = {
   ok?: boolean;
   source?: string;
   persona?: string | null;
+  /** Trino session user from Application env (TRINO_USER). */
   trinoUser?: string | null;
   rangerRoles?: string[];
   natoNationality?: string | null;

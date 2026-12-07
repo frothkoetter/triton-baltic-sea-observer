@@ -9,6 +9,7 @@ import { LagebildPage } from "./pages/Lagebild";
 import { NbaHitlPage } from "./pages/NbaHitl";
 import { DataSemanticChatPage } from "./pages/DataSemanticChat";
 import { LidarPage } from "./pages/Lidar";
+import { DcsIdentityPage } from "./pages/DcsIdentity";
 import { DasCablePage } from "./pages/DasCable";
 import { SitrepPage } from "./pages/Sitrep";
 import { SocmintPage } from "./pages/Socmint";
@@ -29,6 +30,7 @@ const ZONE_HASH: Record<Zone, string> = {
   sitrep: "sitrep",
   agents: "agents",
   nba: "nba",
+  dcs: "dcs",
 };
 
 function zoneFromHash(): Zone {
@@ -192,7 +194,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <DcsIdentityBadge dcs={health?.dcs} />
+        <DcsIdentityBadge dcs={health?.dcs} onOpen={() => navigate("dcs")} />
         <div className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
           Zulu: {zulu}
         </div>
@@ -215,6 +217,7 @@ export default function App() {
           {zone === "sitrep" && <SitrepPage />}
           {zone === "agents" && <DataSemanticChatPage />}
           {zone === "nba" && <NbaHitlPage />}
+          {zone === "dcs" && <DcsIdentityPage />}
         </main>
       </div>
 
@@ -271,20 +274,34 @@ function uniq(values: string[]) {
   return [...new Set(values)].sort();
 }
 
-function DcsIdentityBadge({ dcs }: { dcs?: DcsUserContext }) {
+function DcsIdentityBadge({
+  dcs,
+  onOpen,
+}: {
+  dcs?: DcsUserContext;
+  onOpen: () => void;
+}) {
   if (!dcs) return null;
   const nat = dcs.natoNationality;
   const clr = dcs.natoClearanceLevel;
+  const openTitle = "DCS-Rollen & Security Context öffnen";
   if (!nat && !clr) {
     return (
-      <span className="dcs-badge dcs-badge--muted" title={dcs.hint ?? "Keine DCS-Attribute"}>
+      <button
+        type="button"
+        className="dcs-badge dcs-badge--muted dcs-badge--btn"
+        title={[dcs.hint, openTitle].filter(Boolean).join(" · ")}
+        onClick={onOpen}
+      >
         DCS — {dcs.trinoUser ? `User ${dcs.trinoUser}` : "kein Trino-User"}
-      </span>
+      </button>
     );
   }
-  const title = [dcs.persona, dcs.rangerRoles?.join(", "), dcs.hint].filter(Boolean).join(" · ");
+  const title = [dcs.persona, dcs.rangerRoles?.join(", "), dcs.hint, openTitle]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <span className="dcs-badge" title={title}>
+    <button type="button" className="dcs-badge dcs-badge--btn" title={title} onClick={onOpen}>
       <span className="dcs-badge__label">DCS</span>
       <span>{nat ?? "—"}</span>
       <span className="dcs-badge__sep">·</span>
@@ -295,7 +312,7 @@ function DcsIdentityBadge({ dcs }: { dcs?: DcsUserContext }) {
           <span className="dcs-badge__clr">{dcs.clearanceLabel}</span>
         </>
       ) : null}
-    </span>
+    </button>
   );
 }
 

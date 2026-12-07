@@ -35,7 +35,7 @@ function loadBindings() {
   return cachedBindingsDoc;
 }
 
-function clearanceLabel(level) {
+export function clearanceLabel(level) {
   const key = String(level ?? "").trim();
   return CLEARANCE_LABELS[key] ?? (key ? `Level ${key}` : null);
 }
@@ -95,19 +95,38 @@ function resolveFromBindings(trinoUser) {
   };
 }
 
+/** Workload user for Ranger / bindings — Application `TRINO_USER` is authoritative. */
+export function effectiveWorkloadUser() {
+  const explicit = String(process.env.DCS_RANGER_USER ?? "").trim();
+  if (explicit) return explicit;
+  const override = String(process.env.TRINO_SESSION_USER ?? "").trim();
+  if (override) return override;
+  return String(process.env.TRINO_USER ?? "").trim() || null;
+}
+
 /**
- * Effective DCS identity shown in triton-ui — must match Ranger UserSync / Role Retriever + Trino session.
+ * Effective DCS identity — must match Ranger + Trino session (`TRINO_USER` on Application).
+ * @param {{ trinoUser?: string | null }} [opts]
  */
-export function getDcsUserContext() {
-  const trinoUser = String(process.env.TRINO_USER ?? "").trim() || null;
+export function getDcsUserContext(opts = {}) {
+  const trinoUser = opts.trinoUser ?? effectiveWorkloadUser();
+
   const fromEnv = resolveFromEnv();
   if (fromEnv) {
-    return { ok: true, ...fromEnv };
+    return {
+      ok: true,
+      ...fromEnv,
+      trinoUser: fromEnv.trinoUser ?? trinoUser,
+    };
   }
   if (trinoUser) {
     const fromBindings = resolveFromBindings(trinoUser);
     if (fromBindings) {
-      return { ok: true, ...fromBindings };
+      return {
+        ok: true,
+        ...fromBindings,
+        trinoUser,
+      };
     }
   }
   return {
@@ -120,7 +139,7 @@ export function getDcsUserContext() {
     natoClearanceLevel: null,
     clearanceLabel: null,
     hint: trinoUser
-      ? `Add ${trinoUser} to cdw-analyse/ranger/triton_ui_user_bindings.json or set DCS_NATO_NATIONALITY / DCS_NATO_CLEARANCE_LEVEL on the Application`
-      : "Set TRINO_USER (and Ranger roles) for live DCS enforcement",
+      ? `Add ${trinoUser} to cdw-analyse/ranger/triton_ui_user_bindings.json or set DCS_NATO_* / Ranger API`
+      : "Set TRINO_USER on the Application (Trino session user, e.g. frothkoetter)",
   };
 }
