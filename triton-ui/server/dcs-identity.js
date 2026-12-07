@@ -146,6 +146,10 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
   }
 
   const effective = buildEffectiveLayer(sources, ctxOpts);
+  if (effective.source === "bindings" && rangerFetch && !rangerFetch.ok) {
+    effective.bindingsNote =
+      "Anzeige aus Repo-Bindings (Lab). Ranger-API vom CML-Pod nicht erreichbar — Trino-Row-Filter folgen den im Data Hub synchronisierten Ranger-Rollen, nicht dieser UI-Schicht.";
+  }
   if (
     (effective.source === "unmapped" || effective.source === "none") &&
     cdpIam?.ok &&
