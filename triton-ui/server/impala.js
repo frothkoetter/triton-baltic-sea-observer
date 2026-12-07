@@ -675,6 +675,26 @@ export async function getBuoyAnalytics() {
   return { ok: true, source, panels: normalizeBuoyPanels(panels) };
 }
 
+function fleetStanagEmptyHint(row) {
+  if (!row) return undefined;
+  const total = Number(row.messages_total ?? 0);
+  const joined = Number(row.messages_joined_fleet_from ?? 0);
+  if (total === 0) {
+    return (
+      "Tabelle maritime_surveillance_reports ist leer — STANAG-Daten kommen nur über NiFi " +
+      "(Surveillance Report Simulator / StanagMessageGenerator), nicht aus DDL-Seed."
+    );
+  }
+  if (joined === 0) {
+    return (
+      `${total} Meldung(en), aber kein message_from entspricht german_navy_fleet.name ` +
+      "(z. B. nur HQ→Einheit mit message_from wie MARITIME OPERATIONS CENTRE). " +
+      "Erwartet für Outbound: FGS … / U-… wie in Stammdaten."
+    );
+  }
+  return undefined;
+}
+
 export async function getFleetAnalytics() {
   if (forceSample()) {
     return { ok: true, source: "sample", ...getSample().fleetAnalytics };
@@ -702,7 +722,19 @@ export async function getFleetAnalytics() {
       fallbackReason: results.find((r) => !r.ok)?.error,
     };
   }
-  return { ok: true, source, panels };
+  const fromRows = panels.messagesFrom?.rows ?? [];
+  let stanagDiagnostics;
+  if (fromRows.length === 0) {
+    const diag = await queryWarehouse(PREDEFINED.fleetStanagDiagnostics);
+    const row = diag.rows?.[0];
+    stanagDiagnostics = {
+      ok: diag.ok,
+      columns: diag.columns ?? [],
+      rows: row ? [row] : [],
+      hint: fleetStanagEmptyHint(row),
+    };
+  }
+  return { ok: true, source, panels, ...(stanagDiagnostics ? { stanagDiagnostics } : {}) };
 }
 
 export async function getSanctions() {
