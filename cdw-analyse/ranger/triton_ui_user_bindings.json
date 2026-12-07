@@ -6,14 +6,16 @@
     "analyst_deu": "A — DEU Analyst (GEHEIM)",
     "swe_observer": "B — SWE Observer (GEHEIM)",
     "pol_analyst": "C — POL Analyst (GEHEIM)",
-    "deu_nc": "D — DEU NC-only (no GEHEIM LiDAR)"
+    "deu_nc": "D — DEU NC-only (no GEHEIM LiDAR)",
+    "frothkoetter": "A — DEU Analyst (GEHEIM)"
   },
   "userRangerRoles": {
     "deu_analyst": ["natoNationality.DEU", "natoClearanceLevel.3"],
     "analyst_deu": ["natoNationality.DEU", "natoClearanceLevel.3"],
     "swe_observer": ["natoNationality.SWE", "natoClearanceLevel.3"],
     "pol_analyst": ["natoNationality.POL", "natoClearanceLevel.3"],
-    "deu_nc": ["natoNationality.DEU", "natoClearanceLevel.2"]
+    "deu_nc": ["natoNationality.DEU", "natoClearanceLevel.2"],
+    "frothkoetter": ["natoNationality.DEU", "natoClearanceLevel.3"]
   },
   "mcpBootstrap": {
     "rangerRepo": "https://github.com/frothkoetter/ranger-mcp-server",
