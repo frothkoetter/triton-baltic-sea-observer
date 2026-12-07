@@ -197,7 +197,24 @@ HTTP:
 
 ---
 
-## 5. Checkliste Lab
+## 5. Ranger-Probe vom CML Application-Terminal
+
+```bash
+bash scripts/cml/probe_ranger_gateway.sh frothkoetter
+```
+
+| curl-Ergebnis | Bedeutung | Maßnahme |
+| :---- | :---- | :---- |
+| `Connection timed out` nach `Trying 100.x…:443` | **TCP/Egress** — Pod erreicht das Datalake-Gateway nicht (kein TLS/HTTP-Problem) | Netzwerk/Firewall: Route von **CML** zu **Datalake-Knox** (`triton-aw-dl-gateway…`); Timeout in der UI erhöhen hilft **nicht** |
+| TCP OK, HTTP 401/403 | Knox/Ranger Auth | `RANGER_USER` / `RANGER_PASS` |
+| HTTP 200 + JSON | API OK | Nation/Clearance aus Rollennamen; leeres `[]` → UserSync/Zuweisung in Ranger |
+| HTTP 200, langsam | Latenz | `RANGER_HTTP_TIMEOUT_MS=120000` |
+
+**UI ohne Ranger-API (nur Anzeige/Lab):** `DCS_RANGER_ROLES`, `DCS_NATO_*`, oder Eintrag in `triton_ui_user_bindings.json`. **Trino-Enforcement** bleibt auf dem Data Hub (Ranger), unabhängig von der UI.
+
+---
+
+## 6. Checkliste Lab
 
 - [ ] Ranger-Rollen `natoNationality.*` / `natoClearanceLevel.*` angelegt  
 - [ ] Benutzer A–D Rollen zugewiesen  
