@@ -125,6 +125,16 @@ Manifest: [`triton-applications.json`](triton-applications.json)
 
 TRINO / S3 secrets: set on the **project** with [`set_project_environment.py`](set_project_environment.py) (`triton-project.env.local`). The manifest only sets non-secret defaults (`CDSW_APP_POLLING_ENDPOINT=/healthz`, data-engine flags).
 
+**DCS / Ranger / CDP IAM** (only on the **Application** `triton-ui`): [`set_application_environment.py`](set_application_environment.py) + [`triton-application-dcs.env.example`](triton-application-dcs.env.example) → copy to `triton-application-dcs.env.local`:
+
+```bash
+python3 scripts/cml/set_application_environment.py \
+  --project triton \
+  --application triton-ui \
+  --env-file scripts/cml/triton-application-dcs.env.local \
+  --restart
+```
+
 ```bash
 export CML_HOST='https://your-workbench.cloudera.site'
 export CML_API_KEY='...'
