@@ -22,4 +22,13 @@ TIMEOUT="${RANGER_HTTP_TIMEOUT_MS:-120}"
 
 echo "GET ${URL}"
 echo "curl timeout: ${TIMEOUT}s"
-exec curl -v -m "${TIMEOUT}" -u "${RANGER_USER:?RANGER_USER not set}:${RANGER_PASS:-${RANGER_PASSWORD:-}}" "${URL}"
+set +e
+curl -v -m "${TIMEOUT}" -u "${RANGER_USER:?RANGER_USER not set}:${RANGER_PASS:-${RANGER_PASSWORD:-}}" "${URL}"
+code=$?
+set -e
+if [[ "$code" -eq 28 ]]; then
+  echo "" >&2
+  echo "Diagnose: TCP-Verbindung zum Gateway-Timeout (Egress CML → Datalake)." >&2
+  echo "RANGER_HTTP_TIMEOUT_MS erhöhen hilft hier nicht — Netzwerk/Firewall prüfen." >&2
+fi
+exit "$code"
