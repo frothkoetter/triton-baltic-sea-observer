@@ -1,6 +1,57 @@
 import http from "node:http";
 import https from "node:https";
+import net from "node:net";
 import { URL } from "node:url";
+
+function formatRangerFetchError(err, timeoutMs) {
+  const msg = String(err?.message || err);
+  if (/operation was aborted|aborted$/i.test(msg)) {
+    return `Ranger-API Timeout nach ${timeoutMs}ms (keine Antwort vom Gateway)`;
+  }
+  return msg;
+}
+
+/** Lab/display when Knox→Ranger from CML is unreachable (comma-separated role names). */
+export function rangerRolesFromEnvOverride() {
+  const raw = String(process.env.DCS_RANGER_ROLES ?? "").trim();
+  if (!raw) return null;
+  const roleNames = raw
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!roleNames.length) return null;
+  const parsed = parseNatoAttributesFromRangerRoleNames(roleNames);
+  return { roleNames, ...parsed };
+}
+
+function tcpReachabilityProbe(host, port, timeoutMs) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const socket = net.connect({ host, port, timeout: timeoutMs });
+    const done = (payload) => {
+      socket.removeAllListeners();
+      try {
+        socket.destroy();
+      } catch {
+        /* ignore */
+      }
+      resolve({ ...payload, host, port });
+    };
+    socket.once("connect", () => {
+      done({ ok: true, latencyMs: Date.now() - started });
+    });
+    socket.once("error", (e) => {
+      done({ ok: false, error: String(e.message || e), latencyMs: Date.now() - started });
+    });
+    socket.once("timeout", () => {
+      done({
+        ok: false,
+        error: `TCP-Verbindung Timeout nach ${timeoutMs}ms`,
+        latencyMs: Date.now() - started,
+      });
+    });
+  });
+}
 
 function rangerBaseUrl() {
   const raw =
@@ -26,19 +77,11 @@ export function rangerSslVerifyEnabled() {
   return !["0", "false", "no"].includes(verify);
 }
 
-function httpGet(urlStr, headers, { rejectUnauthorized, signal, socketTimeoutMs }) {
+function httpGet(urlStr, headers, { rejectUnauthorized, socketTimeoutMs }) {
   return new Promise((resolve, reject) => {
     const u = new URL(urlStr);
     const lib = u.protocol === "https:" ? https : http;
-    /** @type {import('node:http').ClientRequest | undefined} */
-    let req;
-    const onAbort = () => {
-      const ms = socketTimeoutMs ?? 0;
-      req?.destroy(
-        new Error(ms ? `Ranger-API Timeout nach ${ms}ms (Abort)` : "Ranger-API abgebrochen")
-      );
-    };
-    req = lib.request(
+    const req = lib.request(
       {
         hostname: u.hostname,
         port: u.port || (u.protocol === "https:" ? 443 : 80),
@@ -64,12 +107,10 @@ function httpGet(urlStr, headers, { rejectUnauthorized, signal, socketTimeoutMs 
     req.on("error", reject);
     if (socketTimeoutMs && socketTimeoutMs > 0) {
       req.setTimeout(socketTimeoutMs, () => {
-        req.destroy(new Error(`Ranger-API Timeout nach ${socketTimeoutMs}ms (Socket)`));
+        req.destroy(
+          new Error(`Ranger-API Timeout nach ${socketTimeoutMs}ms (keine Antwort vom Gateway)`)
+        );
       });
-    }
-    if (signal) {
-      if (signal.aborted) onAbort();
-      else signal.addEventListener("abort", onAbort, { once: true });
     }
     req.end();
   });
@@ -113,8 +154,6 @@ function normalizeRoleList(payload) {
 }
 
 async function fetchRangerRolesOnce(url, base, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await httpGet(
       url,
@@ -124,7 +163,6 @@ async function fetchRangerRolesOnce(url, base, timeoutMs) {
       },
       {
         rejectUnauthorized: rangerSslVerifyEnabled(),
-        signal: controller.signal,
         socketTimeoutMs: timeoutMs,
       }
     );
@@ -160,7 +198,7 @@ async function fetchRangerRolesOnce(url, base, timeoutMs) {
       timeoutMs,
     };
   } catch (err) {
-    const msg = String(err.message || err);
+    const msg = formatRangerFetchError(err, timeoutMs);
     return {
       configured: true,
       ok: false,
@@ -170,8 +208,6 @@ async function fetchRangerRolesOnce(url, base, timeoutMs) {
       timeoutMs,
       troubleshooting: rangerTroubleshootingHint(null, msg, timeoutMs),
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -209,7 +245,50 @@ export async function fetchRangerRolesForUser(userName) {
         .includes("abort");
     if (!retryable || attempt >= retries) break;
   }
-  return { ...last, userName: String(userName).trim(), attempts: retries + 1 };
+  const out = { ...last, userName: String(userName).trim(), attempts: retries + 1 };
+  const networkish =
+    !out.ok &&
+    (String(out.error || "")
+      .toLowerCase()
+      .includes("timeout") ||
+      String(out.error || "")
+        .toLowerCase()
+        .includes("gateway") ||
+      String(out.error || "")
+        .toLowerCase()
+        .includes("econn") ||
+      String(out.error || "")
+        .toLowerCase()
+        .includes("enotfound") ||
+      String(out.error || "")
+        .toLowerCase()
+        .includes("abort"));
+  if (networkish && out.requestUrl) {
+    try {
+      const u = new URL(out.requestUrl);
+      const port = Number(u.port) || (u.protocol === "https:" ? 443 : 80);
+      const probeMs = Math.min(15_000, Number(process.env.RANGER_TCP_PROBE_MS || 10_000));
+      out.tcpProbe = await tcpReachabilityProbe(u.hostname, port, probeMs);
+      if (out.tcpProbe.ok) {
+        out.troubleshooting = [
+          out.troubleshooting,
+          `TCP ${u.hostname}:${port} erreichbar (${out.tcpProbe.latencyMs}ms) — HTTP/Knox/Ranger antwortet aber nicht rechtzeitig; RANGER_HTTP_TIMEOUT_MS erhöhen oder Ranger im Data Hub prüfen.`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+      } else {
+        out.troubleshooting = [
+          out.troubleshooting,
+          `TCP ${u.hostname}:${port} fehlgeschlagen: ${out.tcpProbe.error} — Egress vom CML-Pod zum Datalake-Gateway prüfen.`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return out;
 }
 
 function rangerTroubleshootingHint(status, message, timeoutMs) {
