@@ -16,6 +16,7 @@ type GraphRelationship = {
 
 type GraphVizPayload = {
   ok?: boolean;
+  scope?: string;
   entities?: GraphEntity[];
   relationships?: GraphRelationship[];
   highlighted_node_ids?: string[];
@@ -26,41 +27,78 @@ type GraphVizPayload = {
 type Props = {
   graph?: GraphVizPayload | null;
   onSelectNode?: (entity: GraphEntity) => void;
+  title?: string;
+  subtitle?: string;
+  /** Full KG: more node types, taller canvas, hide edge captions */
+  variant?: "subgraph" | "full";
 };
 
-const TYPE_ORDER = ["OntologyClass", "SemanticEntity", "DatabaseTable"];
+const SUBGRAPH_TYPE_ORDER = ["OntologyClass", "SemanticEntity", "DatabaseTable"];
+const FULL_TYPE_ORDER = [
+  "Ontology",
+  "OntologyClass",
+  "SemanticEntity",
+  "AlertConcept",
+  "DatabaseTable",
+  "BusinessRule",
+  "GlossaryCategory",
+  "NATOGlossaryTerm",
+  "StandardPublication",
+  "TerminologyDatabase",
+  "TerminologyCatalogRoot",
+];
+
 const TYPE_LABELS: Record<string, string> = {
-  OntologyClass: "Ontologie",
+  Ontology: "Ontologie (Root)",
+  OntologyClass: "KDM-Klasse",
   SemanticEntity: "Semantik",
+  AlertConcept: "Alert",
   DatabaseTable: "Trino",
+  BusinessRule: "Regel",
+  GlossaryCategory: "Glossar",
+  NATOGlossaryTerm: "NATO-Begriff",
+  StandardPublication: "Publikation",
+  TerminologyDatabase: "Terminologie",
+  TerminologyCatalogRoot: "Katalog",
 };
 const MIN_ZOOM = 0.7;
 const MAX_ZOOM = 2.4;
 
-function bucketIndex(type: string) {
-  const idx = TYPE_ORDER.indexOf(type);
-  return idx >= 0 ? idx : TYPE_ORDER.length;
+function bucketIndex(type: string, typeOrder: string[]) {
+  const idx = typeOrder.indexOf(type);
+  return idx >= 0 ? idx : typeOrder.length;
 }
 
-export function TtydKnowledgeGraphPanel({ graph, onSelectNode }: Props) {
+export function TtydKnowledgeGraphPanel({
+  graph,
+  onSelectNode,
+  title,
+  subtitle,
+  variant = "subgraph",
+}: Props) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const suppressClickRef = useRef(false);
   const graphEntities = graph?.entities ?? [];
+  const typeOrder = variant === "full" ? FULL_TYPE_ORDER : SUBGRAPH_TYPE_ORDER;
   const entities = useMemo(
     () =>
       [...graphEntities].sort(
-        (a, b) => bucketIndex(a.type) - bucketIndex(b.type) || a.label.localeCompare(b.label)
+        (a, b) =>
+          bucketIndex(a.type, typeOrder) - bucketIndex(b.type, typeOrder) ||
+          a.label.localeCompare(b.label)
       ),
-    [graphEntities]
+    [graphEntities, typeOrder]
   );
 
   if (!graph?.ok || !graph.entities?.length) {
     return (
       <section className="dsc-graph panel">
         <div className="text-muted" style={{ fontSize: 12 }}>
-          Kein visualisierbarer KG-Subgraph für diese Antwort.
+          {variant === "full"
+            ? "Vollständiger Knowledge Graph konnte nicht geladen werden."
+            : "Kein visualisierbarer KG-Subgraph für diese Antwort."}
         </div>
       </section>
     );
@@ -68,12 +106,23 @@ export function TtydKnowledgeGraphPanel({ graph, onSelectNode }: Props) {
 
   const highlightedNodes = new Set(graph.highlighted_node_ids ?? []);
   const highlightedEdges = new Set(graph.highlighted_edge_ids ?? []);
-  const columns = TYPE_ORDER.map((type) => entities.filter((entity) => entity.type === type));
-  const overflow = entities.filter((entity) => !TYPE_ORDER.includes(entity.type));
+  const columns = typeOrder
+    .map((type) => entities.filter((entity) => entity.type === type))
+    .filter((column) => column.length > 0);
+  const overflow = entities.filter((entity) => !typeOrder.includes(entity.type));
   if (overflow.length) columns.push(overflow);
 
-  const width = 780;
-  const height = 320;
+  const maxColumnLen = Math.max(1, ...columns.map((column) => column.length));
+  const width = variant === "full" ? Math.max(900, columns.length * 118) : 780;
+  const height = variant === "full" ? Math.max(420, 24 * maxColumnLen + 72) : 320;
+  const showEdgeLabels = variant !== "full";
+  const panelTitle =
+    title ?? (variant === "full" ? "Knowledge Graph (vollständig)" : "KG-Evidenz");
+  const panelSubtitle =
+    subtitle ??
+    (variant === "full"
+      ? "Semantica-Snapshot: Ontologie, Terminologie, Regeln und defense.*-Tabellen"
+      : "Semantica-Subgraph für Mapper-Klassen und Evidence-Tabellen");
   const xStep = columns.length > 1 ? width / (columns.length - 1) : width;
   const positions = new Map<string, { x: number; y: number }>();
 
@@ -91,14 +140,14 @@ export function TtydKnowledgeGraphPanel({ graph, onSelectNode }: Props) {
   }
 
   return (
-    <section className="dsc-graph panel">
+    <section className={`dsc-graph panel${variant === "full" ? " dsc-graph--full" : ""}`}>
       <div className="dsc-graph-head">
         <div>
           <h2 className="panel-title" style={{ marginBottom: 4 }}>
-            KG-Evidenz
+            {panelTitle}
           </h2>
           <p className="text-muted" style={{ margin: 0, fontSize: 11 }}>
-            Semantica-Subgraph für Mapper-Klassen und Evidence-Tabellen
+            {panelSubtitle}
           </p>
         </div>
         <div className="text-muted" style={{ fontSize: 11 }}>
@@ -183,14 +232,16 @@ export function TtydKnowledgeGraphPanel({ graph, onSelectNode }: Props) {
                   y2={to.y}
                   className={highlighted ? "dsc-graph-edge dsc-graph-edge--active" : "dsc-graph-edge"}
                 />
-                <text
-                  x={(from.x + to.x) / 2}
-                  y={(from.y + to.y) / 2 - 6}
-                  textAnchor="middle"
-                  className="dsc-graph-edge-label"
-                >
-                  {edge.label}
-                </text>
+                {showEdgeLabels ? (
+                  <text
+                    x={(from.x + to.x) / 2}
+                    y={(from.y + to.y) / 2 - 6}
+                    textAnchor="middle"
+                    className="dsc-graph-edge-label"
+                  >
+                    {edge.label}
+                  </text>
+                ) : null}
               </g>
             );
           })}
@@ -222,9 +273,14 @@ export function TtydKnowledgeGraphPanel({ graph, onSelectNode }: Props) {
                   }
                 }}
               >
-                <circle className={active ? "dsc-graph-node dsc-graph-node--active" : "dsc-graph-node"} r="18" />
-                <text textAnchor="middle" y="4" className="dsc-graph-node-text">
-                  {entity.label.length > 16 ? `${entity.label.slice(0, 15)}…` : entity.label}
+                <circle
+                  className={active ? "dsc-graph-node dsc-graph-node--active" : "dsc-graph-node"}
+                  r={variant === "full" ? 14 : 18}
+                />
+                <text textAnchor="middle" y="3" className="dsc-graph-node-text">
+                  {entity.label.length > (variant === "full" ? 12 : 16)
+                    ? `${entity.label.slice(0, variant === "full" ? 11 : 15)}…`
+                    : entity.label}
                 </text>
                 <title>{`${entity.type}: ${entity.label}`}</title>
               </g>
