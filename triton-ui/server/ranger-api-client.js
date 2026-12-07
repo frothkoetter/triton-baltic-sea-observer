@@ -277,12 +277,17 @@ export async function fetchRangerRolesForUser(userName) {
           .filter(Boolean)
           .join(" ");
       } else {
-        out.troubleshooting = [
-          out.troubleshooting,
-          `TCP ${u.hostname}:${port} fehlgeschlagen: ${out.tcpProbe.error} — Egress vom CML-Pod zum Datalake-Gateway prüfen.`,
-        ]
-          .filter(Boolean)
-          .join(" ");
+        const prior = String(out.troubleshooting || "")
+          .replace(/RANGER_HTTP_TIMEOUT_MS=120000 setzen;?\s*/gi, "")
+          .replace(/Keine Antwort innerhalb \d+\?*ms —\s*/i, "")
+          .trim();
+        const egress = [
+          `TCP ${u.hostname}:${port} fehlgeschlagen: ${out.tcpProbe.error}.`,
+          "Egress CML → Datalake-Knox (oft 100.x) — RANGER_HTTP_TIMEOUT_MS erhöhen hilft nicht.",
+          "Trino vom CML kann trotzdem gehen (anderer Host, z. B. dw-triton).",
+          "UI-Anzeige: Bindings oder DCS_RANGER_ROLES; Enforcement bleibt Ranger am Data Hub.",
+        ].join(" ");
+        out.troubleshooting = prior ? `${prior} ${egress}` : egress;
       }
     } catch {
       /* ignore */

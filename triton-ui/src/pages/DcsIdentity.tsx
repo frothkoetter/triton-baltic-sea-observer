@@ -186,7 +186,10 @@ export function DcsIdentityPage() {
           {(eff as { iamClarification?: string }).iamClarification ? (
             <p className="muted">{(eff as { iamClarification?: string }).iamClarification}</p>
           ) : null}
-          {eff.hint ? <p className="muted">{eff.hint}</p> : null}
+          {(eff as { bindingsNote?: string }).bindingsNote ? (
+            <p className="muted">{(eff as { bindingsNote?: string }).bindingsNote}</p>
+          ) : null}
+          {eff.hint && eff.source !== "bindings" ? <p className="muted">{eff.hint}</p> : null}
           {eff.warning ? <p className="status-warn">{eff.warning}</p> : null}
         </section>
       ) : null}
