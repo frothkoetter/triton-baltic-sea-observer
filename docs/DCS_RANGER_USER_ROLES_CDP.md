@@ -20,7 +20,7 @@ CDP IAM (Rollen/Gruppen zuweisen) → Sync → Ranger (Session-Attribute) → Po
 | **CDP IAM** | Rollen und Gruppen dem User in der **Management Console** zuweisen (`listUserAssignedRoles`, `listGroupsForUser` per API) |
 | **IdP / Workload** | Trino-Login z. B. `frothkoetter` — derselbe Name wie `TRINO_USER` auf der CML Application |
 | **Ranger (Data Hub)** | Liest synchronisierte Rollen; setzt z. B. `natoNationality`, `natoClearanceLevel` für `${{USER.*}}` in Policies |
-| **Ranger Policy** | Row-Filter aus [`dcs_lidar_rls_policy.sql`](../cdw-analyse/sql/dcs_lidar_rls_policy.sql) auf `cm_trino` — **Ranger prüft** Nation/Clearance gegen die Zeile |
+| **Ranger Policy** | Row-Filter aus [`dcs_lidar_rlf_deu_release.sql`](../cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql) (Alias: [`dcs_lidar_rls_policy.sql`](../cdw-analyse/sql/dcs_lidar_rls_policy.sql)) auf `cm_trino` — Level ≤ 3, Nation **oder** `NATO` in `row_releasable_to`, Clearance |
 | **triton-ui** | `TRINO_USER`; Screen `#dcs`: IAM-Zuweisungen + Ranger-Sicht (API) |
 
 **Wichtig:** Pflege der Rollen **in CDP IAM**; **Erzwingung** in **Ranger-Policies** bei Trino. Die UI ersetzt keinen Policy-Check.
@@ -84,7 +84,7 @@ Ohne Multi-Source-Retriever: Attribute stattdessen über **UserSync LDAP** (`ran
 
 1. **Service Manager** → **cm_trino** → **iceberg** → **defense** → Tabelle **`lidar_simulation_metadata`**.
 2. **Create Policy** → Typ **Row Level Filter** (nicht nur Tabelle-Allow).
-3. Expression aus [`cdw-analyse/sql/dcs_lidar_rls_policy.sql`](../cdw-analyse/sql/dcs_lidar_rls_policy.sql) einfügen (Platzhalter `${{USER.natoNationality}}`, `${{USER.natoClearanceLevel}}`).
+3. Expression aus [`cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql`](../cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql) einfügen (`${{USER.natoNationality}}`, `${{USER.natoClearanceLevel}}`, plus `NATO` in `row_releasable_to`).
 4. Policy den Analysten-Gruppen / Nutzern zuweisen, die Trino nutzen.
 
 ### 2.5 Abnahme in Trino (nach UI-Zuweisung)
