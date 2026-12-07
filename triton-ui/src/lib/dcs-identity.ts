@@ -7,6 +7,10 @@ export type DcsIdentityLayer = {
   natoNationality?: string | null;
   natoClearanceLevel?: string | null;
   roleNames?: string[];
+  fetchError?: string;
+  fetchStatus?: number;
+  requestUrl?: string;
+  troubleshooting?: string;
 };
 
 export type DcsIdentityResponse = {

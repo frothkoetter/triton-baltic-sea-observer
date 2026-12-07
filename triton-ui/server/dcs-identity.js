@@ -88,6 +88,18 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
         natoClearanceLevel: rangerFetch.natoClearanceLevel,
         roleNames: rangerFetch.roleNames,
       };
+    } else {
+      sources.rangerApi = {
+        persona: null,
+        trinoUser: rangerUser,
+        rangerRoles: [],
+        natoNationality: null,
+        natoClearanceLevel: null,
+        fetchError: rangerFetch.error,
+        fetchStatus: rangerFetch.status,
+        requestUrl: rangerFetch.requestUrl,
+        troubleshooting: rangerFetch.troubleshooting,
+      };
     }
   }
 
@@ -96,25 +108,19 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
     cdpIam = await fetchCdpIamIdentity({
       userId: process.env.DCS_CDP_USER_ID,
     });
-    if (cdpIam.ok && cdpIam.natoFromIamHints) {
+    if (cdpIam.ok) {
       const hint = cdpIam.natoFromIamHints;
       const roleLabels = [
         ...cdpIam.assignedRoles.map((r) => r.crn),
         ...cdpIam.groups.map((g) => g.name).filter(Boolean),
       ];
-      if (
-        hint.natoNationality ||
-        hint.natoClearanceLevel ||
-        roleLabels.length
-      ) {
-        sources.cdpIam = {
-          persona: null,
-          trinoUser,
-          rangerRoles: roleLabels,
-          natoNationality: hint.natoNationality,
-          natoClearanceLevel: hint.natoClearanceLevel,
-        };
-      }
+      sources.cdpIam = {
+        persona: null,
+        trinoUser,
+        rangerRoles: roleLabels.length ? roleLabels : [],
+        natoNationality: hint?.natoNationality ?? null,
+        natoClearanceLevel: hint?.natoClearanceLevel ?? null,
+      };
     }
   }
 

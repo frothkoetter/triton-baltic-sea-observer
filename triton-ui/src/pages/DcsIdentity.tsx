@@ -17,9 +17,29 @@ function LayerTable({ title, layer }: { title: string; layer?: DcsIdentityLayer 
     );
   }
   const roles = layer.rangerRoles?.length ? layer.rangerRoles.join(", ") : "—";
+  const fetchError = (layer as { fetchError?: string }).fetchError;
+  const troubleshooting = (layer as { troubleshooting?: string }).troubleshooting;
+  const requestUrl = (layer as { requestUrl?: string }).requestUrl;
   return (
     <section className="dcs-card">
       <h3>{title}</h3>
+      {fetchError ? (
+        <p className="status-warn">
+          API-Fehler: {fetchError}
+          {requestUrl ? (
+            <>
+              <br />
+              <span className="mono">{requestUrl}</span>
+            </>
+          ) : null}
+          {troubleshooting ? (
+            <>
+              <br />
+              {troubleshooting}
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <dl className="dcs-dl">
         <dt>Persona</dt>
         <dd>{layer.persona ?? "—"}</dd>
@@ -178,9 +198,18 @@ export function DcsIdentityPage() {
         {ranger?.ok ? (
           <p className="status-ok mono">OK — {String(ranger.gateway ?? "")}</p>
         ) : (
-          <p className="muted">
-            {String(ranger?.error ?? ranger?.hint ?? "Ranger REST nicht konfiguriert")}
-          </p>
+          <>
+            <p className={ranger?.configured ? "status-warn" : "muted"}>
+              {String(ranger?.error ?? ranger?.hint ?? "Ranger REST nicht konfiguriert")}
+              {ranger?.status ? ` (HTTP ${String(ranger.status)})` : ""}
+            </p>
+            {ranger?.requestUrl ? (
+              <p className="mono muted">{String(ranger.requestUrl)}</p>
+            ) : null}
+            {ranger?.troubleshooting ? (
+              <p className="muted">{String(ranger.troubleshooting)}</p>
+            ) : null}
+          </>
         )}
       </section>
 
