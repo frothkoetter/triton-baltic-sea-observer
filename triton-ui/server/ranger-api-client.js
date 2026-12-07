@@ -26,14 +26,17 @@ export function rangerSslVerifyEnabled() {
   return !["0", "false", "no"].includes(verify);
 }
 
-function httpGet(urlStr, headers, { rejectUnauthorized, signal }) {
+function httpGet(urlStr, headers, { rejectUnauthorized, signal, socketTimeoutMs }) {
   return new Promise((resolve, reject) => {
     const u = new URL(urlStr);
     const lib = u.protocol === "https:" ? https : http;
     /** @type {import('node:http').ClientRequest | undefined} */
     let req;
     const onAbort = () => {
-      req?.destroy(new Error("The operation was aborted"));
+      const ms = socketTimeoutMs ?? 0;
+      req?.destroy(
+        new Error(ms ? `Ranger-API Timeout nach ${ms}ms (Abort)` : "Ranger-API abgebrochen")
+      );
     };
     req = lib.request(
       {
@@ -41,7 +44,11 @@ function httpGet(urlStr, headers, { rejectUnauthorized, signal }) {
         port: u.port || (u.protocol === "https:" ? 443 : 80),
         path: `${u.pathname}${u.search}`,
         method: "GET",
-        headers,
+        headers: {
+          "User-Agent": "triton-ui-ranger-probe/1",
+          Connection: "close",
+          ...headers,
+        },
         rejectUnauthorized,
       },
       (res) => {
@@ -55,6 +62,11 @@ function httpGet(urlStr, headers, { rejectUnauthorized, signal }) {
       }
     );
     req.on("error", reject);
+    if (socketTimeoutMs && socketTimeoutMs > 0) {
+      req.setTimeout(socketTimeoutMs, () => {
+        req.destroy(new Error(`Ranger-API Timeout nach ${socketTimeoutMs}ms (Socket)`));
+      });
+    }
     if (signal) {
       if (signal.aborted) onAbort();
       else signal.addEventListener("abort", onAbort, { once: true });
@@ -100,19 +112,9 @@ function normalizeRoleList(payload) {
   return [];
 }
 
-export async function fetchRangerRolesForUser(userName) {
-  const base = rangerBaseUrl();
-  if (!base) {
-    return { configured: false, ok: false, error: "RANGER_GATEWAY_URL not set" };
-  }
-  if (!rangerApiConfigured()) {
-    return { configured: true, ok: false, error: "RANGER_USER / RANGER_PASS not set" };
-  }
-  const encoded = encodeURIComponent(String(userName).trim());
-  const url = `${base}/public/v2/api/roles/user/${encoded}`;
+async function fetchRangerRolesOnce(url, base, timeoutMs) {
   const controller = new AbortController();
-  const timeout = Number(process.env.RANGER_HTTP_TIMEOUT_MS || 15000);
-  const timer = setTimeout(() => controller.abort(), timeout);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await httpGet(
       url,
@@ -123,6 +125,7 @@ export async function fetchRangerRolesForUser(userName) {
       {
         rejectUnauthorized: rangerSslVerifyEnabled(),
         signal: controller.signal,
+        socketTimeoutMs: timeoutMs,
       }
     );
     const text = res.text;
@@ -141,7 +144,8 @@ export async function fetchRangerRolesForUser(userName) {
         error: errText,
         gateway: base,
         requestUrl: url,
-        troubleshooting: rangerTroubleshootingHint(res.status, errText),
+        timeoutMs,
+        troubleshooting: rangerTroubleshootingHint(res.status, errText, timeoutMs),
       };
     }
     const roleNames = normalizeRoleList(json);
@@ -150,10 +154,10 @@ export async function fetchRangerRolesForUser(userName) {
       configured: true,
       ok: true,
       gateway: base,
-      userName: String(userName).trim(),
       roleNames,
       ...parsed,
       requestUrl: url,
+      timeoutMs,
     };
   } catch (err) {
     const msg = String(err.message || err);
@@ -163,14 +167,52 @@ export async function fetchRangerRolesForUser(userName) {
       error: msg,
       gateway: base,
       requestUrl: url,
-      troubleshooting: rangerTroubleshootingHint(null, msg),
+      timeoutMs,
+      troubleshooting: rangerTroubleshootingHint(null, msg, timeoutMs),
     };
   } finally {
     clearTimeout(timer);
   }
 }
 
-function rangerTroubleshootingHint(status, message) {
+export async function fetchRangerRolesForUser(userName) {
+  const base = rangerBaseUrl();
+  if (!base) {
+    return { configured: false, ok: false, error: "RANGER_GATEWAY_URL not set" };
+  }
+  if (!rangerApiConfigured()) {
+    return { configured: true, ok: false, error: "RANGER_USER / RANGER_PASS not set" };
+  }
+  const encoded = encodeURIComponent(String(userName).trim());
+  const url = `${base}/public/v2/api/roles/user/${encoded}`;
+  const timeout = Number(process.env.RANGER_HTTP_TIMEOUT_MS || 60_000);
+  const retries = Math.min(2, Math.max(0, Number(process.env.RANGER_HTTP_RETRIES ?? 1)));
+  let last = null;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    last = await fetchRangerRolesOnce(url, base, timeout);
+    if (last.ok) {
+      return {
+        ...last,
+        userName: String(userName).trim(),
+        attempts: attempt + 1,
+      };
+    }
+    const retryable =
+      String(last.error || "")
+        .toLowerCase()
+        .includes("timeout") ||
+      String(last.error || "")
+        .toLowerCase()
+        .includes("abort");
+    if (!retryable || attempt >= retries) break;
+  }
+  return { ...last, userName: String(userName).trim(), attempts: retries + 1 };
+}
+
+function rangerTroubleshootingHint(status, message, timeoutMs) {
   const m = String(message || "").toLowerCase();
   const hints = [];
   if (m.includes("fetch failed") || m.includes("certificate") || m.includes("tls")) {
@@ -187,7 +229,9 @@ function rangerTroubleshootingHint(status, message) {
     );
   }
   if (m.includes("abort") || m.includes("timeout")) {
-    hints.push("Timeout — RANGER_HTTP_TIMEOUT_MS erhöhen oder Egress zum Data Hub.");
+    hints.push(
+      `Keine Antwort innerhalb ${timeoutMs ?? "?"}ms — RANGER_HTTP_TIMEOUT_MS=120000 setzen; vom CML-Application-Terminal: curl -v -u \"$RANGER_USER:…\" \"<gleiche URL>\" (Datalake-Gateway oft nur aus CDP-Netz erreichbar).`
+    );
   }
   return hints.length ? hints.join(" ") : null;
 }
