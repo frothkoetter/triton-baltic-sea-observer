@@ -7,6 +7,9 @@ import {
 } from "./ranger-api-client.js";
 import { clearanceLabel, effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
 
+/** Bump when #dcs identity behaviour changes — shown in API for CML deploy checks. */
+export const DCS_IDENTITY_STACK_REVISION = "2025-12-07-dcs-v2";
+
 const CACHE_TTL_MS = Number(process.env.DCS_IDENTITY_CACHE_MS || 60_000);
 let cached = null;
 let cachedAt = 0;
@@ -155,6 +158,7 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
     ok: Boolean(
       effective.trinoUser || effective.natoNationality || effective.natoClearanceLevel
     ),
+    identityStackRevision: DCS_IDENTITY_STACK_REVISION,
     trinoUser: trinoUser ?? staticCtx.trinoUser ?? rangerUser,
     rangerLookupUser: rangerUser,
     effective,
