@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchJson } from "../api";
-import type { DcsIdentityLayer, DcsIdentityResponse } from "../lib/dcs-identity";
+import {
+  DCS_IDENTITY_STACK_REVISION,
+  type DcsIdentityLayer,
+  type DcsIdentityResponse,
+} from "../lib/dcs-identity";
 
 function SourceTag({ source }: { source?: string }) {
   const label = source ?? "—";
@@ -152,6 +156,13 @@ export function DcsIdentityPage() {
 
       {loading && !data ? <p>Lade …</p> : null}
       {error ? <p className="status-warn">{error}</p> : null}
+      {data && data.identityStackRevision !== DCS_IDENTITY_STACK_REVISION ? (
+        <p className="status-warn">
+          Server-Stand für DCS-Identity veraltet (
+          <span className="mono">{data.identityStackRevision ?? "fehlt"}</span>) — CML Application
+          aus aktuellem <span className="mono">main</span> neu bauen/starten (Merge #285/#286).
+        </p>
+      ) : null}
 
       {eff ? (
         <section className="dcs-card dcs-card--highlight">
