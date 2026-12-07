@@ -26,6 +26,8 @@ For each row, call **`create_ranger_role`**:
 | `natoClearanceLevel.2` | LiDAR DCS — clearance NC |
 | `natoClearanceLevel.3` | LiDAR DCS — clearance GEHEIM |
 
+Row filter (paste from `cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql`) caps MLS metadata at **level ≤ 3** and allows release when `row_releasable_to` contains **`${{USER.natoNationality}}` or `NATO`** (coalition-wide token from ingest).
+
 If your cluster stores custom attributes on roles: export one reference role from the UI, then use **`update_ranger_role`** with the same `options` / `otherAttributes` structure for each role.
 
 ---

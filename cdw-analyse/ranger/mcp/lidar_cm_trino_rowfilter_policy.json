@@ -2,7 +2,7 @@
   "service": "cm_trino",
   "name": "triton-lidar-simulation-metadata-rls",
   "policyType": 2,
-  "description": "LiDAR DCS pilot — row filter on MLS classifications (0,6-9). Expression from cdw-analyse/sql/dcs_lidar_rls_policy.sql",
+  "description": "LiDAR DCS — row level <= 3, nation or NATO in row_releasable_to, clearance. cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql",
   "isEnabled": true,
   "isAuditEnabled": true,
   "resources": {
@@ -41,7 +41,7 @@
       "conditions": [],
       "delegateAdmin": false,
       "rowFilterInfo": {
-        "filterExpr": "classification NOT IN (0, 6, 7, 8, 9) OR (classification IN (0, 6, 7, 8, 9) AND row_classification_level <= COALESCE(CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1) AND row_classification_level IS NOT NULL AND (contains(split(row_releasable_to, ','), '${{USER.natoNationality}}') OR contains(split(row_releasable_to, ','), 'NATO')))"
+        "filterExpr": "classification NOT IN (0, 6, 7, 8, 9) OR (row_classification_level IS NOT NULL AND row_classification_level <= 3 AND row_classification_level <= COALESCE(CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1) AND (contains(split(row_releasable_to, ','), '${{USER.natoNationality}}') OR contains(split(row_releasable_to, ','), 'NATO')))"
       }
     }
   ],
