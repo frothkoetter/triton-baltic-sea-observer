@@ -212,6 +212,16 @@ bash scripts/cml/probe_ranger_gateway.sh frothkoetter
 
 **UI ohne Ranger-API (nur Anzeige/Lab):** `DCS_RANGER_ROLES`, `DCS_NATO_*`, oder Eintrag in `triton_ui_user_bindings.json`. **Trino-Enforcement** bleibt auf dem Data Hub (Ranger), unabhängig von der UI.
 
+Mit Projekt-Env (lokal, nicht committen):
+
+```bash
+bash scripts/cml/probe_ranger_from_env.sh scripts/cml/triton-project.env.local frothkoetter
+```
+
+Typisches Muster in CDP: **Trino** (`triton-trino.dw-triton-cdp-env…` → öffentliche 32.x-Adressen, von CML erreichbar) und **Datalake-Knox/Ranger** (`triton-aw-dl-gateway.triton-c…` → oft **100.x**, nur im Environment-Netz). Dann funktionieren Trino-Jobs vom CML-Projekt, während `RANGER_GATEWAY_URL` vom gleichen Pod **TCP-timeout** liefert — kein URL-Tippfehler. Abhilfe: Netzwerk zu `100.x` freischalten, Ranger-Lookup vom Data-Hub-Node aus, oder UI-Fallbacks (Bindings/`DCS_RANGER_ROLES`).
+
+`RANGER_GATEWAY_URL` in `triton-project.env.local` darf mit `/ranger/` enden; triton-ui hängt `/service` an.
+
 ---
 
 ## 6. Checkliste Lab
