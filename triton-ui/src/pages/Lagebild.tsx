@@ -25,6 +25,7 @@ import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/flee
 import type { LagebildLegendLayers } from "../lib/nato-app6";
 import {
   buildTracksQueryString,
+  MAX_LAGEBILD_ROUTE_PICKS,
   positionTrackId,
   rowsToTracks,
   type PositionTrack,
@@ -57,8 +58,6 @@ type Kpis = {
 };
 
 type Props = { filters: LagebildFilters };
-
-const MAX_ROUTE_PICKS = 2;
 
 function normalizeFleet(row: Record<string, unknown>): FleetPosition | null {
   const lat = Number(row.latitude ?? row.Latitude);
@@ -342,7 +341,7 @@ export function LagebildPage({ filters }: Props) {
 
       setRouteTrackIds((prev) => {
         if (prev.includes(id)) return prev.filter((x) => x !== id);
-        if (prev.length >= MAX_ROUTE_PICKS) return [...prev.slice(1), id];
+        if (prev.length >= MAX_LAGEBILD_ROUTE_PICKS) return [...prev.slice(1), id];
         return [...prev, id];
       });
 
@@ -550,10 +549,11 @@ export function LagebildPage({ filters }: Props) {
           onLidarScanClick={openLidarScanFromLagebild}
           onRouteVesselClick={onRouteVesselClick}
           routeTrackHighlightIds={routeTrackHighlightIds}
+          maxRoutePicks={MAX_LAGEBILD_ROUTE_PICKS}
           lagebildLegendLayers={lagebildLegendLayers}
         />
         <p className="lagebild-route-pick-hint panel-sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
-          Bis zu {MAX_ROUTE_PICKS} Objekte auf der Karte anklicken (AIS, {BLUE_FLEET_LABEL},{" "}
+          Bis zu {MAX_LAGEBILD_ROUTE_PICKS} Objekte auf der Karte anklicken (AIS, {BLUE_FLEET_LABEL},{" "}
           {RED_FLEET_LABEL}) — 24h-Route mit Zeitregler unten.
         </p>
       </section>

@@ -59,7 +59,7 @@ Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Overr
 | GPS jammer | `/api/gps-jammer-events` | `gps_jammer_events` (NiFi GpsJammer) · fallback `lagebild` `GPS_Jammer` |
 | SOCMINT | `/api/socmint/feed` | `social_media_messages`, `threat_hot_tiles`, `socmint_tile_sketches`, `gps_jammer_events` (overlay) · Bing zoom-11 tiles **coastal/maritime only** (no inland grid) |
 | DWD ICON weather | `/api/nba/weather-map/current` | Cloud/wind grid on Lagebild (`DwdIconWeatherOverlay`) · lat/lon cells filtered **coastal/maritime** (same band as SOCMINT, `SOCMINT_COAST_BAND_KM`) |
-| Route tracks 24h · Zeitachse | `/api/position-tracks?tracks=ais:{mmsi},deu_fleet:{mmsi}` | Klick auf AIS / Blue / Red (max. 2): pro Objekt MMSI-Abfrage, ohne Filter-Rail-Namen-Join; Zeitregler |
+| Route tracks 24h · Zeitachse | `/api/position-tracks?tracks=ais:{mmsi},deu_fleet:{mmsi}` | Klick auf AIS / Blue / Red (max. 5): pro Objekt MMSI-Abfrage, ohne Filter-Rail-Namen-Join; Zeitregler |
 | AIS Outliers (Analysen) | `/api/analyses/vessel-outlier-analytics` | `vessel_outliers` 24h — KPI, Typ/Severity, hourly, Tabelle |
 | Restricted Areas | `/api/observation-areas` | Tier-A `observation_areas` (EMODnet military) |
 | Pipelines & Cables | `/api/ostsee-infrastructure` | `ostsee_infrastruktur`, `ostsee_pipelines` |

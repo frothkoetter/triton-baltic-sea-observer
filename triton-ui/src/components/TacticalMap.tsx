@@ -118,6 +118,7 @@ type Props = {
   /** Up to two route-bearing objects (AIS, Blue, Red) — opens 24h track panel. */
   onRouteVesselClick?: (pick: { kind: TrackKind; mmsi: string; label: string }) => void;
   routeTrackHighlightIds?: ReadonlySet<string>;
+  maxRoutePicks?: number;
   /** APP-6-inspired surface frames for fleets & AIS (training). */
   useApp6VesselSymbols?: boolean;
   /** Compact bottom-right map legend (Lagebild); when set, infra legend is merged here. */
@@ -147,11 +148,13 @@ export function TacticalMap({
   onLidarScanClick,
   onRouteVesselClick,
   routeTrackHighlightIds,
+  maxRoutePicks = 5,
   useApp6VesselSymbols = true,
   lagebildLegendLayers,
 }: Props) {
   const center: [number, number] = [55.5, 17.5];
   const routePickable = Boolean(onRouteVesselClick);
+  const routePickHint = `Klick — 24h-Route (max. ${maxRoutePicks})`;
 
   function routeClickHandlers(kind: TrackKind, mmsi: string, label: string): L.LeafletEventHandlerFnMap | undefined {
     if (!onRouteVesselClick) return undefined;
@@ -306,7 +309,7 @@ export function TacticalMap({
                   {routePickable ? (
                     <>
                       <br />
-                      <span className="map-route-pick-hint">Klick — 24h-Route (max. 2)</span>
+                      <span className="map-route-pick-hint">{routePickHint}</span>
                     </>
                   ) : null}
                 </span>
@@ -368,7 +371,7 @@ export function TacticalMap({
                   {routePickable ? (
                     <>
                       <br />
-                      <span className="map-route-pick-hint">Klick — 24h-Route (max. 2)</span>
+                      <span className="map-route-pick-hint">{routePickHint}</span>
                     </>
                   ) : null}
                 </span>
@@ -429,7 +432,7 @@ export function TacticalMap({
                     {routePickable ? (
                       <>
                         <br />
-                        <span className="map-route-pick-hint">Klick — 24h-Route (max. 2)</span>
+                        <span className="map-route-pick-hint">{routePickHint}</span>
                       </>
                     ) : null}
                   </span>
