@@ -7,6 +7,7 @@ import os
 import re
 import sys
 
+from cml_argv import filter_kernel_argv
 from run_trino_ddl import connect, transform_sql
 
 _VIEW_NAMES = ("lagebild", "lagebild_all_events")
@@ -91,7 +92,8 @@ def main() -> int:
     if not os.environ.get("TRINO_USER") or not os.environ.get("TRINO_PASSWORD"):
         print("Set TRINO_USER and TRINO_PASSWORD", file=sys.stderr)
         return 2
-    path = sys.argv[1] if len(sys.argv) > 1 else None
+    argv = filter_kernel_argv()
+    path = argv[0] if argv else None
     ok, errors = run_views(path)
     print(f"OK statements: {ok}/{len(_VIEW_NAMES)}")
     for e in errors:
