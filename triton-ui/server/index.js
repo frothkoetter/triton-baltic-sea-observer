@@ -94,7 +94,10 @@ import {
 import { runTrino, trinoConfigured, trinoEnvDiagnostics } from "./trino-client.js";
 import { getDataQualitySummary } from "./dq-score.js";
 import { effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
-import { resolveDcsIdentity } from "./dcs-identity.js";
+import {
+  getDcsUserContextResolved,
+  resolveDcsIdentity,
+} from "./dcs-identity.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, "..", ".env.local") });
@@ -255,12 +258,17 @@ app.get("/api/health", async (req, res) => {
       ...trinoEnvDiagnostics(),
     },
     dataQuality: getDataQualitySummary(),
-    dcs: getDcsUserContext({ trinoUser: effectiveWorkloadUser() }),
+    dcs: await getDcsUserContextResolved({
+      refresh: String(req.query.dcsRefresh ?? "") === "1",
+    }),
   });
 });
 
-app.get("/api/dcs/context", (_req, res) => {
-  res.json({ ok: true, ...getDcsUserContext({ trinoUser: effectiveWorkloadUser() }) });
+app.get("/api/dcs/context", async (req, res) => {
+  const ctx = await getDcsUserContextResolved({
+    refresh: String(req.query.refresh ?? "") === "1",
+  });
+  res.json({ ok: true, ...ctx });
 });
 
 app.get("/api/dcs/identity", async (req, res) => {

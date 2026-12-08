@@ -90,13 +90,23 @@ export default function App() {
     russianUnits: [],
   });
 
-  const refreshHealth = useCallback(async () => {
-    const h = await fetchJson<Health>("/api/health");
+  const refreshHealth = useCallback(async (opts?: { dcsRefresh?: boolean }) => {
+    const q = opts?.dcsRefresh ? "?dcsRefresh=1" : "";
+    const h = await fetchJson<Health>(`/api/health${q}`);
     setHealth(h);
     if (h.dataMode && h.dataMode !== dataMode && !h.dataModeLocked) {
       setDataMode(h.dataMode);
     }
   }, [dataMode]);
+
+  useEffect(() => {
+    const onDcsIdentityUpdated = (ev: Event) => {
+      const refresh = Boolean((ev as CustomEvent<{ refresh?: boolean }>).detail?.refresh);
+      void refreshHealth({ dcsRefresh: refresh });
+    };
+    window.addEventListener("triton-dcs-identity-updated", onDcsIdentityUpdated);
+    return () => window.removeEventListener("triton-dcs-identity-updated", onDcsIdentityUpdated);
+  }, [refreshHealth]);
 
   useEffect(() => {
     void (async () => {
@@ -297,12 +307,27 @@ function DcsIdentityBadge({
       </button>
     );
   }
-  const title = [dcs.persona, dcs.rangerRoles?.join(", "), dcs.hint, openTitle]
+  const sourceLabel =
+    dcs.source === "rangerApi"
+      ? "Ranger"
+      : dcs.source === "cdpIam"
+        ? "IAM"
+        : dcs.source === "bindings"
+          ? "Bindings"
+          : dcs.source === "env"
+            ? "Env"
+            : null;
+  const title = [sourceLabel ? `Quelle: ${sourceLabel}` : null, dcs.persona, dcs.rangerRoles?.join(", "), dcs.hint, openTitle]
     .filter(Boolean)
     .join(" · ");
   return (
     <button type="button" className="dcs-badge dcs-badge--btn" title={title} onClick={onOpen}>
       <span className="dcs-badge__label">DCS</span>
+      {sourceLabel ? (
+        <span className="dcs-badge__src" title={`Identity source: ${sourceLabel}`}>
+          {sourceLabel}
+        </span>
+      ) : null}
       <span>{nat ?? "—"}</span>
       <span className="dcs-badge__sep">·</span>
       <span>Clr {clr ?? "—"}</span>

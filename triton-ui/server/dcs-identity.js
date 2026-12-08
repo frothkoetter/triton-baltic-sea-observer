@@ -8,7 +8,7 @@ import {
 import { clearanceLabel, effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
 
 /** Bump when #dcs identity behaviour changes — shown in API for CML deploy checks. */
-export const DCS_IDENTITY_STACK_REVISION = "2025-12-07-dcs-v2";
+export const DCS_IDENTITY_STACK_REVISION = "2025-12-08-dcs-v3";
 
 const CACHE_TTL_MS = Number(process.env.DCS_IDENTITY_CACHE_MS || 60_000);
 let cached = null;
@@ -18,7 +18,7 @@ function workloadUserForRanger() {
   return effectiveWorkloadUser();
 }
 
-function buildEffectiveLayer(sources, ctxOpts) {
+export function buildEffectiveLayer(sources, ctxOpts) {
   const order = ["env", "rangerApi", "cdpIam", "bindings", "none"];
   for (const key of order) {
     const layer = sources[key];
@@ -42,6 +42,32 @@ function buildEffectiveLayer(sources, ctxOpts) {
     hint: fallback.hint,
     warning: fallback.warning,
   };
+}
+
+/** Map resolved identity layer → shape used by /api/health and header badge. */
+export function effectiveLayerToUserContext(effective, { ok = true } = {}) {
+  if (!effective) {
+    return getDcsUserContext({ trinoUser: effectiveWorkloadUser() });
+  }
+  return {
+    ok,
+    source: effective.source ?? "none",
+    persona: effective.persona ?? null,
+    trinoUser: effective.trinoUser ?? effectiveWorkloadUser(),
+    rangerRoles: effective.rangerRoles ?? [],
+    natoNationality: effective.natoNationality ?? null,
+    natoClearanceLevel: effective.natoClearanceLevel ?? null,
+    clearanceLabel: effective.clearanceLabel ?? null,
+    hint: effective.hint,
+    warning: effective.warning,
+    bindingsNote: effective.bindingsNote,
+    iamClarification: effective.iamClarification,
+  };
+}
+
+export async function getDcsUserContextResolved({ refresh = false } = {}) {
+  const identity = await resolveDcsIdentity({ refresh });
+  return effectiveLayerToUserContext(identity.effective, { ok: identity.ok });
 }
 
 export async function resolveDcsIdentity({ refresh = false } = {}) {

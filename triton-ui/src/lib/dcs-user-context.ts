@@ -11,4 +11,6 @@ export type DcsUserContext = {
   clearanceLabel?: string | null;
   hint?: string;
   warning?: string;
+  bindingsNote?: string;
+  iamClarification?: string;
 };

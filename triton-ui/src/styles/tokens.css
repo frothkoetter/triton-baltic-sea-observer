@@ -201,6 +201,16 @@ a {
   color: var(--accent-amber);
 }
 
+.dcs-badge__src {
+  font-size: 9px;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
 .dcs-badge__sep {
   color: var(--text-muted);
   font-weight: 400;

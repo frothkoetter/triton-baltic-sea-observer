@@ -110,6 +110,11 @@ export function DcsIdentityPage() {
       const res = await fetchJson<DcsIdentityResponse>(`/api/dcs/identity${q}`);
       if (!res.ok && res.error) throw new Error(res.error);
       setData(res);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("triton-dcs-identity-updated", { detail: { refresh } })
+        );
+      }
     } catch (e) {
       setError(String((e as Error).message || e));
     } finally {
@@ -122,6 +127,15 @@ export function DcsIdentityPage() {
   }, [load]);
 
   const eff = data?.effective;
+  const rangerLayer = data?.sources?.rangerApi;
+  const bindingsLayer = data?.sources?.bindings;
+  const identityMismatch =
+    rangerLayer &&
+    bindingsLayer &&
+    rangerLayer.fetchError == null &&
+    (rangerLayer.natoNationality || rangerLayer.natoClearanceLevel) &&
+    (bindingsLayer.natoNationality !== rangerLayer.natoNationality ||
+      bindingsLayer.natoClearanceLevel !== rangerLayer.natoClearanceLevel);
   const cdp = data?.apis?.cdpIam as Record<string, unknown> | undefined;
   const ranger = data?.apis?.ranger as Record<string, unknown> | undefined;
   const cdpUser = cdp?.user as Record<string, unknown> | undefined;
@@ -191,6 +205,14 @@ export function DcsIdentityPage() {
           ) : null}
           {eff.hint && eff.source !== "bindings" ? <p className="muted">{eff.hint}</p> : null}
           {eff.warning ? <p className="status-warn">{eff.warning}</p> : null}
+          {identityMismatch ? (
+            <p className="status-warn">
+              Repo-Bindings ({bindingsLayer?.natoNationality ?? "—"} / Clr{" "}
+              {bindingsLayer?.natoClearanceLevel ?? "—"}) weichen von Ranger-API (
+              {rangerLayer?.natoNationality ?? "—"} / Clr {rangerLayer?.natoClearanceLevel ?? "—"})
+              ab. Header und „Wirksame Anzeige“ folgen Ranger (Trino-Policies).
+            </p>
+          ) : null}
         </section>
       ) : null}
 
