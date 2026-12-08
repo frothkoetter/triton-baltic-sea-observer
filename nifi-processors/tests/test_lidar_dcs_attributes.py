@@ -55,6 +55,17 @@ class TestLidarDcsAttributes(unittest.TestCase):
     def test_stockholm_area_near_swe(self):
         self.assertEqual(nearest_stanag_country(59.33, 18.07), "SWE")
 
+    def test_kaliningrad_area_skips_rus_for_releasable(self):
+        """Scene near Kaliningrad seed must not set row_releasable_to to NATO,RUS."""
+        lat, lon = 54.71, 20.45
+        near, rel = releasable_to_for_scene(lat, lon)
+        self.assertNotEqual(near, "RUS")
+        self.assertNotIn("RUS", rel)
+        self.assertTrue(rel.startswith("NATO,"))
+        attrs = lidar_dcs_nifi_attributes(6, lat, lon)
+        self.assertEqual(attrs["dcs.row_near_country"], near)
+        self.assertEqual(attrs["dcs.row_releasable_to"], rel)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -157,7 +157,7 @@ OR (
 
 **`IS_IN_ROLE`-Variante** (innerer MLS-Block; Details in CDP-Doku [`DCS_RANGER_USER_ROLES_CDP.md`](./DCS_RANGER_USER_ROLES_CDP.md) §2.4): `dcs_lidar_rlf_deu_release.sql`.
 
-**Format `row_releasable_to`:** Immer **`NATO,<Land>`** — Koalitions-Analysten mit Clearance ≥ 3 treffen über das `NATO`-Token; das Land ist der nearest-coast-Trigraph aus dem Simulator (`format_row_releasable_to` in `lidar_dcs_attributes.py`).
+**Format `row_releasable_to`:** Immer **`NATO,<Land>`** — Koalitions-Analysten mit Clearance ≥ 3 treffen über das `NATO`-Token; das Land ist der **nächste nicht-russische** Hafen-Trigraph aus dem Simulator (`lidar_dcs_attributes.py`, `RUS`-Seeds werden übersprungen).
 
 ---
 
