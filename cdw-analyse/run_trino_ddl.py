@@ -556,13 +556,16 @@ def run_file(path: str, stop_on_error: bool = True) -> Tuple[int, List[str]]:
 
 
 def main() -> int:
-    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    from cml_argv import filter_kernel_argv
+
+    argv = filter_kernel_argv()
+    path = argv[0] if argv else os.path.join(
         os.path.dirname(__file__), "create_db_tables_trino.sql"
     )
     if not os.environ.get("TRINO_USER") or not os.environ.get("TRINO_PASSWORD"):
         print("Set TRINO_USER and TRINO_PASSWORD", file=sys.stderr)
         return 2
-    cli_cont = len(sys.argv) > 2 and sys.argv[2] in ("--continue", "-c")
+    cli_cont = len(argv) > 1 and argv[1] in ("--continue", "-c")
     continue_on_error = _should_continue_on_error(cli_cont)
     print(f"DDL runner rev={DDL_RUNNER_REV} continue={continue_on_error}")
     ok, errors = run_file(path, stop_on_error=not continue_on_error)
