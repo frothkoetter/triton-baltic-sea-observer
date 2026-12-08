@@ -31,11 +31,21 @@ export type PositionTrack = {
   endTimeMs: number;
 };
 
-function parseRowTimeMs(row: Record<string, unknown>): number {
+/** Parse Trino/Impala timestamps (ISO, or `YYYY-MM-DD HH:mm:ss[.fff]`). */
+export function parseRowTimeMs(row: Record<string, unknown>): number {
   const raw = row.event_timestamp ?? row.Event_Timestamp;
   if (raw == null || raw === "") return NaN;
-  const t = Date.parse(String(raw));
-  return Number.isFinite(t) ? t : NaN;
+  const s = String(raw).trim();
+  let t = Date.parse(s);
+  if (Number.isFinite(t)) return t;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) {
+    const iso = s.replace(" ", "T");
+    t = Date.parse(iso.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`);
+    if (Number.isFinite(t)) return t;
+    t = Date.parse(`${iso}+00:00`);
+    if (Number.isFinite(t)) return t;
+  }
+  return NaN;
 }
 
 function finalizeTrack(
@@ -99,6 +109,23 @@ export function rowsToTracks(rows: Record<string, unknown>[]): PositionTrack[] {
   return [...buckets.values()]
     .filter((t) => t.trackPoints.length >= 1)
     .map(({ _seq: _, ...rest }) => finalizeTrack(rest));
+}
+
+/** Match API tracks to map selection ids (exact id or kind+mmsi). */
+export function tracksForSelection(tracks: PositionTrack[], selectedIds: string[]): PositionTrack[] {
+  return selectedIds
+    .map((id) => {
+      const exact = tracks.find((t) => t.id === id);
+      if (exact) return exact;
+      const sep = id.indexOf(":");
+      if (sep <= 0) return undefined;
+      const kind = id.slice(0, sep) as TrackKind;
+      const mmsi = normalizeTrackMmsi(id.slice(sep + 1));
+      return tracks.find(
+        (t) => t.kind === kind && normalizeTrackMmsi(t.mmsi) === mmsi
+      );
+    })
+    .filter((t): t is PositionTrack => t != null);
 }
 
 import type { LagebildFilters } from "./lagebild-filters";

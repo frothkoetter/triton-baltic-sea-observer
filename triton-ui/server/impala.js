@@ -341,7 +341,7 @@ function sampleRowsForTrackPick(pick) {
 
 /** Time-ordered positions for route map (AIS + DEU + RUS). */
 export async function getPositionTracks(opts = {}) {
-  const hours = Math.min(72, Math.max(1, Number(opts.hours) || 24));
+  const hours = Math.min(168, Math.max(1, Number(opts.hours) || 24));
   const trackPicks = Array.isArray(opts.trackPicks) ? opts.trackPicks : [];
   const filterArgs = { hours, ...normalizeAisFilterObject(opts) };
 
@@ -417,8 +417,13 @@ export async function getPositionTracks(opts = {}) {
   const fetchLimits = parts
     .map((p) => p.fetchLimit)
     .filter((n) => typeof n === "number" && n > 0);
+  const anyRows = rows.length > 0;
+  const anyPartOk = parts.some((p) => p.ok);
   return {
-    ok: parts.some((p) => p.ok),
+    ok: anyRows || anyPartOk,
+    ...(anyRows === false && parts.some((p) => p.error) && !anyPartOk
+      ? { error: parts.map((p) => p.error).filter(Boolean).join("; ") || "Keine Routenpunkte" }
+      : {}),
     source,
     rows,
     rowCount,
