@@ -132,6 +132,7 @@ export function LagebildPage({ filters }: Props) {
   const [tracksLoading, setTracksLoading] = useState(false);
   const [tracksTruncated, setTracksTruncated] = useState(false);
   const [tracksRowCount, setTracksRowCount] = useState<number | null>(null);
+  const [tracksError, setTracksError] = useState<string | null>(null);
   const [nbaIncidents, setNbaIncidents] = useState<NbaIncident[]>([]);
   const [nbaSource, setNbaSource] = useState("…");
   const [weatherMap, setWeatherMap] = useState<WeatherMapData | null>(null);
@@ -269,39 +270,66 @@ export function LagebildPage({ filters }: Props) {
 
   const routeTrackHighlightIds = useMemo(() => new Set(routeTrackIds), [routeTrackIds]);
 
+  const routeTrackFetchKey = routeTrackIds.join(",");
+
   useEffect(() => {
     if (routeTrackIds.length === 0) {
       setTracks([]);
+      setTracksError(null);
+      setTracksLoading(false);
       return;
     }
     let cancelled = false;
     setTracksLoading(true);
+    setTracksError(null);
     void (async () => {
-      const qs = buildTracksQueryString({
-        ...filters,
-        hours: 24,
-        ais: true,
-        german: true,
-        russian: true,
-      });
-      const res = await fetchJson<{
-        rows?: Record<string, unknown>[];
-        source?: string;
-        truncated?: boolean;
-        rowCount?: number;
-        fetchLimit?: number;
-      }>(`/api/position-tracks?${qs}`);
-      if (cancelled) return;
-      setTracks(rowsToTracks(res.rows ?? []));
-      setTrackSource(res.source ?? "unknown");
-      setTracksTruncated(Boolean(res.truncated));
-      setTracksRowCount(typeof res.rowCount === "number" ? res.rowCount : (res.rows ?? []).length);
-      setTracksLoading(false);
+      try {
+        const qs = buildTracksQueryString({
+          hours: 24,
+          trackIds: routeTrackIds,
+        });
+        const res = await fetchJson<{
+          ok?: boolean;
+          rows?: Record<string, unknown>[];
+          source?: string;
+          truncated?: boolean;
+          rowCount?: number;
+          error?: string;
+          fallbackReason?: string;
+        }>(`/api/position-tracks?${qs}`);
+        if (cancelled) return;
+        if (res.ok === false && res.error) {
+          setTracksError(res.error);
+          setTracks([]);
+        } else {
+          const rows = res.rows ?? [];
+          setTracks(rowsToTracks(rows));
+          setTrackSource(res.source ?? "unknown");
+          setTracksTruncated(Boolean(res.truncated));
+          setTracksRowCount(typeof res.rowCount === "number" ? res.rowCount : rows.length);
+          if (rows.length === 0) {
+            setTracksError(
+              res.fallbackReason
+                ? `Keine Routenpunkte (${res.fallbackReason})`
+                : "Keine Routenpunkte in den letzten 24h für dieses MMSI"
+            );
+          } else {
+            setTracksError(null);
+          }
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setTracksError(e instanceof Error ? e.message : String(e));
+          setTracks([]);
+        }
+      } finally {
+        if (!cancelled) setTracksLoading(false);
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [filters, routeTrackIds.length > 0]);
+  }, [routeTrackFetchKey]);
 
   const onRouteVesselClick = useCallback(
     (pick: { kind: TrackKind; mmsi: string; label: string }) => {
@@ -537,13 +565,15 @@ export function LagebildPage({ filters }: Props) {
             "Noch keine Auswahl — Objekt auf der Lagebild-Karte anklicken."
           ) : tracksLoading ? (
             "Routen werden geladen…"
+          ) : tracksError ? (
+            <span className="text-muted">{tracksError}</span>
           ) : (
             <>
               {routeTrackIds.length} ausgewählt · source {trackSource}
             </>
           )}
         </p>
-        {routeTrackIds.length > 0 && tracksTruncated && (
+        {routeTrackIds.length > 0 && tracksTruncated && !tracksLoading && (
           <p className="route-track-truncate-warn" role="status">
             Trino lieferte nur einen Teil der 24h-Punkte
             {tracksRowCount != null ? ` (${tracksRowCount.toLocaleString("de-DE")} Zeilen)` : ""}

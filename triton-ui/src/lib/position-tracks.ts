@@ -6,8 +6,15 @@ export type TrackPoint = {
   timeMs: number;
 };
 
+export function normalizeTrackMmsi(mmsi: string | number): string {
+  const s = String(mmsi ?? "").trim();
+  if (!s) return "";
+  if (/^\d+\.0+$/.test(s)) return s.replace(/\.0+$/, "");
+  return s;
+}
+
 export function positionTrackId(kind: TrackKind, mmsi: string | number): string {
-  return `${kind}:${String(mmsi)}`;
+  return `${kind}:${normalizeTrackMmsi(mmsi)}`;
 }
 
 export type PositionTrack = {
@@ -60,7 +67,7 @@ export function rowsToTracks(rows: Record<string, unknown>[]): PositionTrack[] {
     const lat = Number(row.latitude ?? row.Latitude);
     const lon = Number(row.longitude ?? row.Longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    const mmsi = String(row.mmsi ?? row.MMSI ?? "");
+    const mmsi = normalizeTrackMmsi(String(row.mmsi ?? row.MMSI ?? ""));
     const kind = String(row.track_kind ?? "ais") as TrackKind;
     const key = `${kind}:${mmsi}`;
     let track = buckets.get(key);
@@ -100,11 +107,21 @@ export type PositionTracksQuery = LagebildFilters & {
   ais?: boolean;
   german?: boolean;
   russian?: boolean;
+  /** When set, fetch only these ids (ais:123…) — ignores Filter Rail. */
+  trackIds?: string[];
 };
 
 export function buildTracksQueryString(q: PositionTracksQuery): string {
-  const params = serializeFilterQueryParams(q);
+  const params = new URLSearchParams();
   params.set("hours", String(q.hours ?? 24));
+  if (q.trackIds?.length) {
+    params.set("tracks", q.trackIds.join(","));
+    return params.toString();
+  }
+  const filterParams = serializeFilterQueryParams(q);
+  for (const [key, value] of filterParams.entries()) {
+    params.set(key, value);
+  }
   if (q.ais === false) params.set("ais", "0");
   if (q.german === false) params.set("german", "0");
   if (q.russian === false) params.set("russian", "0");
