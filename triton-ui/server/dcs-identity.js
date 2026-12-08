@@ -1,4 +1,3 @@
-import { fetchCdpIamIdentity, cdpIamConfigured } from "./cdp-iam-client.js";
 import {
   fetchRangerRolesForUser,
   parseNatoAttributesFromRangerRoleNames,
@@ -8,7 +7,7 @@ import {
 import { clearanceLabel, effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
 
 /** Bump when #dcs identity behaviour changes — shown in API for CML deploy checks. */
-export const DCS_IDENTITY_STACK_REVISION = "2025-12-07-dcs-v2";
+export const DCS_IDENTITY_STACK_REVISION = "2025-12-08-dcs-v4";
 
 const CACHE_TTL_MS = Number(process.env.DCS_IDENTITY_CACHE_MS || 60_000);
 let cached = null;
@@ -18,8 +17,8 @@ function workloadUserForRanger() {
   return effectiveWorkloadUser();
 }
 
-function buildEffectiveLayer(sources, ctxOpts) {
-  const order = ["env", "rangerApi", "cdpIam", "bindings", "none"];
+export function buildEffectiveLayer(sources, ctxOpts) {
+  const order = ["env", "rangerApi", "bindings", "none"];
   for (const key of order) {
     const layer = sources[key];
     if (layer?.natoNationality || layer?.natoClearanceLevel) {
@@ -42,6 +41,31 @@ function buildEffectiveLayer(sources, ctxOpts) {
     hint: fallback.hint,
     warning: fallback.warning,
   };
+}
+
+/** Map resolved identity layer → shape used by /api/health and header badge. */
+export function effectiveLayerToUserContext(effective, { ok = true } = {}) {
+  if (!effective) {
+    return getDcsUserContext({ trinoUser: effectiveWorkloadUser() });
+  }
+  return {
+    ok,
+    source: effective.source ?? "none",
+    persona: effective.persona ?? null,
+    trinoUser: effective.trinoUser ?? effectiveWorkloadUser(),
+    rangerRoles: effective.rangerRoles ?? [],
+    natoNationality: effective.natoNationality ?? null,
+    natoClearanceLevel: effective.natoClearanceLevel ?? null,
+    clearanceLabel: effective.clearanceLabel ?? null,
+    hint: effective.hint,
+    warning: effective.warning,
+    bindingsNote: effective.bindingsNote,
+  };
+}
+
+export async function getDcsUserContextResolved({ refresh = false } = {}) {
+  const identity = await resolveDcsIdentity({ refresh });
+  return effectiveLayerToUserContext(identity.effective, { ok: identity.ok });
 }
 
 export async function resolveDcsIdentity({ refresh = false } = {}) {
@@ -121,42 +145,10 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
     }
   }
 
-  let cdpIam = null;
-  if (cdpIamConfigured()) {
-    cdpIam = await fetchCdpIamIdentity({
-      userId: process.env.DCS_CDP_USER_ID,
-      workloadUsername: trinoUser,
-    });
-    if (cdpIam.ok) {
-      const hint = cdpIam.natoFromIamHints;
-      const roleLabels = [
-        ...cdpIam.assignedRoles.map((r) => r.crn),
-        ...cdpIam.groups.map((g) => g.name).filter(Boolean),
-      ];
-      sources.cdpIam = {
-        persona: null,
-        trinoUser,
-        iamRoles: roleLabels.length ? roleLabels : [],
-        rangerRoles: [],
-        natoNationality: hint?.natoNationality ?? null,
-        natoClearanceLevel: hint?.natoClearanceLevel ?? null,
-        iamMlsNote: cdpIam.iamMlsNote,
-      };
-    }
-  }
-
   const effective = buildEffectiveLayer(sources, ctxOpts);
   if (effective.source === "bindings" && rangerFetch && !rangerFetch.ok) {
     effective.bindingsNote =
       "Anzeige aus Repo-Bindings (Lab). Ranger-API vom CML-Pod nicht erreichbar — Trino-Row-Filter folgen den im Data Hub synchronisierten Ranger-Rollen, nicht dieser UI-Schicht.";
-  }
-  if (
-    (effective.source === "unmapped" || effective.source === "none") &&
-    cdpIam?.ok &&
-    !effective.natoNationality &&
-    !effective.natoClearanceLevel
-  ) {
-    effective.iamClarification = cdpIam.iamMlsNote;
   }
   const result = {
     ok: Boolean(
@@ -167,9 +159,8 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
     rangerLookupUser: rangerUser,
     effective,
     architecture:
-      "CDP IAM: Rollen/Gruppen zuweisen → Ranger (Data Hub): Rollen in Session-Attribute → Policies filtern Zeilen in Trino.",
-    note:
-      "TRINO_USER auf der Application = Trino-Session-User. Ranger erzwingt MLS; die Rollenpflege erfolgt in CDP IAM.",
+      "Ranger (Data Hub): synchronisierte Rollen in Session-Attribute → Policies filtern Zeilen in Trino.",
+    note: "TRINO_USER auf der Application = Trino-Session-User. Nation/Clearance in der UI aus Ranger-API (oder Env/Bindings-Fallback).",
     sources,
     apis: {
       ranger: rangerFetch ?? {
@@ -177,16 +168,8 @@ export async function resolveDcsIdentity({ refresh = false } = {}) {
         skipped: !rangerApiConfigured(),
         hint: "Set RANGER_GATEWAY_URL, RANGER_USER, RANGER_PASS on the Application",
       },
-      cdpIam: cdpIam ?? {
-        configured: false,
-        skipped: true,
-        hint: "Set CDP_ACCESS_KEY_ID + CDP_PRIVATE_KEY for IAM getUser / listGroupsForUser",
-      },
     },
     documentation: {
-      cdpIamRoles:
-        "POST /iam/listUserAssignedRoles — dem User in CDP IAM zugewiesene Rollen (CRNs)",
-      cdpIamGroups: "POST /iam/listGroupsForUser — IAM-Gruppenmitgliedschaft",
       rangerEnforcement:
         "GET …/roles/user/{TRINO_USER} — effective Ranger-Rollen für Policy-Auswertung (nach Sync)",
       runbook: "docs/DCS_RANGER_USER_ROLES_CDP.md",

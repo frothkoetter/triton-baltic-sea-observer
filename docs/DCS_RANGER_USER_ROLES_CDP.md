@@ -154,22 +154,15 @@ curl -s -u "${RANGER_USER}:${RANGER_PASS}" \
 
 Ohne `DCS_*`: UI liest **`triton_ui_user_bindings.json`** anhand von `TRINO_USER`.
 
-### 4.2 CDP IAM (Rollenpflege) vs. Ranger (Policy-Prüfung)
+### 4.2 CDP IAM (Plattform) vs. Ranger (Policy-Prüfung)
+
+Rollen werden in der **CDP Management Console (IAM)** vergeben und per UserSync auf den Data Hub nach **Ranger** übernommen. **triton-ui ruft die IAM-REST-API nicht auf** — für Anzeige und Header zählt nur:
 
 | Quelle | API | Rolle im MLS-Flow |
 | :---- | :---- | :---- |
-| **CDP IAM** | `POST …/iam/listUserAssignedRoles` | **Zugewiesene Rollen** des Users (Management Console) |
-| **CDP IAM** | `POST …/iam/listGroupsForUser` + `listGroups` | **Gruppen** des Users |
-| **CDP IAM** | `POST …/iam/getUser` | User-Stammdaten (`workloadUsername`, E-Mail) |
 | **Ranger (Data Hub)** | `GET …/public/v2/api/roles/user/{TRINO_USER}` | Was Ranger **nach Sync** für **Policy-Auswertung** sieht (`natoNationality.*`, `natoClearanceLevel.*`) |
 
-Alle IAM-Calls: signiert mit `CDP_ACCESS_KEY_ID` + `CDP_PRIVATE_KEY` ([Request Signing](https://cloudera.github.io/cdp-dev-docs/api-docs/swagger/request_signing.html)).
-
-Ohne Body bei `getUser` gilt der User der **Access Keys**. triton-ui löst ohne `DCS_CDP_USER_ID` zusätzlich per `POST …/iam/listUsers` den IAM-User auf, dessen `workloadUsername` dem Application-`TRINO_USER` entspricht (Admin-Key nötig). Alternativ: `DCS_CDP_USER_ID` oder Access Key des Ziel-Users.
-
-**Hinweis:** IAM-Rollen wie `EnvironmentAdmin` / `PowerUser` sind **keine** MLS-Attribute. Für die UI und Trino-Row-Filter zählen Ranger-Rollen `natoNationality.*` und `natoClearanceLevel.*` (nach UserSync).
-
-Signing-Spezifikation: [CDP Request Signing V1](https://cloudera.github.io/cdp-dev-docs/api-docs/swagger/request_signing.html). Bequem zum Testen: `cdpcurl --profile … -X POST -d '{}' https://iamapi.us-west-1.altus.cloudera.com/iam/getUser`.
+IAM-Rollen wie `EnvironmentAdmin` / `PowerUser` sind **keine** MLS-Attribute. Für Trino-Row-Filter zählen Ranger-Rollen `natoNationality.*` und `natoClearanceLevel.*`.
 
 ### 4.3 triton-ui API & Umgebungsvariablen
 
@@ -178,20 +171,17 @@ Signing-Spezifikation: [CDP Request Signing V1](https://cloudera.github.io/cdp-d
 | `RANGER_GATEWAY_URL` | Knox-Ranger-Basis, z. B. `https://<host>/<topology>/cdp-proxy-api/ranger/service` |
 | `RANGER_USER` / `RANGER_PASS` | Ranger-Admin oder lesender Service-User für Rollen-Lookup |
 | `DCS_RANGER_USER` | *(optional)* Ranger-Lookup-User (Default: `TRINO_USER`) |
-| `CDP_ACCESS_KEY_ID` / `CDP_PRIVATE_KEY` | IAM-API (Control Plane) |
-| `CDP_REGION` | *(optional)* Default `us-west-1` → `iamapi.<region>.altus.cloudera.com` |
-| `DCS_CDP_USER_ID` | *(optional)* `getUser` / `listGroupsForUser` für festen User statt Key-Inhaber |
 
 HTTP:
 
-- `GET /api/health` → Objekt `dcs` (schneller Kontext: Env → Bindings)
-- `GET /api/dcs/context` → wie `dcs` in health
-- `GET /api/dcs/identity` → **voller Screen**: Ranger-API, IAM, Schichten, wirksame Nation/Clearance (`?refresh=1` umgeht 60s-Cache)
+- `GET /api/health` → Objekt `dcs` (wirksamer Kontext: Env → Ranger-API → Bindings)
+- `GET /api/dcs/context` → wie `dcs` in health (`?refresh=1` Cache umgehen)
+- `GET /api/dcs/identity` → **voller Screen**: Ranger-API, Schichten, wirksame Nation/Clearance (`?refresh=1` umgeht 60s-Cache)
 
 ### 4.4 Anzeige in der UI
 
 - **Header:** Badge `DCS DEU · Clr 3 · GEHEIM` (Klick → `#dcs` Info-Screen)
-- **Seite `#dcs`:** Meine DCS-Rollen & Security Context (API-Status, CDP IAM, Ranger-Schichten)
+- **Seite `#dcs`:** Meine DCS-Rollen & Security Context (Ranger-API, Bindings-Vergleich)
 - **Footer:** Trino-User + Ranger-Rollen (kurz)
 - **LiDAR-Seite:** Hinweis, welche MLS-Zeilen für diese Identität erwartet werden
 
