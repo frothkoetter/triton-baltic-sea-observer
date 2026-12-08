@@ -46,7 +46,7 @@ BENCH_RUNS=3 node scripts/bench-api-latency.mjs
 ## Interpretation
 
 1. **Lagebild first paint** waits on the **slowest** of seven parallel calls → typically **`/api/ais` (~5 s)** once Trino is warm; **`/api/kpis`** can be worse on **cold** clusters (Trino coordinator + four aggregates).
-2. **Route tracks** are a **second-phase** cost (~7 s) when the user enables the layer — plan UX loading state accordingly.
+2. **Route tracks** load when the user picks up to two vessels on the Lagebild map (~7 s first fetch) — show loading on the route panel.
 3. **Analysen** tabs **AIS** and **Restricted** run **large analytical SQL** (tens of seconds). Acceptable for analyst workflow; poor for “instant” tab switch — consider materialized views, tighter limits, or server-side caching.
 4. Each API call spawns **`trino-bridge.py`** (process per query) — adds ~100–300 ms overhead vs a persistent JDBC pool (trade-off of the MVP bridge).
 5. **NBA HITL** list + matrix + decision record are **sub-second** once incidents exist in Trino; not the bottleneck.

@@ -6,6 +6,10 @@ export type TrackPoint = {
   timeMs: number;
 };
 
+export function positionTrackId(kind: TrackKind, mmsi: string | number): string {
+  return `${kind}:${String(mmsi)}`;
+}
+
 export type PositionTrack = {
   id: string;
   mmsi: string;
