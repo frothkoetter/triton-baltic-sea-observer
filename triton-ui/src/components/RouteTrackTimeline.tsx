@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { PositionTrack } from "../lib/position-tracks";
+import { tracksForSelection, type PositionTrack } from "../lib/position-tracks";
 import { formatTrackTime, trackTimeRange } from "../lib/track-timeline";
 import { TRACK_KIND_LABEL } from "../lib/fleet-labels";
 import { RouteTrackMap } from "./RouteTrackMap";
@@ -23,10 +23,7 @@ export function RouteTrackTimeline({
   const [cursorMs, setCursorMs] = useState<number | null>(null);
 
   const selectedTracks = useMemo(
-    () =>
-      selectedIds
-        .map((id) => tracks.find((t) => t.id === id))
-        .filter((t): t is PositionTrack => t != null),
+    () => tracksForSelection(tracks, selectedIds),
     [tracks, selectedIds]
   );
 
@@ -46,6 +43,11 @@ export function RouteTrackTimeline({
   const effectiveCursor = range && cursorMs != null ? cursorMs : null;
   const atMin = range && effectiveCursor != null && effectiveCursor <= range.min;
   const atMax = range && effectiveCursor != null && effectiveCursor >= range.max;
+  const span = range ? range.max - range.min : 0;
+  const sliderStep =
+    range && span > 0
+      ? Math.max(1, Math.min(60_000, Math.floor(span / 400) || 1))
+      : 1;
 
   return (
     <div className="route-track-timeline">
@@ -104,7 +106,7 @@ export function RouteTrackTimeline({
           className="route-track-slider"
           min={range?.min ?? 0}
           max={range?.max ?? 1}
-          step={range ? Math.max(60_000, Math.floor((range.max - range.min) / 500)) : 60_000}
+          step={sliderStep}
           value={effectiveCursor ?? range?.max ?? 0}
           disabled={!range || loading || selectedTracks.length === 0}
           onChange={(e) => setCursorMs(Number(e.target.value))}

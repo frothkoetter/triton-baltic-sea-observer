@@ -132,6 +132,7 @@ export function LagebildPage({ filters }: Props) {
   const [tracksTruncated, setTracksTruncated] = useState(false);
   const [tracksRowCount, setTracksRowCount] = useState<number | null>(null);
   const [tracksError, setTracksError] = useState<string | null>(null);
+  const [tracksHoursUsed, setTracksHoursUsed] = useState(24);
   const [nbaIncidents, setNbaIncidents] = useState<NbaIncident[]>([]);
   const [nbaSource, setNbaSource] = useState("…");
   const [weatherMap, setWeatherMap] = useState<WeatherMapData | null>(null);
@@ -283,11 +284,8 @@ export function LagebildPage({ filters }: Props) {
     setTracksError(null);
     void (async () => {
       try {
-        const qs = buildTracksQueryString({
-          hours: 24,
-          trackIds: routeTrackIds,
-        });
-        const res = await fetchJson<{
+        const hourWindows = [24, 72, 168] as const;
+        let res: {
           ok?: boolean;
           rows?: Record<string, unknown>[];
           source?: string;
@@ -295,26 +293,34 @@ export function LagebildPage({ filters }: Props) {
           rowCount?: number;
           error?: string;
           fallbackReason?: string;
-        }>(`/api/position-tracks?${qs}`);
+        } = {};
+        let hoursUsed = 24;
+        let rows: Record<string, unknown>[] = [];
+        for (const hours of hourWindows) {
+          const qs = buildTracksQueryString({ hours, trackIds: routeTrackIds });
+          res = await fetchJson(`/api/position-tracks?${qs}`);
+          rows = res.rows ?? [];
+          hoursUsed = hours;
+          if (rows.length > 0) break;
+        }
         if (cancelled) return;
-        if (res.ok === false && res.error) {
+        if (rows.length === 0 && res.ok === false && res.error) {
           setTracksError(res.error);
           setTracks([]);
+        } else if (rows.length === 0) {
+          setTracks([]);
+          setTracksError(
+            res.fallbackReason
+              ? `Keine Routenpunkte (${res.fallbackReason})`
+              : "Keine Punkte in 7 Tagen — NiFi/Simulator prüfen (event_timestamp)."
+          );
         } else {
-          const rows = res.rows ?? [];
           setTracks(rowsToTracks(rows));
           setTrackSource(res.source ?? "unknown");
           setTracksTruncated(Boolean(res.truncated));
           setTracksRowCount(typeof res.rowCount === "number" ? res.rowCount : rows.length);
-          if (rows.length === 0) {
-            setTracksError(
-              res.fallbackReason
-                ? `Keine Routenpunkte (${res.fallbackReason})`
-                : "Keine Routenpunkte in den letzten 24h für dieses MMSI"
-            );
-          } else {
-            setTracksError(null);
-          }
+          setTracksHoursUsed(hoursUsed);
+          setTracksError(null);
         }
       } catch (e) {
         if (!cancelled) {
@@ -569,7 +575,8 @@ export function LagebildPage({ filters }: Props) {
             <span className="text-muted">{tracksError}</span>
           ) : (
             <>
-              {routeTrackIds.length} ausgewählt · source {trackSource}
+              {routeTrackIds.length} ausgewählt · {tracksHoursUsed}h · source {trackSource}
+              {tracksHoursUsed > 24 ? " (24h leer — erweitertes Fenster)" : ""}
             </>
           )}
         </p>
