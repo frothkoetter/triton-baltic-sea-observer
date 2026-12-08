@@ -13,7 +13,7 @@ Every scene sets **`row_releasable_to`**, **`row_near_country`**, **`nearest_lan
 | **0, 6, 7, 8, 9** (MLS) | **3** (GEHEIM / NS) | `true` |
 | **1–5, 10, 11, …** (civilian) | **0** (unclassified) | `false` |
 
-`row_releasable_to` is always **`NATO,<nearest STANAG trigraph>`** from harbour seeds (same geo rule as military). Ranger still hides MLS rows via `classification IN (0,6,7,8,9)` plus clearance; civilian rows pass the first branch of the row filter.
+`row_releasable_to` is always **`NATO,<nearest non-RUS STANAG trigraph>`** from harbour seeds (`RUS` ports in the seed list are skipped; next-nearest NATO/Baltic harbour wins). Same geo rule for military and civilian scenes. Ranger still hides MLS rows via `classification IN (0,6,7,8,9)` plus clearance; civilian rows pass the first branch of the row filter.
 
 ### 2. Pipeline gap — JSON has `row_*` but Iceberg does not
 

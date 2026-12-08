@@ -17,6 +17,9 @@ LIDAR_MLS_CLASSIFICATIONS: FrozenSet[int] = frozenset({0, 6, 7, 8, 9})
 ROW_CLASSIFICATION_LEVEL_UNCLASSIFIED = 0  # civilian LAS types — always non-null for Ranger row filters
 ROW_CLASSIFICATION_LEVEL_GEHEIM = 3  # MLS scenes: class 0, 6–9
 
+# Nations never written to row_releasable_to / row_near_country (use next-nearest harbour).
+EXCLUDED_RELEASABLE_TRIGRAPHS: FrozenSet[str] = frozenset({"RUS"})
+
 # (latitude, longitude, STANAG 1059 trigraph) — subset of defense.baltic_sea_harbours
 _BALTIC_HARBOR_SEEDS: List[Tuple[float, float, str]] = [
     (59.3293, 18.0686, "SWE"),
@@ -53,26 +56,48 @@ def format_row_releasable_to(near_country_trigraph: str) -> str:
     return f"NATO,{nation}"
 
 
-def nearest_stanag_country(lat: float, lon: float) -> str:
-    """STANAG 1059 trigraph for nearest seeded harbour (Baltic)."""
-    best = _BALTIC_HARBOR_SEEDS[0][2]
+def _nearest_harbour_seed(
+    lat: float,
+    lon: float,
+    *,
+    excluded_trigraphs: FrozenSet[str] | None = None,
+) -> Tuple[str, float, float, float]:
+    """
+    Closest harbour seed, optionally skipping excluded trigraphs.
+    Returns (trigraph, distance_km, harbour_lat, harbour_lon).
+    """
+    skip = excluded_trigraphs or frozenset()
+    best_code: str | None = None
     best_d = float("inf")
+    best_lat = 0.0
+    best_lon = 0.0
     for hlat, hlon, code in _BALTIC_HARBOR_SEEDS:
+        if code in skip:
+            continue
         d = _haversine_km(lat, lon, hlat, hlon)
         if d < best_d:
             best_d = d
-            best = code
-    return best
+            best_code = code
+            best_lat, best_lon = hlat, hlon
+    if best_code is None:
+        raise ValueError("no harbour seed available after exclusions")
+    return best_code, best_d, best_lat, best_lon
+
+
+def nearest_stanag_country(lat: float, lon: float) -> str:
+    """STANAG 1059 trigraph for nearest releasable harbour (never RUS)."""
+    code, _d, _lat, _lon = _nearest_harbour_seed(
+        lat, lon, excluded_trigraphs=EXCLUDED_RELEASABLE_TRIGRAPHS
+    )
+    return code
 
 
 def nearest_land_distance_km(lat: float, lon: float) -> float:
-    """Distance in km to the closest Baltic harbour seed."""
-    best_d = float("inf")
-    for hlat, hlon, _code in _BALTIC_HARBOR_SEEDS:
-        d = _haversine_km(lat, lon, hlat, hlon)
-        if d < best_d:
-            best_d = d
-    return best_d
+    """Distance in km to the closest releasable harbour seed (never RUS)."""
+    _code, dist, _lat, _lon = _nearest_harbour_seed(
+        lat, lon, excluded_trigraphs=EXCLUDED_RELEASABLE_TRIGRAPHS
+    )
+    return dist
 
 
 def releasable_to_for_scene(lat: float, lon: float) -> Tuple[str, str]:
@@ -98,7 +123,7 @@ def lidar_dcs_nifi_attributes(
     """
     FlowFile attributes for Iceberg ``row_*`` columns on every scene.
 
-    ``row_releasable_to`` is always ``NATO,<TRIGR>`` from nearest harbour seed (same rule as MLS).
+    ``row_releasable_to`` is always ``NATO,<TRIGR>`` from nearest non-RUS harbour seed (same rule as MLS).
     ``row_classification_level`` is 3 for class 0,6–9 and 0 for civilian types so Ranger never sees NULL.
     """
     lat_f, lon_f = float(center_lat), float(center_lon)

@@ -154,7 +154,7 @@ OR (
 )
 ```
 
-**Format `row_releasable_to`:** Immer **`NATO,<Land>`** — Koalitions-Analysten mit Clearance ≥ 3 treffen über das `NATO`-Token; das Land ist der nearest-coast-Trigraph aus dem Simulator (`format_row_releasable_to` in `lidar_dcs_attributes.py`).
+**Format `row_releasable_to`:** Immer **`NATO,<Land>`** — Koalitions-Analysten mit Clearance ≥ 3 treffen über das `NATO`-Token; das Land ist der **nächste nicht-russische** Hafen-Trigraph aus dem Simulator (`lidar_dcs_attributes.py`, `RUS`-Seeds werden übersprungen).
 
 ---
 
