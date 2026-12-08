@@ -16,7 +16,6 @@ test("buildEffectiveLayer prefers rangerApi over bindings", () => {
         natoClearanceLevel: "1",
         rangerRoles: ["natoNationality.NATO", "natoClearanceLevel.1"],
       },
-      cdpIam: null,
     },
     { trinoUser: "frothkoetter" }
   );

@@ -20,13 +20,7 @@ function LayerTable({ title, layer }: { title: string; layer?: DcsIdentityLayer 
       </section>
     );
   }
-  const roles =
-    layer.iamRoles?.length
-      ? layer.iamRoles.join(", ")
-      : layer.rangerRoles?.length
-        ? layer.rangerRoles.join(", ")
-        : "—";
-  const rolesLabel = layer.iamRoles?.length ? "IAM-Rollen / Gruppen" : "Ranger-Rollen";
+  const roles = layer.rangerRoles?.length ? layer.rangerRoles.join(", ") : "—";
   const fetchError = (layer as { fetchError?: string }).fetchError;
   const troubleshooting = (layer as { troubleshooting?: string }).troubleshooting;
   const requestUrl = (layer as { requestUrl?: string }).requestUrl;
@@ -85,14 +79,9 @@ function LayerTable({ title, layer }: { title: string; layer?: DcsIdentityLayer 
         <dd>{layer.natoNationality ?? "—"}</dd>
         <dt>Clearance (natoClearanceLevel)</dt>
         <dd>{layer.natoClearanceLevel ?? "—"}</dd>
-        <dt>{rolesLabel}</dt>
+        <dt>Ranger-Rollen</dt>
         <dd className="mono">{roles}</dd>
       </dl>
-      {(layer as { iamMlsNote?: string }).iamMlsNote ? (
-        <p className="muted" style={{ marginTop: 8 }}>
-          {(layer as { iamMlsNote?: string }).iamMlsNote}
-        </p>
-      ) : null}
     </section>
   );
 }
@@ -136,21 +125,17 @@ export function DcsIdentityPage() {
     (rangerLayer.natoNationality || rangerLayer.natoClearanceLevel) &&
     (bindingsLayer.natoNationality !== rangerLayer.natoNationality ||
       bindingsLayer.natoClearanceLevel !== rangerLayer.natoClearanceLevel);
-  const cdp = data?.apis?.cdpIam as Record<string, unknown> | undefined;
   const ranger = data?.apis?.ranger as Record<string, unknown> | undefined;
-  const cdpUser = cdp?.user as Record<string, unknown> | undefined;
-  const cdpGroups = (cdp?.groups as { name?: string | null; crn?: string }[]) ?? [];
-  const cdpRoles = (cdp?.assignedRoles as { name?: string | null; crn?: string }[]) ?? [];
 
   return (
     <div className="dcs-identity-page">
       <header className="dcs-identity-header">
         <h1>Meine DCS-Rollen &amp; Security Context</h1>
         <p>
-          <strong>CDP IAM</strong> (Management Console): hier werden User-Rollen und Gruppen vergeben.{" "}
-          <strong>Apache Ranger</strong> übernimmt die synchronisierte Identität auf dem Data Hub und{" "}
-          <strong>prüft die Policies</strong> (Row-Filter) bei jeder Trino-Abfrage. Die UI liest IAM
-          und Ranger per API zu eurem <strong>TRINO_USER</strong>.
+          <strong>Apache Ranger</strong> auf dem Data Hub liefert die wirksamen MLS-Rollen für euren{" "}
+          <strong>TRINO_USER</strong> und <strong>prüft Row-Filter-Policies</strong> bei jeder
+          Trino-Abfrage. Die UI ruft nur die <strong>Ranger-REST-API</strong> ab (plus optionale
+          Env-Overrides und Repo-Bindings zum Vergleich im Lab).
         </p>
         <div className="dcs-identity-actions">
           <button type="button" className="nav-btn" disabled={loading} onClick={() => void load(false)}>
@@ -174,7 +159,7 @@ export function DcsIdentityPage() {
         <p className="status-warn">
           Server-Stand für DCS-Identity veraltet (
           <span className="mono">{data.identityStackRevision ?? "fehlt"}</span>) — CML Application
-          aus aktuellem <span className="mono">main</span> neu bauen/starten (Merge #285/#286).
+          aus aktuellem <span className="mono">main</span> neu bauen/starten.
         </p>
       ) : null}
 
@@ -197,9 +182,6 @@ export function DcsIdentityPage() {
             <dt>Ranger-Rollen</dt>
             <dd className="mono">{eff.rangerRoles?.join(", ") || "—"}</dd>
           </dl>
-          {(eff as { iamClarification?: string }).iamClarification ? (
-            <p className="muted">{(eff as { iamClarification?: string }).iamClarification}</p>
-          ) : null}
           {(eff as { bindingsNote?: string }).bindingsNote ? (
             <p className="muted">{(eff as { bindingsNote?: string }).bindingsNote}</p>
           ) : null}
@@ -223,84 +205,10 @@ export function DcsIdentityPage() {
       ) : null}
 
       <div className="dcs-identity-grid">
-        <LayerTable title="CDP IAM (Rollen, API)" layer={data?.sources?.cdpIam ?? undefined} />
         <LayerTable title="Ranger (Policy-Check, API)" layer={data?.sources?.rangerApi ?? undefined} />
         <LayerTable title="UI-Bindings (Repo-Lab)" layer={data?.sources?.bindings ?? undefined} />
         <LayerTable title="Env-Override (DCS_*)" layer={data?.sources?.env ?? undefined} />
       </div>
-
-      <section className="dcs-card">
-        <h2>CDP IAM — zugewiesene Rollen &amp; Gruppen</h2>
-        {cdp?.configured === false || cdp?.skipped ? (
-          <p className="muted">
-            {(cdp?.hint as string) ??
-              "CDP_ACCESS_KEY_ID und CDP_PRIVATE_KEY auf der Application setzen (Access Key des Users oder Admin-Lookup mit DCS_CDP_USER_ID)."}
-          </p>
-        ) : cdp?.ok === false ? (
-          <p className="status-warn">{String(cdp?.error ?? "IAM-Anfrage fehlgeschlagen")}</p>
-        ) : (
-          <>
-            <p className="muted">{String(cdp?.note ?? "")}</p>
-            {cdp?.lookupMethod ? (
-              <p className="muted">
-                IAM-Lookup: <span className="mono">{String(cdp.lookupMethod)}</span>
-                {data?.trinoUser ? (
-                  <>
-                    {" "}
-                    · TRINO_USER <span className="mono">{String(data.trinoUser)}</span>
-                  </>
-                ) : null}
-              </p>
-            ) : null}
-            {cdp?.workloadMismatch ? (
-              <p className="status-warn">
-                IAM-User (
-                <span className="mono">
-                  {String((cdp.workloadMismatch as { actual?: string }).actual)}
-                </span>
-                ) weicht von TRINO_USER (
-                <span className="mono">
-                  {String((cdp.workloadMismatch as { expected?: string }).expected)}
-                </span>
-                ) ab — <span className="mono">DCS_CDP_USER_ID</span> setzen oder Access-Key des
-                Ziel-Users verwenden.
-              </p>
-            ) : null}
-            {cdp?.workloadLookup &&
-            (cdp.workloadLookup as { notFound?: boolean }).notFound ? (
-              <p className="status-warn">
-                Kein CDP-IAM-User mit workloadUsername = TRINO_USER gefunden (listUsers). Ranger
-                nutzt weiterhin <span className="mono">{String(data?.trinoUser ?? "—")}</span>.
-              </p>
-            ) : null}
-            {cdp?.iamMlsNote ? <p className="muted">{String(cdp.iamMlsNote)}</p> : null}
-            <dl className="dcs-dl">
-              <dt>E-Mail</dt>
-              <dd>{String(cdpUser?.email ?? "—")}</dd>
-              <dt>Workload-Username</dt>
-              <dd className="mono">{String(cdpUser?.workloadUsername ?? "—")}</dd>
-              <dt>Status</dt>
-              <dd>{String(cdpUser?.status ?? "—")}</dd>
-              <dt>IAM-Rollen</dt>
-              <dd className="mono">
-                {cdpRoles.length ? cdpRoles.map((r) => r.name || r.crn).join(", ") : "—"}
-              </dd>
-              <dt>IAM-Gruppen</dt>
-              <dd>
-                {cdpGroups.length
-                  ? cdpGroups.map((g) => g.name || g.crn).join(", ")
-                  : "—"}
-              </dd>
-            </dl>
-            {cdp?.rolesError ? (
-              <p className="status-warn">Rollen: {String(cdp.rolesError)}</p>
-            ) : null}
-            {cdp?.groupsError ? (
-              <p className="status-warn">Gruppen: {String(cdp.groupsError)}</p>
-            ) : null}
-          </>
-        )}
-      </section>
 
       <section className="dcs-card">
         <h2>Ranger — API-Status (Policy-Enforcement)</h2>
@@ -340,12 +248,6 @@ export function DcsIdentityPage() {
         <section className="dcs-card dcs-card--compact">
           <h3>Referenz</h3>
           <ul className="dcs-api-list">
-            <li>
-              <span className="mono">CDP IAM</span>: {data.documentation.cdpIamRoles}
-            </li>
-            <li>
-              <span className="mono">CDP IAM</span>: {data.documentation.cdpIamGroups}
-            </li>
             <li>
               <span className="mono">Ranger</span>: {data.documentation.rangerEnforcement}
             </li>

@@ -310,9 +310,7 @@ function DcsIdentityBadge({
   const sourceLabel =
     dcs.source === "rangerApi"
       ? "Ranger"
-      : dcs.source === "cdpIam"
-        ? "IAM"
-        : dcs.source === "bindings"
+      : dcs.source === "bindings"
           ? "Bindings"
           : dcs.source === "env"
             ? "Env"
