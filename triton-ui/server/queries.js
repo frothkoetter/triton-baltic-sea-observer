@@ -7,6 +7,12 @@ function sqlLiteral(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+/** Match Iceberg mmsi whether stored as bigint or varchar (sim MAR- or RUS-prefixed tokens). */
+function sqlMmsiEquals(columnExpr, mmsi) {
+  const lit = sqlLiteral(String(mmsi).trim());
+  return `(CAST(${columnExpr} AS varchar) = ${lit})`;
+}
+
 const tsParse = (alias) => `coalesce(
   try(from_iso8601_timestamp(${alias})),
   try(from_iso8601_timestamp(replace(${alias}, 'Z', '+00:00'))),
@@ -461,17 +467,23 @@ export function buildRestrictedAnalyticsQueries() {
 export function buildAisTrackSql(filters = {}) {
   const { flags, vesselTypes, shipNames } = normalizeAisFilterObject(filters);
   const hours = Math.min(72, Math.max(1, Number(filters.hours) || 24));
+  const aisMmsi = filters.aisMmsi ? String(filters.aisMmsi).trim() : "";
   const predicates = [
     "a.latitude IS NOT NULL",
     "a.longitude IS NOT NULL",
     `${tsParse("a.event_timestamp")} >= current_timestamp - interval '${hours}' hour`,
   ];
-  const flagIn = sqlInLiterals("s.flag", flags);
-  if (flagIn) predicates.push(flagIn);
-  const typeIn = sqlInLiterals("s.vessel_type", vesselTypes);
-  if (typeIn) predicates.push(typeIn);
-  const nameIn = sqlInLiterals("s.ship_name", shipNames);
-  if (nameIn) predicates.push(nameIn);
+  if (aisMmsi) {
+    predicates.push(sqlMmsiEquals("a.mmsi", aisMmsi));
+  } else {
+    const flagIn = sqlInLiterals("s.flag", flags);
+    if (flagIn) predicates.push(flagIn);
+    const typeIn = sqlInLiterals("s.vessel_type", vesselTypes);
+    if (typeIn) predicates.push(typeIn);
+    const nameIn = sqlInLiterals("s.ship_name", shipNames);
+    if (nameIn) predicates.push(nameIn);
+  }
+  const limit = aisMmsi ? 8000 : 25000;
   return `
     SELECT
       CAST(a.mmsi AS varchar) AS mmsi,
@@ -488,29 +500,38 @@ export function buildAisTrackSql(filters = {}) {
     LEFT JOIN defense.ships s ON a.mmsi = s.mmsi
     WHERE ${predicates.join("\n      AND ")}
     ORDER BY a.mmsi, ${tsParse("a.event_timestamp")} ASC
-    LIMIT 25000
+    LIMIT ${limit}
   `;
 }
 
 export function buildGermanFleetTrackSql(filters = {}) {
   const { shipNames, germanUnits } = normalizeAisFilterObject(filters);
   const hours = Math.min(72, Math.max(1, Number(filters.hours) || 24));
+  const deuMmsi = filters.deuFleetMmsi ? String(filters.deuFleetMmsi).trim() : "";
   const predicates = [
     "m.latitude IS NOT NULL",
     "m.longitude IS NOT NULL",
     `${tsParse("m.event_timestamp")} >= current_timestamp - interval '${hours}' hour`,
   ];
-  const unitsIn = sqlInLiterals("g.name", germanUnits);
-  if (unitsIn) predicates.push(unitsIn);
-  else {
-    const nameIn = sqlInLiterals("g.name", shipNames);
-    if (nameIn) predicates.push(nameIn);
+  if (deuMmsi) {
+    predicates.push(sqlMmsiEquals("m.mmsi", deuMmsi));
+  } else {
+    const unitsIn = sqlInLiterals("g.name", germanUnits);
+    if (unitsIn) predicates.push(unitsIn);
+    else {
+      const nameIn = sqlInLiterals("g.name", shipNames);
+      if (nameIn) predicates.push(nameIn);
+    }
   }
+  const joinFleet = deuMmsi
+    ? `LEFT JOIN ${GERMAN_FLEET_UNIQUE} g ON CAST(m.mmsi AS varchar) = g.mmsi`
+    : `INNER JOIN ${GERMAN_FLEET_UNIQUE} g ON CAST(m.mmsi AS varchar) = g.mmsi`;
+  const limit = deuMmsi ? 8000 : 15000;
   return `
     SELECT
       CAST(m.mmsi AS varchar) AS mmsi,
-      g.name AS ship_name,
-      g.class AS vessel_type,
+      COALESCE(g.name, CAST(m.mmsi AS varchar)) AS ship_name,
+      COALESCE(g.class, 'naval') AS vessel_type,
       'Germany' AS flag,
       m.latitude,
       m.longitude,
@@ -519,32 +540,38 @@ export function buildGermanFleetTrackSql(filters = {}) {
       m.event_timestamp,
       'deu_fleet' AS track_kind
     FROM defense.marine_vessel_status m
-    INNER JOIN ${GERMAN_FLEET_UNIQUE} g ON CAST(m.mmsi AS varchar) = g.mmsi
+    ${joinFleet}
     WHERE ${predicates.join("\n      AND ")}
     ORDER BY m.mmsi, ${tsParse("m.event_timestamp")} ASC
-    LIMIT 15000
+    LIMIT ${limit}
   `;
 }
 
 export function buildRussianFleetTrackSql(filters = {}) {
   const { shipNames, russianUnits } = normalizeAisFilterObject(filters);
   const hours = Math.min(72, Math.max(1, Number(filters.hours) || 24));
+  const rusMmsi = filters.rusFleetMmsi ? String(filters.rusFleetMmsi).trim() : "";
   const predicates = [
     "p.latitude IS NOT NULL",
     "p.longitude IS NOT NULL",
     `${tsParse("p.event_timestamp")} >= current_timestamp - interval '${hours}' hour`,
   ];
-  const unitsIn = sqlInLiterals("rf.name", russianUnits);
-  if (unitsIn) predicates.push(unitsIn);
-  else {
-    const nameIn = sqlInLiterals("rf.name", shipNames);
-    if (nameIn) predicates.push(nameIn);
+  if (rusMmsi) {
+    predicates.push(sqlMmsiEquals("p.mmsi", rusMmsi));
+  } else {
+    const unitsIn = sqlInLiterals("rf.name", russianUnits);
+    if (unitsIn) predicates.push(unitsIn);
+    else {
+      const nameIn = sqlInLiterals("rf.name", shipNames);
+      if (nameIn) predicates.push(nameIn);
+    }
   }
+  const limit = rusMmsi ? 8000 : 15000;
   return `
     SELECT
-      p.mmsi AS mmsi,
-      rf.name AS ship_name,
-      rf.class AS vessel_type,
+      CAST(p.mmsi AS varchar) AS mmsi,
+      COALESCE(rf.name, CAST(p.mmsi AS varchar)) AS ship_name,
+      COALESCE(rf.class, 'naval') AS vessel_type,
       'Russia' AS flag,
       p.latitude,
       p.longitude,
@@ -556,7 +583,7 @@ export function buildRussianFleetTrackSql(filters = {}) {
     LEFT JOIN ${RUS_FLEET_UNIQUE} rf ON p.mmsi = rf.mmsi
     WHERE ${predicates.join("\n      AND ")}
     ORDER BY p.mmsi, ${tsParse("p.event_timestamp")} ASC
-    LIMIT 15000
+    LIMIT ${limit}
   `;
 }
 

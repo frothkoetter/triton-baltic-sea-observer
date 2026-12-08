@@ -137,7 +137,7 @@ export function RouteTrackTimeline({
 
       {!loading && selectedIds.length > 0 && selectedTracks.length === 0 ? (
         <p className="mono" style={{ color: "var(--text-muted)", fontSize: 12, marginTop: 8 }}>
-          Routen werden geladen…
+          Keine Zeitpunkte für die Auswahl — MMSI prüfen oder 24h-Fenster / NiFi-Ingest.
         </p>
       ) : null}
     </div>

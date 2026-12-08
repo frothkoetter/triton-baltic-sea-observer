@@ -18,6 +18,7 @@ import { shortenSanctionReason } from "./sanction-text.js";
 import { getEffectiveDataMode, shouldUseSampleData } from "./data-mode.js";
 import { normalizeDasSegment } from "./das-segment.js";
 import { normalizeAisFilterObject } from "./ais-filters.js";
+import { normalizeTrackMmsi } from "./track-picks.js";
 import { filterCoastalTileRows } from "./coastal-tile-filter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -329,44 +330,81 @@ function filterSampleFleetTrackRows(rows, filters = {}) {
   });
 }
 
+function sampleRowsForTrackPick(pick) {
+  const all = getSample().samplePositionTrackRows();
+  return all.filter(
+    (r) =>
+      String(r.track_kind) === pick.kind &&
+      normalizeTrackMmsi(r.mmsi) === normalizeTrackMmsi(pick.mmsi)
+  );
+}
+
 /** Time-ordered positions for route map (AIS + DEU + RUS). */
 export async function getPositionTracks(opts = {}) {
   const hours = Math.min(72, Math.max(1, Number(opts.hours) || 24));
-  const includeAis = opts.ais !== false;
-  const includeGerman = opts.german !== false;
-  const includeRussian = opts.russian !== false;
+  const trackPicks = Array.isArray(opts.trackPicks) ? opts.trackPicks : [];
   const filterArgs = { hours, ...normalizeAisFilterObject(opts) };
 
   const jobs = [];
-  if (includeAis) {
-    jobs.push(
-      runQueryOrSample(buildAisTrackSql(filterArgs), () =>
-        filterSampleFleetTrackRows(
-          getSample().samplePositionTrackRows().filter((r) => r.track_kind === "ais"),
-          filterArgs
+
+  if (trackPicks.length > 0) {
+    for (const pick of trackPicks) {
+      const mmsi = normalizeTrackMmsi(pick.mmsi);
+      if (!mmsi) continue;
+      if (pick.kind === "ais") {
+        jobs.push(
+          runQueryOrSample(buildAisTrackSql({ ...filterArgs, aisMmsi: mmsi }), () =>
+            sampleRowsForTrackPick({ kind: "ais", mmsi })
+          )
+        );
+      } else if (pick.kind === "deu_fleet") {
+        jobs.push(
+          runQueryOrSample(buildGermanFleetTrackSql({ ...filterArgs, deuFleetMmsi: mmsi }), () =>
+            sampleRowsForTrackPick({ kind: "deu_fleet", mmsi })
+          )
+        );
+      } else if (pick.kind === "rus_fleet") {
+        jobs.push(
+          runQueryOrSample(buildRussianFleetTrackSql({ ...filterArgs, rusFleetMmsi: mmsi }), () =>
+            sampleRowsForTrackPick({ kind: "rus_fleet", mmsi })
+          )
+        );
+      }
+    }
+  } else {
+    const includeAis = opts.ais !== false;
+    const includeGerman = opts.german !== false;
+    const includeRussian = opts.russian !== false;
+    if (includeAis) {
+      jobs.push(
+        runQueryOrSample(buildAisTrackSql(filterArgs), () =>
+          filterSampleFleetTrackRows(
+            getSample().samplePositionTrackRows().filter((r) => r.track_kind === "ais"),
+            filterArgs
+          )
         )
-      )
-    );
-  }
-  if (includeGerman) {
-    jobs.push(
-      runQueryOrSample(buildGermanFleetTrackSql(filterArgs), () =>
-        filterSampleFleetTrackRows(
-          getSample().samplePositionTrackRows().filter((r) => r.track_kind === "deu_fleet"),
-          filterArgs
+      );
+    }
+    if (includeGerman) {
+      jobs.push(
+        runQueryOrSample(buildGermanFleetTrackSql(filterArgs), () =>
+          filterSampleFleetTrackRows(
+            getSample().samplePositionTrackRows().filter((r) => r.track_kind === "deu_fleet"),
+            filterArgs
+          )
         )
-      )
-    );
-  }
-  if (includeRussian) {
-    jobs.push(
-      runQueryOrSample(buildRussianFleetTrackSql(filterArgs), () =>
-        filterSampleFleetTrackRows(
-          getSample().samplePositionTrackRows().filter((r) => r.track_kind === "rus_fleet"),
-          filterArgs
+      );
+    }
+    if (includeRussian) {
+      jobs.push(
+        runQueryOrSample(buildRussianFleetTrackSql(filterArgs), () =>
+          filterSampleFleetTrackRows(
+            getSample().samplePositionTrackRows().filter((r) => r.track_kind === "rus_fleet"),
+            filterArgs
+          )
         )
-      )
-    );
+      );
+    }
   }
 
   const parts = await Promise.all(jobs);
@@ -388,6 +426,7 @@ export async function getPositionTracks(opts = {}) {
     fetchLimit: fetchLimits.length ? Math.max(...fetchLimits) : undefined,
     hours,
     filters: filterArgs,
+    trackPicks: trackPicks.length ? trackPicks : undefined,
   };
 }
 

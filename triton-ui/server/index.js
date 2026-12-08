@@ -35,6 +35,7 @@ import {
 } from "./impala.js";
 import { DATASET_STARTER_SQL } from "./queries.js";
 import { parseAisFiltersFromQuery } from "./ais-filters.js";
+import { parseTrackPicksFromQuery } from "./track-picks.js";
 import { fetchProximityAlertsLive } from "./proximity-alerts.js";
 import { demoMeta } from "./demo-fallback.js";
 import {
@@ -412,10 +413,12 @@ app.get("/api/fleet-positions", async (_req, res) => {
 
 app.get("/api/position-tracks", async (req, res) => {
   const q = req.query ?? {};
+  const trackPicks = parseTrackPicksFromQuery(q);
   res.json(
     await getPositionTracks({
       ...parseAisFiltersFromQuery(q),
       hours: q.hours,
+      trackPicks,
       ais: q.ais !== "0" && q.ais !== "false",
       german: q.german !== "0" && q.german !== "false",
       russian: q.russian !== "0" && q.russian !== "false",
