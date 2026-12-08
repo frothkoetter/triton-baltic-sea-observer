@@ -1,18 +1,38 @@
--- Ranger Row Level Filter — DEU release, row level <= 3
+-- Ranger Row Level Filter — clearance (role-based) + NATO / DEU release
 -- Table: iceberg.defense.lidar_simulation_metadata (service cm_trino)
 --
--- User needs Ranger roles, e.g. natoNationality.DEU + natoClearanceLevel.3
--- so ${{USER.natoNationality}} = DEU and ${{USER.natoClearanceLevel}} >= row level.
+-- Requires Ranger roles, e.g. natoNationality.NATO or natoNationality.DEU plus
+-- natoClearanceLevel.0 … natoClearanceLevel.4 (highest matching role sets the ceiling).
 --
--- Paste into Ranger UI → Row Level Filter (one line or formatted):
+-- Often combined with the MLS class guard from dcs_lidar_rls_policy.sql, e.g.:
+--   classification NOT IN (0, 6, 7, 8, 9)
+--   OR ( classification IN (0, 6, 7, 8, 9) AND ( <expression below> ) )
+--
+-- Paste into Ranger UI → Row Level Filter:
 
 row_classification_level IS NOT NULL
-AND row_classification_level <= 3
-AND row_classification_level <= COALESCE(CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1)
-AND contains(split(row_releasable_to, ','), '${{USER.natoNationality}}')
+AND row_classification_level <= (
+  CASE
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.4')}} THEN 4
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.3')}} THEN 3
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.2')}} THEN 2
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.1')}} THEN 1
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.0')}} THEN 0
+    ELSE -1
+  END
+)
+AND (
+  ${{IS_IN_ROLE('natoNationality.NATO')}}
+  OR (
+    ${{IS_IN_ROLE('natoNationality.DEU')}}
+    AND row_releasable_to IS NOT NULL
+    AND contains(transform(split(row_releasable_to, ','), x -> upper(trim(x))), 'DEU')
+  )
+)
 
--- DEU-only lab variant (hardcoded nation, ignore USER.natoNationality):
--- AND contains(split(row_releasable_to, ','), 'DEU')
-
--- Rows hidden: row_classification_level > 3, NULL level, REL without DEU (e.g. NATO,FIN only).
--- With your sample data (~row_level 0 + NATO,DEU and ~row_level 3 + NATO,DEU): ~40 rows total.
+-- Notes:
+-- • ELSE -1 denies rows when no clearance role is present (level IS NOT NULL still required).
+-- • NATO holders see any row that passes clearance; DEU holders need DEU in row_releasable_to
+--   (e.g. NATO,DEU from LidarSimulator), not merely USER.natoNationality.
+-- • SWE/POL personas: assign natoNationality.SWE/POL and extend the OR branch analogously,
+--   or use natoNationality.NATO for coalition-wide release.

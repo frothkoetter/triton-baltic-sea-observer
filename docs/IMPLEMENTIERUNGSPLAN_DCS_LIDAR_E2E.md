@@ -138,7 +138,8 @@ Nach dem ALTER: **Neu-Ingest** über NiFi (oder Backfill), damit `row_*` gefüll
 **Resource:** `iceberg.defense.lidar_simulation_metadata`  
 **Policy-Typ:** Row Level Filter (kein Tag-Modell für LiDAR-Pilot nötig)
 
-Vollständiger Ausdruck: `cdw-analyse/sql/dcs_lidar_rls_policy.sql`
+Vollständiger Ausdruck (USER-Attribute): `cdw-analyse/sql/dcs_lidar_rls_policy.sql`  
+Alternative Clearance + NATO/DEU-Release (`IS_IN_ROLE`): `cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql`
 
 ```sql
 classification NOT IN (0, 6, 7, 8, 9)
@@ -153,6 +154,8 @@ OR (
   )
 )
 ```
+
+**`IS_IN_ROLE`-Variante** (innerer MLS-Block; Details in CDP-Doku [`DCS_RANGER_USER_ROLES_CDP.md`](./DCS_RANGER_USER_ROLES_CDP.md) §2.4): `dcs_lidar_rlf_deu_release.sql`.
 
 **Format `row_releasable_to`:** Immer **`NATO,<Land>`** — Koalitions-Analysten mit Clearance ≥ 3 treffen über das `NATO`-Token; das Land ist der **nächste nicht-russische** Hafen-Trigraph aus dem Simulator (`lidar_dcs_attributes.py`, `RUS`-Seeds werden übersprungen).
 
