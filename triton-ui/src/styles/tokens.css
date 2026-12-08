@@ -1333,6 +1333,55 @@ body.lagebild-map-fs-active {
   line-height: 1.45;
 }
 
+.route-track-active-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.route-track-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  border-radius: 4px;
+}
+
+.route-track-active-chip-remove {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.route-track-active-chip-remove:hover {
+  color: var(--text-primary);
+}
+
+.map-route-pick-hint {
+  color: var(--accent-amber, #ffb020);
+  font-size: 11px;
+}
+
+.route-vessel-clickable {
+  cursor: pointer;
+}
+
+.map-wrap--route-pick .app6-leaflet-divicon {
+  cursor: pointer;
+}
+
+.leaflet-interactive.route-vessel-clickable {
+  cursor: pointer;
+}
+
 .route-track-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

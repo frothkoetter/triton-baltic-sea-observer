@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from "react";
+import L from "leaflet";
 import { CircleMarker, MapContainer, Polygon, Polyline, Tooltip } from "react-leaflet";
 import type { AisRow } from "../pages/Lagebild";
 import {
@@ -18,6 +19,8 @@ import { App6SymbologyLegend } from "./App6SymbologyLegend";
 import { resolveUnitClassSidc, sidcForAisShip } from "../lib/app6-milsymbol";
 import { App6SurfaceMarker } from "./App6SurfaceMarker";
 import type { LidarScan } from "../lib/lidar";
+import type { TrackKind } from "../lib/position-tracks";
+import { positionTrackId } from "../lib/position-tracks";
 import { lidarMarkerColor, scanKey } from "../lib/lidar";
 import { LidarScanTooltip } from "./LidarScanTooltip";
 
@@ -112,6 +115,9 @@ type Props = {
   lidarScans?: LidarScan[];
   showLidar?: boolean;
   onLidarScanClick?: (scan: LidarScan) => void;
+  /** Up to two route-bearing objects (AIS, Blue, Red) — opens 24h track panel. */
+  onRouteVesselClick?: (pick: { kind: TrackKind; mmsi: string; label: string }) => void;
+  routeTrackHighlightIds?: ReadonlySet<string>;
   /** APP-6-inspired surface frames for fleets & AIS (training). */
   useApp6VesselSymbols?: boolean;
   /** Compact bottom-right map legend (Lagebild); when set, infra legend is merged here. */
@@ -139,10 +145,24 @@ export function TacticalMap({
   lidarScans = [],
   showLidar = false,
   onLidarScanClick,
+  onRouteVesselClick,
+  routeTrackHighlightIds,
   useApp6VesselSymbols = true,
   lagebildLegendLayers,
 }: Props) {
   const center: [number, number] = [55.5, 17.5];
+  const routePickable = Boolean(onRouteVesselClick);
+
+  function routeClickHandlers(kind: TrackKind, mmsi: string, label: string): L.LeafletEventHandlerFnMap | undefined {
+    if (!onRouteVesselClick) return undefined;
+    return {
+      click: () => onRouteVesselClick({ kind, mmsi: String(mmsi), label }),
+    };
+  }
+
+  function routeSelected(kind: TrackKind, mmsi: string): boolean {
+    return routeTrackHighlightIds?.has(positionTrackId(kind, mmsi)) ?? false;
+  }
 
   const areaPolygons = useMemo(() => {
     return areas.map((a) => ({
@@ -160,7 +180,7 @@ export function TacticalMap({
   const wxSummary = weatherMap?.theater_summary;
 
   return (
-    <div className="map-wrap">
+    <div className={`map-wrap${routePickable ? " map-wrap--route-pick" : ""}`}>
       {showWeatherMap && wxSummary ? (
         <div className="map-weather-legend" role="status">
           DWD ICON · Ø Wolken {wxSummary.cloud_cover_mean_pct?.toFixed(0) ?? "—"}% · Wind p90{" "}
@@ -259,16 +279,19 @@ export function TacticalMap({
 
         {germanFleet.map((u) => {
           const deSidc = resolveUnitClassSidc(u.unit_class, "friend");
+          const deLabel = u.unit_name ?? String(u.mmsi);
+          const deHighlighted = routeSelected("deu_fleet", u.mmsi);
           return useApp6VesselSymbols ? (
             <App6SurfaceMarker
               key={`de-${u.mmsi}-${u.event_timestamp}`}
               position={[u.latitude, u.longitude]}
               affiliation="friend"
               course={u.course}
-              size={36}
+              size={deHighlighted ? 40 : 36}
               sidc={deSidc.sidc}
               symbolType={deSidc.symbol_type}
-              uniqueDesignation={u.unit_name ?? String(u.mmsi)}
+              uniqueDesignation={deLabel}
+              eventHandlers={routeClickHandlers("deu_fleet", u.mmsi, deLabel)}
               tooltip={
                 <span className="mono">
                   <strong>APP-6 · Blue · {u.unit_name ?? u.mmsi}</strong>
@@ -280,6 +303,12 @@ export function TacticalMap({
                   {deSidc.symbol_type ? ` · ${deSidc.symbol_type}` : ""}
                   <br />
                   SOG {Number(u.speed ?? 0).toFixed(1)} kn
+                  {routePickable ? (
+                    <>
+                      <br />
+                      <span className="map-route-pick-hint">Klick — 24h-Route (max. 2)</span>
+                    </>
+                  ) : null}
                 </span>
               }
             />
@@ -287,17 +316,19 @@ export function TacticalMap({
             <CircleMarker
               key={`de-${u.mmsi}-${u.event_timestamp}`}
               center={[u.latitude, u.longitude]}
-              radius={10}
+              radius={deHighlighted ? 12 : 10}
               pathOptions={{
-                color: "#0D47A1",
+                color: deHighlighted ? "#FFD54F" : "#0D47A1",
                 fillColor: "#42A5F5",
                 fillOpacity: 0.9,
-                weight: 2,
+                weight: deHighlighted ? 3 : 2,
+                className: routePickable ? "route-vessel-clickable" : undefined,
               }}
+              eventHandlers={routeClickHandlers("deu_fleet", u.mmsi, deLabel)}
             >
               <Tooltip>
                 <span className="mono">
-                  <strong>Blue · {u.unit_name ?? u.mmsi}</strong>
+                  <strong>Blue · {deLabel}</strong>
                   <br />
                   {u.unit_class}
                   {u.operational_status ? ` · ${u.operational_status}` : ""}
@@ -310,16 +341,19 @@ export function TacticalMap({
         })}
         {russianFleet.map((u) => {
           const ruSidc = resolveUnitClassSidc(u.unit_class, "hostile");
+          const ruLabel = u.unit_name ?? String(u.mmsi);
+          const ruHighlighted = routeSelected("rus_fleet", u.mmsi);
           return useApp6VesselSymbols ? (
             <App6SurfaceMarker
               key={`ru-${u.mmsi}-${u.event_timestamp}`}
               position={[u.latitude, u.longitude]}
               affiliation="hostile"
               course={u.course}
-              size={36}
+              size={ruHighlighted ? 40 : 36}
               sidc={ruSidc.sidc}
               symbolType={ruSidc.symbol_type}
-              uniqueDesignation={u.unit_name ?? String(u.mmsi)}
+              uniqueDesignation={ruLabel}
+              eventHandlers={routeClickHandlers("rus_fleet", u.mmsi, ruLabel)}
               tooltip={
                 <span className="mono">
                   <strong>APP-6 · Red · {u.unit_name ?? u.mmsi}</strong>
@@ -331,6 +365,12 @@ export function TacticalMap({
                   {ruSidc.symbol_type ? ` · ${ruSidc.symbol_type}` : ""}
                   <br />
                   SOG {Number(u.speed ?? 0).toFixed(1)} kn
+                  {routePickable ? (
+                    <>
+                      <br />
+                      <span className="map-route-pick-hint">Klick — 24h-Route (max. 2)</span>
+                    </>
+                  ) : null}
                 </span>
               }
             />
@@ -338,17 +378,19 @@ export function TacticalMap({
             <CircleMarker
               key={`ru-${u.mmsi}-${u.event_timestamp}`}
               center={[u.latitude, u.longitude]}
-              radius={10}
+              radius={ruHighlighted ? 12 : 10}
               pathOptions={{
-                color: "#4A148C",
+                color: ruHighlighted ? "#FFD54F" : "#4A148C",
                 fillColor: "#AB47BC",
                 fillOpacity: 0.92,
-                weight: 2,
+                weight: ruHighlighted ? 3 : 2,
+                className: routePickable ? "route-vessel-clickable" : undefined,
               }}
+              eventHandlers={routeClickHandlers("rus_fleet", u.mmsi, ruLabel)}
             >
               <Tooltip>
                 <span className="mono">
-                  <strong>Red · {u.unit_name ?? u.mmsi}</strong>
+                  <strong>Red · {ruLabel}</strong>
                   <br />
                   {u.unit_class}
                   {u.home_base ? ` · ${u.home_base}` : ""}
@@ -361,7 +403,10 @@ export function TacticalMap({
         })}
         {ships.map((s) => {
           const aff = aisAffiliation(s, showSanctions);
+          const aisLabel = s.ship_name ?? String(s.mmsi);
+          const aisHighlighted = routeSelected("ais", s.mmsi);
           const size = aff === "hostile" ? 24 : 20;
+          const sizePick = aisHighlighted ? size + 4 : size;
           if (useApp6VesselSymbols) {
             const sidc = sidcForAisShip(s, showSanctions);
             return (
@@ -370,16 +415,23 @@ export function TacticalMap({
                 position={[s.latitude, s.longitude]}
                 affiliation={aff}
                 course={s.course}
-                size={size}
+                size={sizePick}
                 sidc={sidc}
-                uniqueDesignation={s.ship_name ?? String(s.mmsi)}
+                uniqueDesignation={aisLabel}
+                eventHandlers={routeClickHandlers("ais", s.mmsi, aisLabel)}
                 tooltip={
                   <span className="mono">
-                    {s.ship_name ?? s.mmsi}
+                    {aisLabel}
                     <br />
                     {s.vessel_type} · {s.flag}
                     <br />
                     <span className="text-muted">APP-6 · {aff} · {sidc}</span>
+                    {routePickable ? (
+                      <>
+                        <br />
+                        <span className="map-route-pick-hint">Klick — 24h-Route (max. 2)</span>
+                      </>
+                    ) : null}
                   </span>
                 }
               />
@@ -391,8 +443,15 @@ export function TacticalMap({
             <CircleMarker
               key={`${s.mmsi}-${s.event_timestamp}`}
               center={[s.latitude, s.longitude]}
-              radius={hostile ? 7 : 5}
-              pathOptions={{ color, fillColor: color, fillOpacity: 0.85, weight: 1 }}
+              radius={hostile ? (aisHighlighted ? 9 : 7) : aisHighlighted ? 7 : 5}
+              pathOptions={{
+                color: aisHighlighted ? "#FFD54F" : color,
+                fillColor: color,
+                fillOpacity: 0.85,
+                weight: aisHighlighted ? 2 : 1,
+                className: routePickable ? "route-vessel-clickable" : undefined,
+              }}
+              eventHandlers={routeClickHandlers("ais", s.mmsi, aisLabel)}
             >
               <Tooltip>
                 <span className="mono">

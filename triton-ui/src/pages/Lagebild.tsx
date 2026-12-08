@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchJson, type NbaIncident } from "../api";
 import { RouteTrackTimeline } from "../components/RouteTrackTimeline";
 import {
@@ -23,7 +23,13 @@ import { fetchDataQualitySummary } from "../lib/data-quality-api";
 import { dqScoreClass, type DataQualitySummary } from "../lib/dq-score";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, TRACK_KIND_SHORT } from "../lib/fleet-labels";
 import type { LagebildLegendLayers } from "../lib/nato-app6";
-import { buildTracksQueryString, rowsToTracks, type PositionTrack } from "../lib/position-tracks";
+import {
+  buildTracksQueryString,
+  positionTrackId,
+  rowsToTracks,
+  type PositionTrack,
+  type TrackKind,
+} from "../lib/position-tracks";
 import type { WeatherMapData } from "../lib/nba-weather-map";
 import type { LidarScan } from "../lib/lidar";
 import { openLidarScanFromLagebild } from "../lib/lidar-nav";
@@ -51,6 +57,8 @@ type Kpis = {
 };
 
 type Props = { filters: LagebildFilters };
+
+const MAX_ROUTE_PICKS = 2;
 
 function normalizeFleet(row: Record<string, unknown>): FleetPosition | null {
   const lat = Number(row.latitude ?? row.Latitude);
@@ -131,7 +139,7 @@ export function LagebildPage({ filters }: Props) {
   const [lidarScans, setLidarScans] = useState<LidarScan[]>([]);
   const [lidarSource, setLidarSource] = useState("…");
   const [layers, setLayers] = useState({
-    ais: false,
+    ais: true,
     areas: false,
     infrastructure: false,
     sanctions: false,
@@ -139,11 +147,12 @@ export function LagebildPage({ filters }: Props) {
     germanFleet: true,
     russianFleet: true,
     nba: false,
-    routeTracks: false,
     weatherMap: false,
     lidar: false,
   });
+  const [routeTrackIds, setRouteTrackIds] = useState<string[]>([]);
   const [mapFullscreen, setMapFullscreen] = useState(false);
+  const routePanelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!mapFullscreen) return;
@@ -258,8 +267,10 @@ export function LagebildPage({ filters }: Props) {
     })();
   }, []);
 
+  const routeTrackHighlightIds = useMemo(() => new Set(routeTrackIds), [routeTrackIds]);
+
   useEffect(() => {
-    if (!layers.routeTracks) {
+    if (routeTrackIds.length === 0) {
       setTracks([]);
       return;
     }
@@ -269,9 +280,9 @@ export function LagebildPage({ filters }: Props) {
       const qs = buildTracksQueryString({
         ...filters,
         hours: 24,
-        ais: layers.ais,
-        german: layers.germanFleet,
-        russian: layers.russianFleet,
+        ais: true,
+        german: true,
+        russian: true,
       });
       const res = await fetchJson<{
         rows?: Record<string, unknown>[];
@@ -290,7 +301,33 @@ export function LagebildPage({ filters }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [filters, layers.routeTracks, layers.ais, layers.germanFleet, layers.russianFleet]);
+  }, [filters, routeTrackIds.length > 0]);
+
+  const onRouteVesselClick = useCallback(
+    (pick: { kind: TrackKind; mmsi: string; label: string }) => {
+      const id = positionTrackId(pick.kind, pick.mmsi);
+      const layerOk =
+        (pick.kind === "ais" && layers.ais) ||
+        (pick.kind === "deu_fleet" && layers.germanFleet) ||
+        (pick.kind === "rus_fleet" && layers.russianFleet);
+      if (!layerOk) return;
+
+      setRouteTrackIds((prev) => {
+        if (prev.includes(id)) return prev.filter((x) => x !== id);
+        if (prev.length >= MAX_ROUTE_PICKS) return [...prev.slice(1), id];
+        return [...prev, id];
+      });
+
+      requestAnimationFrame(() => {
+        routePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    },
+    [layers.ais, layers.germanFleet, layers.russianFleet]
+  );
+
+  const removeRouteTrack = useCallback((trackId: string) => {
+    setRouteTrackIds((prev) => prev.filter((id) => id !== trackId));
+  }, []);
 
   const filteredAis = useMemo(() => filterAisRows(ais, filters), [ais, filters]);
 
@@ -322,13 +359,6 @@ export function LagebildPage({ filters }: Props) {
       lidar: layers.lidar,
     };
   }, [layers]);
-
-  const trackLegend = useMemo(() => {
-    const aisN = tracks.filter((t) => t.kind === "ais").length;
-    const deN = tracks.filter((t) => t.kind === "deu_fleet").length;
-    const ruN = tracks.filter((t) => t.kind === "rus_fleet").length;
-    return { aisN, deN, ruN, total: tracks.length };
-  }, [tracks]);
 
   return (
     <div>
@@ -413,7 +443,6 @@ export function LagebildPage({ filters }: Props) {
             "germanFleet",
             "russianFleet",
             "outliers",
-            "routeTracks",
             "areas",
             "infrastructure",
             "nba",
@@ -436,9 +465,7 @@ export function LagebildPage({ filters }: Props) {
                   ? `${RED_FLEET_LABEL} (${filteredRussian.length})`
                   : key === "outliers"
                     ? `AIS Outliers (${filteredOutliers.length})`
-                    : key === "routeTracks"
-                      ? `Route tracks 24h (${trackLegend.total})`
-                      : key === "areas"
+                    : key === "areas"
                         ? `Restricted Areas (${areas.length})`
                         : key === "infrastructure"
                           ? `Pipelines & Cables (${ostseeInfra.length + ostseePipelines.length})`
@@ -493,41 +520,46 @@ export function LagebildPage({ filters }: Props) {
           lidarScans={lidarScans}
           showLidar={layers.lidar}
           onLidarScanClick={openLidarScanFromLagebild}
+          onRouteVesselClick={onRouteVesselClick}
+          routeTrackHighlightIds={routeTrackHighlightIds}
           lagebildLegendLayers={lagebildLegendLayers}
         />
+        <p className="lagebild-route-pick-hint panel-sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
+          Bis zu {MAX_ROUTE_PICKS} Objekte auf der Karte anklicken (AIS, {BLUE_FLEET_LABEL},{" "}
+          {RED_FLEET_LABEL}) — 24h-Route mit Zeitregler unten.
+        </p>
       </section>
 
-      <section className="panel" style={{ marginTop: 8 }}>
-        <h2 className="panel-title">
-          Routen · Zeitachse (24h) — AIS, {BLUE_FLEET_LABEL} &amp; {RED_FLEET_LABEL}
-        </h2>
+      <section ref={routePanelRef} className="panel lagebild-route-panel" style={{ marginTop: 8 }}>
+        <h2 className="panel-title">Routen · Zeitachse (24h)</h2>
         <p className="panel-sub" style={{ margin: "0 0 8px", fontSize: 12, color: "var(--text-muted)" }}>
-          {layers.routeTracks ? (
-            <>
-              {tracksLoading ? "Loading tracks…" : `${trackLegend.total} routes`}
-              {" · "}
-              AIS {trackLegend.aisN} · {TRACK_KIND_SHORT.deu_fleet} {trackLegend.deN} ·{" "}
-              {TRACK_KIND_SHORT.rus_fleet} {trackLegend.ruN}
-              {" · "}
-              source {trackSource}
-            </>
+          {routeTrackIds.length === 0 ? (
+            "Noch keine Auswahl — Objekt auf der Lagebild-Karte anklicken."
+          ) : tracksLoading ? (
+            "Routen werden geladen…"
           ) : (
-            "Enable “Route tracks 24h” to load histories from ais_events_ice, marine_vessel_status, rus_naval_fleet_positions."
+            <>
+              {routeTrackIds.length} ausgewählt · source {trackSource}
+            </>
           )}
         </p>
-        {layers.routeTracks && tracksTruncated && (
+        {routeTrackIds.length > 0 && tracksTruncated && (
           <p className="route-track-truncate-warn" role="status">
             Trino lieferte nur einen Teil der 24h-Punkte
             {tracksRowCount != null ? ` (${tracksRowCount.toLocaleString("de-DE")} Zeilen)` : ""}
             — die Brücke stoppt am SQL-
-            <code>LIMIT</code> bzw. <code>TRINO_MAX_ROWS</code>. Es können weniger Schiffe/Routen erscheinen
-            als in der Filter Rail gewählt. {RED_FLEET_LABEL}: ohne frische{" "}
-            <span className="mono">rus_naval_fleet_positions</span> (NiFi) bleibt die Anzahl 0.
+            <code>LIMIT</code> bzw. <code>TRINO_MAX_ROWS</code>.
           </p>
         )}
-        {layers.routeTracks && (
-          <RouteTrackTimeline tracks={tracks} loading={tracksLoading} truncated={tracksTruncated} />
-        )}
+        {routeTrackIds.length > 0 ? (
+          <RouteTrackTimeline
+            tracks={tracks}
+            selectedIds={routeTrackIds}
+            loading={tracksLoading}
+            truncated={tracksTruncated}
+            onRemoveTrack={removeRouteTrack}
+          />
+        ) : null}
       </section>
     </div>
   );
