@@ -9,6 +9,7 @@ import { LagebildPage } from "./pages/Lagebild";
 import { NbaHitlPage } from "./pages/NbaHitl";
 import { DataSemanticChatPage } from "./pages/DataSemanticChat";
 import { LidarPage } from "./pages/Lidar";
+import { DcsDiagnosticsPage } from "./pages/DcsDiagnostics";
 import { DcsIdentityPage } from "./pages/DcsIdentity";
 import { DasCablePage } from "./pages/DasCable";
 import { SitrepPage } from "./pages/Sitrep";
@@ -16,7 +17,7 @@ import { SocmintPage } from "./pages/Socmint";
 import { introAlreadySeen, TritonIntroSplash } from "./components/TritonIntroSplash";
 import { DataQualityScore } from "./components/DataQualityScore";
 import type { DataQualitySummary } from "./lib/dq-score";
-import { zoneFromLocationHash, type AppZone } from "./lib/app-routing";
+import { dcsSubviewFromLocationHash, zoneFromLocationHash, type AppZone } from "./lib/app-routing";
 import type { DcsUserContext } from "./lib/dcs-user-context";
 
 type Zone = AppZone;
@@ -60,9 +61,13 @@ function isLiveFeed(source: string | undefined) {
 export default function App() {
   const [showIntro, setShowIntro] = useState(() => !introAlreadySeen());
   const [zone, setZone] = useState<Zone>(() => zoneFromHash());
+  const [dcsSubview, setDcsSubview] = useState(() => dcsSubviewFromLocationHash(window.location.hash));
 
   useEffect(() => {
-    const onHash = () => setZone(zoneFromHash());
+    const onHash = () => {
+      setZone(zoneFromHash());
+      setDcsSubview(dcsSubviewFromLocationHash(window.location.hash));
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -227,7 +232,11 @@ export default function App() {
           {zone === "sitrep" && <SitrepPage />}
           {zone === "agents" && <DataSemanticChatPage />}
           {zone === "nba" && <NbaHitlPage />}
-          {zone === "dcs" && <DcsIdentityPage />}
+          {zone === "dcs" && dcsSubview === "diagnostik" ? (
+            <DcsDiagnosticsPage />
+          ) : zone === "dcs" ? (
+            <DcsIdentityPage />
+          ) : null}
         </main>
       </div>
 

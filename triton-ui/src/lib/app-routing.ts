@@ -38,8 +38,16 @@ export function zoneFromLocationHash(rawHash: string): AppZone {
   if (h === "sitrep") return "sitrep";
   if (h === "agents") return "agents";
   if (h === "nba") return "nba";
-  if (h === "dcs") return "dcs";
+  if (h === "dcs" || h.startsWith("dcs/")) return "dcs";
   return "lagebild";
+}
+
+export type DcsSubview = "main" | "diagnostik";
+
+export function dcsSubviewFromLocationHash(rawHash: string): DcsSubview {
+  const h = rawHash.replace(/^#/, "");
+  if (h === "dcs/diagnostik" || h.startsWith("dcs/diagnostik/")) return "diagnostik";
+  return "main";
 }
 
 /** Analysen tab from `#analysen/<tab>` (null if hash is only `#analysen`). */

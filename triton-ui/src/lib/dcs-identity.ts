@@ -13,7 +13,7 @@ export type DcsIdentityLayer = {
   troubleshooting?: string;
 };
 
-export const DCS_IDENTITY_STACK_REVISION = "2025-12-08-dcs-v4";
+export const DCS_IDENTITY_STACK_REVISION = "2025-12-08-dcs-v5";
 
 export type DcsIdentityResponse = {
   ok?: boolean;

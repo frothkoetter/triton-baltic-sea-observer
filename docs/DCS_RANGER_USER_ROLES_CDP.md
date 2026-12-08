@@ -181,7 +181,8 @@ HTTP:
 ### 4.4 Anzeige in der UI
 
 - **Header:** Badge `DCS DEU · Clr 3 · GEHEIM` (Klick → `#dcs` Info-Screen)
-- **Seite `#dcs`:** Meine DCS-Rollen & Security Context (Ranger-API, Bindings-Vergleich)
+- **Seite `#dcs`:** Meine DCS-Rollen (wirksame Nation/Clearance)
+- **Seite `#dcs/diagnostik`:** Schichten-Vergleich Ranger / Bindings / Env, API-Status
 - **Footer:** Trino-User + Ranger-Rollen (kurz)
 - **LiDAR-Seite:** Hinweis, welche MLS-Zeilen für diese Identität erwartet werden
 
