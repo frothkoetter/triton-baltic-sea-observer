@@ -143,10 +143,10 @@ Vollständiger Ausdruck: `cdw-analyse/sql/dcs_lidar_rls_policy.sql`
 ```sql
 classification NOT IN (0, 6, 7, 8, 9)
 OR (
-  classification IN (0, 6, 7, 8, 9)
+  row_classification_level IS NOT NULL
+  AND row_classification_level <= 3
   AND row_classification_level <= COALESCE(
     CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1)
-  AND row_classification_level IS NOT NULL
   AND (
     contains(split(row_releasable_to, ','), '${{USER.natoNationality}}')
     OR contains(split(row_releasable_to, ','), 'NATO')
@@ -154,7 +154,9 @@ OR (
 )
 ```
 
-**Format `row_releasable_to`:** Immer **`NATO,<Land>`** — Koalitions-Analysten mit Clearance ≥ 3 treffen über das `NATO`-Token; das Land ist der nearest-coast-Trigraph aus dem Simulator (`format_row_releasable_to` in `lidar_dcs_attributes.py`).
+**Lab-Variante (nur Trino-Smoke, ohne USER-Attribute):** `row_classification_level IS NOT NULL AND row_classification_level <= 3 AND contains(split(row_releasable_to, ','), 'DEU')` — siehe `cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql`.
+
+**Format `row_releasable_to`:** Immer **`NATO,<Land>`** — Koalitions-Analysten mit Clearance ≥ 3 treffen über das `NATO`-Token **oder** über `${{USER.natoNationality}}` auf `<Land>`; Ingest-Regel: `format_row_releasable_to` in `lidar_dcs_attributes.py`.
 
 ---
 

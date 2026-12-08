@@ -38,6 +38,7 @@
   "rowLevelFilter": {
     "service": "cm_trino",
     "resource": "iceberg.defense.lidar_simulation_metadata",
-    "expressionFile": "cdw-analyse/sql/dcs_lidar_rls_policy.sql"
+    "expressionFile": "cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql",
+    "notes": "NATO coalition: OR contains(split(row_releasable_to, ','), 'NATO') — SWE/POL analysts see NATO,<their nation> rows at clearance >= row level, level <= 3."
   }
 }

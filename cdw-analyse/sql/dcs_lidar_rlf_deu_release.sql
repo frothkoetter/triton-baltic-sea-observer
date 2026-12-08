@@ -1,18 +1,31 @@
--- Ranger Row Level Filter — DEU release, row level <= 3
+-- Ranger Row Level Filter — DEU / NATO coalition release, row level <= 3
 -- Table: iceberg.defense.lidar_simulation_metadata (service cm_trino)
 --
--- User needs Ranger roles, e.g. natoNationality.DEU + natoClearanceLevel.3
--- so ${{USER.natoNationality}} = DEU and ${{USER.natoClearanceLevel}} >= row level.
+-- Prerequisites (Ranger Role Retriever → USER.*):
+--   natoNationality.DEU (or SWE/POL, …)  → ${{USER.natoNationality}}
+--   natoClearanceLevel.3                   → ${{USER.natoClearanceLevel}} >= row level
 --
--- Paste into Ranger UI → Row Level Filter (one line or formatted):
+-- Lab-proven base (hardcoded DEU, ~40 rows when ingest uses NATO,DEU + level 0/3):
+--   row_classification_level IS NOT NULL
+--   AND row_classification_level <= 3
+--   AND contains(split(row_releasable_to, ','), 'DEU')
+--
+-- Production expansion: same level/REL rules + user clearance + NATO coalition token
+-- in row_releasable_to (always NATO,<TRIGR> at ingest). Civilian LAS classes (1–5,10,11)
+-- stay visible via the first OR branch.
 
-row_classification_level IS NOT NULL
-AND row_classification_level <= 3
-AND row_classification_level <= COALESCE(CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1)
-AND contains(split(row_releasable_to, ','), '${{USER.natoNationality}}')
+classification NOT IN (0, 6, 7, 8, 9)
+OR (
+  row_classification_level IS NOT NULL
+  AND row_classification_level <= 3
+  AND row_classification_level <= COALESCE(CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1)
+  AND (
+    contains(split(row_releasable_to, ','), '${{USER.natoNationality}}')
+    OR contains(split(row_releasable_to, ','), 'NATO')
+  )
+)
 
--- DEU-only lab variant (hardcoded nation, ignore USER.natoNationality):
--- AND contains(split(row_releasable_to, ','), 'DEU')
+-- Ranger UI: paste as one line if required:
+-- classification NOT IN (0, 6, 7, 8, 9) OR (row_classification_level IS NOT NULL AND row_classification_level <= 3 AND row_classification_level <= COALESCE(CAST(NULLIF('${{USER.natoClearanceLevel}}', '') AS INT), -1) AND (contains(split(row_releasable_to, ','), '${{USER.natoNationality}}') OR contains(split(row_releasable_to, ','), 'NATO')))
 
--- Rows hidden: row_classification_level > 3, NULL level, REL without DEU (e.g. NATO,FIN only).
--- With your sample data (~row_level 0 + NATO,DEU and ~row_level 3 + NATO,DEU): ~40 rows total.
+-- Rows hidden: row_level NULL or > 3, clearance below row level, REL without user nation and without NATO.
