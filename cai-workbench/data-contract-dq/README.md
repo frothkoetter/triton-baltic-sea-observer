@@ -41,6 +41,8 @@ Runs **after** Trino batch (`TRINO_JOB=outliers`) and **before** UC1 (`:00`) / U
 
 Edit JSON and re-run; Atlas registration remains optional via [data-contract-mcp-server](https://github.com/frothkoetter/data-contract-mcp-server).
 
+**DCS Atlas Step 1 (Flotten-Tags):** contract + MCP chat opener — [`cdw-analyse/data-contract/mcp/chats/01-atlas-tags-fleet-positions.md`](../../cdw-analyse/data-contract/mcp/chats/01-atlas-tags-fleet-positions.md) · [`docs/DCS_DATA_CONTRACT_MCP.md`](../../docs/DCS_DATA_CONTRACT_MCP.md).
+
 ## Local smoke
 
 ```bash

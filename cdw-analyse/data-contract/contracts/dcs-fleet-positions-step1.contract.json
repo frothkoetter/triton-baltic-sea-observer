@@ -1,0 +1,69 @@
+{
+  "contract_id": "triton-dcs-fleet-positions-atlas-step1",
+  "version": "1.0.0",
+  "profile": "dcs-fleet-atlas",
+  "data_product": "dp-fleet-positions-dcs",
+  "description": "Step 1 — Atlas column tags on DEU/RUS fleet position tables (Voraussetzung für cm_tag Masking + spätere row_* RLS, IMPLEMENTIERUNGSPLAN_DCS_ATLAS_RANGER §4.1–4.3).",
+  "schema_objects": [
+    {
+      "name": "marine_vessel_status",
+      "physical_name": "iceberg.defense.marine_vessel_status",
+      "atlas_qualified_name_hint": "defense.marine_vessel_status@cm",
+      "table_tags_default": {
+        "NATO_CLASSIFICATION": { "classificationLevel": 3 },
+        "NATO_RELEASABILITY": { "releasableTo": "NATO,DEU" }
+      },
+      "column_group_fleet_position": [
+        "MMSI",
+        "Event_Timestamp",
+        "Latitude",
+        "Longitude",
+        "Speed",
+        "Course"
+      ]
+    },
+    {
+      "name": "rus_naval_fleet_positions",
+      "physical_name": "iceberg.defense.rus_naval_fleet_positions",
+      "atlas_qualified_name_hint": "defense.rus_naval_fleet_positions@cm",
+      "table_tags_default": {
+        "NATO_CLASSIFICATION": { "classificationLevel": 3 },
+        "NATO_RELEASABILITY": { "releasableTo": "NATO,DEU" }
+      },
+      "column_group_fleet_position": [
+        "mmsi",
+        "event_timestamp",
+        "latitude",
+        "longitude",
+        "speed",
+        "course"
+      ]
+    }
+  ],
+  "atlas_step1": {
+    "prerequisite": "NATO_CLASSIFICATION, NATO_RELEASABILITY, NATO_MISSION, NATO_DATA_QUALITY typedefs on SDX (NATO-DCS §4.1). TRITON_GEO_DEDUCTION per typedef_triton_geo_deduction.json.",
+    "column_entity_tags": [
+      {
+        "typeName": "NATO_CLASSIFICATION",
+        "attributes": { "classificationLevel": 3 },
+        "note": "NS/GEHEIM Übung — tabellenweise ggf. 2 für NC-Szenarien"
+      },
+      {
+        "typeName": "NATO_RELEASABILITY",
+        "attributes": { "releasableTo": "NATO,DEU" },
+        "note": "Wie LiDAR-Ingest: immer NATO + Nation"
+      },
+      {
+        "typeName": "TRITON_GEO_DEDUCTION",
+        "attributes": {
+          "coordinateGroup": "fleet_position",
+          "precisionPolicy": "graded_by_clearance"
+        }
+      }
+    ],
+    "anti_triangulation": "Dieselben drei Tag-Typen auf alle Spalten der Column-Group — nicht nur latitude/longitude maskieren.",
+    "row_level_later": "Zeilenweise später row_classification_level / row_releasable_to (§4.2); Masking kann Row + Tag High-Water-Mark kombinieren.",
+    "tag_sync": "Nach Atlas classify: TagSync → Ranger cm_tag (Step 2 — separate Ranger-MCP-Chat)."
+  },
+  "quality": []
+}

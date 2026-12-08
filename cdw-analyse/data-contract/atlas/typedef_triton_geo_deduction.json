@@ -1,0 +1,27 @@
+{
+  "description": "Optional Atlas typedef payload for TRITON_GEO_DEDUCTION (apply via data-contract-mcp-server or Atlas UI before column tagging).",
+  "classificationDefs": [
+    {
+      "name": "TRITON_GEO_DEDUCTION",
+      "description": "Triton fleet/geo inference protection — column groups for Ranger cm_tag masking (NATO-DCS §4.3).",
+      "attributeDefs": [
+        {
+          "name": "coordinateGroup",
+          "typeName": "string",
+          "isOptional": false,
+          "cardinality": "SINGLE",
+          "valuesMinCount": 0,
+          "valuesMaxCount": 1
+        },
+        {
+          "name": "precisionPolicy",
+          "typeName": "string",
+          "isOptional": false,
+          "cardinality": "SINGLE",
+          "valuesMinCount": 0,
+          "valuesMaxCount": 1
+        }
+      ]
+    }
+  ]
+}
