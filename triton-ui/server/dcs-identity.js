@@ -7,7 +7,7 @@ import {
 import { clearanceLabel, effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
 
 /** Bump when #dcs identity behaviour changes — shown in API for CML deploy checks. */
-export const DCS_IDENTITY_STACK_REVISION = "2025-12-08-dcs-v4";
+export const DCS_IDENTITY_STACK_REVISION = "2025-12-08-dcs-v5";
 
 const CACHE_TTL_MS = Number(process.env.DCS_IDENTITY_CACHE_MS || 60_000);
 let cached = null;
