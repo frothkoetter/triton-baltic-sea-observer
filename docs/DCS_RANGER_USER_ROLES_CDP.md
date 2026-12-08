@@ -56,11 +56,11 @@ Ranger **≥ 2.8** mit **Role Retriever** (`RangerMultiSourceUserStoreRetriever`
 
 | Ranger-Rollenname | Custom User Attribute (Key → Value) |
 | :---- | :---- |
+| `natoNationality.NATO` | `natoNationality` → `NATO` (Koalition / breites REL) |
 | `natoNationality.DEU` | `natoNationality` → `DEU` |
 | `natoNationality.SWE` | `natoNationality` → `SWE` |
 | `natoNationality.POL` | `natoNationality` → `POL` |
-| `natoClearanceLevel.2` | `natoClearanceLevel` → `2` |
-| `natoClearanceLevel.3` | `natoClearanceLevel` → `3` |
+| `natoClearanceLevel.0` … `natoClearanceLevel.4` | `natoClearanceLevel` → `0` … `4` (Lab üblich: `.2` NC, `.3` GEHEIM; für `${{IS_IN_ROLE('natoClearanceLevel.*')}}` in RLF) |
 
 3. **Settings** → **User Sync** / **Role Assignment**: sicherstellen, dass der **Trino**-Service den Role Retriever nutzt (CDP-Dokumentation zum Data Hub Ranger-Plugin; bei Standard-CDP-Images oft vorkonfiguriert).
 
@@ -84,8 +84,32 @@ Ohne Multi-Source-Retriever: Attribute stattdessen über **UserSync LDAP** (`ran
 
 1. **Service Manager** → **cm_trino** → **iceberg** → **defense** → Tabelle **`lidar_simulation_metadata`**.
 2. **Create Policy** → Typ **Row Level Filter** (nicht nur Tabelle-Allow).
-3. Expression aus [`cdw-analyse/sql/dcs_lidar_rls_policy.sql`](../cdw-analyse/sql/dcs_lidar_rls_policy.sql) einfügen (Platzhalter `${{USER.natoNationality}}`, `${{USER.natoClearanceLevel}}`).
-4. Policy den Analysten-Gruppen / Nutzern zuweisen, die Trino nutzen.
+3. **MLS-Klassen + Freigabe (empfohlen):** Vollausdruck in [`cdw-analyse/sql/dcs_lidar_rls_policy.sql`](../cdw-analyse/sql/dcs_lidar_rls_policy.sql) — zivile LAS-Klassen (1–5, 10, 11) immer sichtbar; geschützte Klassen `0,6–9` nur bei Clearance und `row_releasable_to` (Platzhalter `${{USER.natoNationality}}`, `${{USER.natoClearanceLevel}}`).
+4. **Variante Clearance + NATO/DEU-Release (`IS_IN_ROLE`):** Für Policies, die Clearance aus **Ranger-Rollen** statt `${{USER.*}}` ableiten und NATO- vs. DEU-REL trennen — Ausdruck in [`cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql`](../cdw-analyse/sql/dcs_lidar_rlf_deu_release.sql). In der Ranger-UI einfügen (ggf. als innerer Teil nach `classification IN (0, 6, 7, 8, 9) AND …` aus Schritt 3):
+
+```sql
+row_classification_level IS NOT NULL
+AND row_classification_level <= (
+  CASE
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.4')}} THEN 4
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.3')}} THEN 3
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.2')}} THEN 2
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.1')}} THEN 1
+    WHEN ${{IS_IN_ROLE('natoClearanceLevel.0')}} THEN 0
+    ELSE -1
+  END
+)
+AND (
+  ${{IS_IN_ROLE('natoNationality.NATO')}}
+  OR (
+    ${{IS_IN_ROLE('natoNationality.DEU')}}
+    AND row_releasable_to IS NOT NULL
+    AND contains(transform(split(row_releasable_to, ','), x -> upper(trim(x))), 'DEU')
+  )
+)
+```
+
+5. Policy den Analysten-Gruppen / Nutzern zuweisen, die Trino nutzen.
 
 ### 2.5 Abnahme in Trino (nach UI-Zuweisung)
 
