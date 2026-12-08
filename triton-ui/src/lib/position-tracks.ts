@@ -1,3 +1,5 @@
+export const MAX_LAGEBILD_ROUTE_PICKS = 5;
+
 export type TrackKind = "ais" | "deu_fleet" | "rus_fleet";
 
 export type TrackPoint = {

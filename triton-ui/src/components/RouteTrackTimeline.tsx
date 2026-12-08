@@ -6,7 +6,7 @@ import { RouteTrackMap } from "./RouteTrackMap";
 
 type Props = {
   tracks: PositionTrack[];
-  /** Track ids to draw (max 2); order preserved for legend chips. */
+  /** Track ids to draw (up to 5 on Lagebild); order preserved for legend chips. */
   selectedIds: string[];
   loading?: boolean;
   truncated?: boolean;
