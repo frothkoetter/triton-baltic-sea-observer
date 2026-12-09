@@ -4,8 +4,9 @@ import type { KgVizEntity, KgVizModel } from "../lib/semantica-kg-graph";
 const EVIDENCE_TYPE_ORDER = ["OntologyClass", "SemanticEntity", "DatabaseTable"];
 const FULL_TYPE_ORDER = [
   "ExternalOntology",
-  "IncidentConcept",
   "JC3IEDMClass",
+  "KdmDefenseClass",
+  "IncidentConcept",
   "SemanticEntity",
   "TrinoTable",
   "RulebookRef",
@@ -19,7 +20,8 @@ const TYPE_LABELS: Record<string, string> = {
   TrinoTable: "Trino",
   RulebookRef: "Regelwerk",
   JC3IEDMClass: "JC3IEDM",
-  ExternalOntology: "Ontologie",
+  KdmDefenseClass: "KDM",
+  ExternalOntology: "DISO",
 };
 
 const MIN_ZOOM = 0.5;
