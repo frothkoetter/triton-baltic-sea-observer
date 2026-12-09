@@ -11,14 +11,20 @@ Ontology, knowledge graph, and business rules for [frothkoetter/semantica](https
 | `defense_business_rules.yaml` | `sql_agent_hints`, JOINs for ontology_mapper / sql_executor |
 | `nato_aap06_glossary.json` | NATO AAP-06 training glossary → `NATOGlossaryTerm` nodes + KDM `mapsToKdmClass` |
 | `nato_terminology_catalog.json` | NATOTerm / NSO metadata, AAP-15/39/42, STANAG-1059/2248/3680, AJP-01 domain terms |
+| `diso/information-exchange/JC3IEDM.owl` | DISO / JC3IEDM 3.0 (CC BY-NC 3.0) — see `diso/PROVENANCE.md` |
+| `build_jc3iedm_index.py` | Parse OWL → `data/jc3iedm_class_index.json` (~2930 classes) |
+| `jc3iedm_triton_bridge.yaml` | KDM ↔ JC3IEDM alignments for KG + TTYD |
 | `build_triton_defense_graph.py` | Regenerate KG after KDM/mapping edits |
 | `semantica_mcp_invoke.py` | CLI for Node bridge → `get_graph_summary` / `get_business_rules` |
 
 ## Regenerate graph
 
 ```bash
+python3 cdw-analyse/ontology/build_jc3iedm_index.py
 python3 cdw-analyse/ontology/build_triton_defense_graph.py
 ```
+
+JC3IEDM API (TTYD UI): `GET /api/agents/jc3iedm/summary`, `GET /api/agents/jc3iedm/classes?q=Maritime`
 
 ## Cursor / Claude MCP (local)
 

@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateReadOnlySql } from "./sql-validator.js";
+import { buildJc3iedmKgSlice } from "./agent-jc3iedm.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = process.env.TRITON_REPO_ROOT
@@ -413,6 +414,14 @@ export function buildSemanticaKgGraph() {
     semanticaBridge = readJson(SEMANTICA_SAMPLE);
   }
 
+  const jc3Slice = buildJc3iedmKgSlice();
+  for (const n of jc3Slice.nodes) {
+    nodes.push(n);
+  }
+  for (const e of jc3Slice.edges) {
+    edges.push(e);
+  }
+
   return {
     ok: true,
     graph: {
@@ -422,6 +431,12 @@ export function buildSemanticaKgGraph() {
       warehouse: mapping.warehouse,
       nodes,
       edges,
+      jc3iedm: {
+        class_count: jc3Slice.class_count,
+        bridge_node_count: jc3Slice.nodes.length,
+        bridge_edge_count: jc3Slice.edges.length,
+        source: "DISO Zenodo 10.5281/zenodo.20059506",
+      },
       mcp: {
         record_decision: "Semantica MCP — fields from semantica_record.json",
         kg_seed: "cai-workbench/next-best-action/data/baltic_ontology.json",

@@ -1944,6 +1944,17 @@ body.lagebild-map-fs-active {
   margin-bottom: 10px;
 }
 
+.dsc-jc3-search {
+  width: 100%;
+  margin: 6px 0 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: inherit;
+}
+
 .dsc-examples {
   display: flex;
   flex-wrap: wrap;

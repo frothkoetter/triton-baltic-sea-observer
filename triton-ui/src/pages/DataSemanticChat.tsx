@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchJson } from "../api";
 import { SpeechInputButton } from "../components/SpeechInputButton";
 import { TtydFullKgModal } from "../components/TtydFullKgModal";
+import { TtydJc3iedmBrowser } from "../components/TtydJc3iedmBrowser";
 import { TtydKnowledgeGraphPanel } from "../components/TtydKnowledgeGraphPanel";
 import type { KgVizEntity } from "../lib/semantica-kg-graph";
 import { TtydResultCharts } from "../components/TtydResultCharts";
@@ -171,6 +172,7 @@ export function DataSemanticChatPage() {
   const [error, setError] = useState("");
   const [showCrew, setShowCrew] = useState(false);
   const [kgCount, setKgCount] = useState({ nodes: 0, edges: 0 });
+  const [jc3Count, setJc3Count] = useState<number | null>(null);
   const [mcpReady, setMcpReady] = useState<boolean | null>(null);
   const [fullKgOpen, setFullKgOpen] = useState(false);
   const tailRef = useRef<HTMLDivElement | null>(null);
@@ -185,13 +187,14 @@ export function DataSemanticChatPage() {
     void (async () => {
       const ttyd = await fetchJson<{ golden_examples?: TtydExample[] }>("/api/agents/ttyd");
       setExamples(ttyd.golden_examples ?? []);
-      const kg = await fetchJson<{ graph?: { nodes?: unknown[]; edges?: unknown[] } }>(
-        "/api/agents/kg-graph"
-      );
+      const kg = await fetchJson<{
+        graph?: { nodes?: unknown[]; edges?: unknown[]; jc3iedm?: { class_count?: number } };
+      }>("/api/agents/kg-graph");
       setKgCount({
         nodes: kg.graph?.nodes?.length ?? 0,
         edges: kg.graph?.edges?.length ?? 0,
       });
+      setJc3Count(kg.graph?.jc3iedm?.class_count ?? null);
       const sem = await fetchJson<{ graph_ready_for_sql?: boolean; node_count?: number }>(
         "/api/agents/semantica/graph-summary"
       );
@@ -287,7 +290,8 @@ export function DataSemanticChatPage() {
             title="Vollständigen Knowledge Graph öffnen"
             onClick={() => setFullKgOpen(true)}
           >
-            KG: {kgCount.nodes} Knoten / {kgCount.edges} Kanten · Semantica:{" "}
+            KG: {kgCount.nodes} Knoten / {kgCount.edges} Kanten
+            {jc3Count != null ? ` · JC3IEDM: ${jc3Count.toLocaleString("de-DE")} Klassen` : ""} · Semantica:{" "}
             {mcpReady == null ? "…" : mcpReady ? "bereit" : "Snapshot"}
           </button>
           <button
@@ -369,6 +373,14 @@ export function DataSemanticChatPage() {
               </ul>
             </section>
           ) : null}
+          <TtydJc3iedmBrowser
+            onPickClass={(c) => {
+              setDraft(
+                `Erkläre die JC3IEDM-Klasse ${c.id} (${c.label}) und die Brücke zu Triton KDM / defense-Trino-Tabellen.`
+              );
+              setError("");
+            }}
+          />
           <App6SymbologyLegend compact />
         </aside>
       </div>

@@ -2,7 +2,14 @@ import { useMemo, useRef, useState } from "react";
 import type { KgVizEntity, KgVizModel } from "../lib/semantica-kg-graph";
 
 const EVIDENCE_TYPE_ORDER = ["OntologyClass", "SemanticEntity", "DatabaseTable"];
-const FULL_TYPE_ORDER = ["IncidentConcept", "SemanticEntity", "TrinoTable", "RulebookRef"];
+const FULL_TYPE_ORDER = [
+  "ExternalOntology",
+  "IncidentConcept",
+  "JC3IEDMClass",
+  "SemanticEntity",
+  "TrinoTable",
+  "RulebookRef",
+];
 
 const TYPE_LABELS: Record<string, string> = {
   OntologyClass: "Ontologie",
@@ -11,6 +18,8 @@ const TYPE_LABELS: Record<string, string> = {
   IncidentConcept: "Konzept",
   TrinoTable: "Trino",
   RulebookRef: "Regelwerk",
+  JC3IEDMClass: "JC3IEDM",
+  ExternalOntology: "Ontologie",
 };
 
 const MIN_ZOOM = 0.5;

@@ -5,6 +5,8 @@ export type KgGraphNodeKind =
   | "SemanticEntity"
   | "TrinoTable"
   | "RulebookRef"
+  | "JC3IEDMClass"
+  | "ExternalOntology"
   | string;
 
 export type KgVizEntity = {

@@ -1,5 +1,5 @@
 {
-  "graph_id": "7cbaebe0-a813-45df-b221-075207e89d6a",
+  "graph_id": "d05d4064-19f6-4c50-a807-960d7611fd10",
   "nodes": [
     {
       "id": "https://w3id.org/triton/baltic-sea-observer/defense#",
@@ -1172,6 +1172,148 @@
         "content": "NATO APP-6 joint military symbology for operational graphics on situation maps (training paraphrase; simplified UI legend).",
         "publication_id": "APP-6",
         "source": "nato_terminology_catalog.json"
+      }
+    },
+    {
+      "id": "urn:triton:ontology:jc3iedm",
+      "type": "ExternalOntology",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#",
+        "label": "JC3IEDM 3.0 (DISO information_exchange)",
+        "class_count": 2930,
+        "source": "diso/PROVENANCE.md"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#TRACK-AREA",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#TRACK-AREA",
+        "label": "TRACK-AREA",
+        "content": "A SURFACE that is a rectangular section with its length defined by the two specific POINTs and its width by the sum of the widths to the left and right of the connecting line between the two points.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL",
+        "label": "MATERIEL",
+        "content": "An OBJECT-ITEM that is equipment, apparatus or supplies of military interest without distinction as to its application for administrative or combat purposes.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#UNIT",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#UNIT",
+        "label": "UNIT",
+        "content": "A military ORGANISATION whose structure is prescribed by competent authority.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL-STATUS",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL-STATUS",
+        "label": "MATERIEL-STATUS",
+        "content": "An OBJECT-ITEM-STATUS that is a record of condition of a specific MATERIEL.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#CONTROL-FEATURE",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#CONTROL-FEATURE",
+        "label": "CONTROL-FEATURE",
+        "content": "A non-tangible FEATURE of military interest that is administratively specified, may be represented by a geometric figure, and is associated with the conduct of military operations.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+        "label": "ACTION-EVENT",
+        "content": "",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT-Electronic_warfare",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT-Electronic_warfare",
+        "label": "Electronic warfare",
+        "content": "Military action to exploit the electro-magnetic spectrum encompassing the search for, interception and identification of electro-magnetic emissions, the employment of electro-magnetic energy, including directed energy, to reduce or prevent hostile use of the electro-magnetic spectrum, and actions to",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OPERATIONAL-INFORMATION-GROUP",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OPERATIONAL-INFORMATION-GROUP",
+        "label": "OPERATIONAL-INFORMATION-GROUP",
+        "content": "",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#REPORTING-DATA",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#REPORTING-DATA",
+        "label": "REPORTING-DATA",
+        "content": "The specification of source, quality and timing that applies to reported data.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Public_affairs__joint_information",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Public_affairs__joint_information",
+        "label": "Public affairs, joint information",
+        "content": "The capability to provide those public information, command information, and community relations activities directed towards the general public in a joint services environment.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Maritime",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Maritime",
+        "label": "Maritime",
+        "content": "The capability to perform maritime operations.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
+      }
+    },
+    {
+      "id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MARITIME-EQUIPMENT-TYPE-Buoy",
+      "type": "JC3IEDMClass",
+      "properties": {
+        "uri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MARITIME-EQUIPMENT-TYPE-Buoy",
+        "label": "Buoy",
+        "content": "A floating object fastened in a particular place to mark the position of underwater objects or the course that ships have to navigate.",
+        "ontology_uri": "urn:triton:ontology:jc3iedm",
+        "source": "jc3iedm_triton_bridge.yaml"
       }
     }
   ],
@@ -2636,6 +2778,202 @@
       "source_id": "https://w3id.org/triton/baltic-sea-observer/nato-terminology#DomainTerm/MilitaryMapSymbology",
       "target_id": "https://w3id.org/triton/baltic-sea-observer/defense#MaritimePlatform",
       "type": "mapsToKdmClass",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:TRACK-AREA",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#TRACK-AREA",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:AISTrackReport:TRACK-AREA",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#AISTrackReport",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#TRACK-AREA",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:MATERIEL",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:MaritimePlatform:MATERIEL",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#MaritimePlatform",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:UNIT",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#UNIT",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:NavalUnit:UNIT",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#NavalUnit",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#UNIT",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:SanctionedMaritimePlatform:MATERIEL",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#SanctionedMaritimePlatform",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:MATERIEL-STATUS",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL-STATUS",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:PlatformStatusReport:MATERIEL-STATUS",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#PlatformStatusReport",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL-STATUS",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:CONTROL-FEATURE",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#CONTROL-FEATURE",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:SurveillanceArea:CONTROL-FEATURE",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#SurveillanceArea",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#CONTROL-FEATURE",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:ACTION-EVENT",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:AreaViolationEvent:ACTION-EVENT",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#AreaViolationEvent",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:ACTION-EVENT-Electronic_warfare",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT-Electronic_warfare",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:GPSElectronicWarfareIndicator:ACTION-EVENT-Electronic_warfare",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#GPSElectronicWarfareIndicator",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT-Electronic_warfare",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:OPERATIONAL-INFORMATION-GROUP",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OPERATIONAL-INFORMATION-GROUP",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:SituationPictureEntry:OPERATIONAL-INFORMATION-GROUP",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#SituationPictureEntry",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OPERATIONAL-INFORMATION-GROUP",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:REPORTING-DATA",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#REPORTING-DATA",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:FormattedTacticalMessage:REPORTING-DATA",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#FormattedTacticalMessage",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#REPORTING-DATA",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:Public_affairs__joint_information",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Public_affairs__joint_information",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:OSINTSocialMediaPost:Public_affairs__joint_information",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#OSINTSocialMediaPost",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Public_affairs__joint_information",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:VesselAnomalyEvent:ACTION-EVENT",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#VesselAnomalyEvent",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:VesselProximityAssessment:ACTION-EVENT",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#VesselProximityAssessment",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:Maritime",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Maritime",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:PortFacility:Maritime",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#PortFacility",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Maritime",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "jc3definedIn:MARITIME-EQUIPMENT-TYPE-Buoy",
+      "source_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MARITIME-EQUIPMENT-TYPE-Buoy",
+      "target_id": "urn:triton:ontology:jc3iedm",
+      "type": "definedIn",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:BuoyMagneticDetection:MARITIME-EQUIPMENT-TYPE-Buoy",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#BuoyMagneticDetection",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MARITIME-EQUIPMENT-TYPE-Buoy",
+      "type": "alignedWithJC3IEDM",
+      "properties": {}
+    },
+    {
+      "id": "alignedJC3:SituationAwarenessSummary:OPERATIONAL-INFORMATION-GROUP",
+      "source_id": "https://w3id.org/triton/baltic-sea-observer/defense#SituationAwarenessSummary",
+      "target_id": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OPERATIONAL-INFORMATION-GROUP",
+      "type": "alignedWithJC3IEDM",
       "properties": {}
     }
   ],

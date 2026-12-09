@@ -19,7 +19,10 @@ RULES_YAML = Path(__file__).resolve().parent / "defense_business_rules.yaml"
 OUT = Path(__file__).resolve().parent / "data" / "triton_defense_graph.json"
 GLOSSARY = Path(__file__).resolve().parent / "nato_aap06_glossary.json"
 CATALOG = Path(__file__).resolve().parent / "nato_terminology_catalog.json"
+JC3_BRIDGE = Path(__file__).resolve().parent / "jc3iedm_triton_bridge.yaml"
+JC3_INDEX = Path(__file__).resolve().parent / "data" / "jc3iedm_class_index.json"
 NS = "https://w3id.org/triton/baltic-sea-observer/defense#"
+JC3_NS = "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#"
 GLOSS_NS = "https://w3id.org/triton/baltic-sea-observer/nato-aap06#"
 TERM_NS = "https://w3id.org/triton/baltic-sea-observer/nato-terminology#"
 
@@ -69,6 +72,54 @@ def _parse_yaml_fk(text: str) -> list[dict]:
     if block:
         fks.append(block)
     return fks
+
+
+def _emit_jc3_bridge_edge(
+    row: dict,
+    nodes: list[dict],
+    edges: list[dict],
+    by_id: dict[str, dict],
+    jc3_onto: str,
+) -> None:
+    triton_uri = f"{NS}{row.get('triton_class', '')}"
+    for key in ("jc3iedm_class", "jc3iedm_secondary"):
+        cid = row.get(key)
+        if not cid or cid not in by_id:
+            continue
+        meta = by_id[cid]
+        jc3_uri = f"{JC3_NS}{cid}"
+        if not any(n["id"] == jc3_uri for n in nodes):
+            nodes.append(
+                {
+                    "id": jc3_uri,
+                    "type": "JC3IEDMClass",
+                    "properties": {
+                        "uri": jc3_uri,
+                        "label": meta.get("label") or cid,
+                        "content": (meta.get("comment") or "")[:300],
+                        "ontology_uri": jc3_onto,
+                        "source": "jc3iedm_triton_bridge.yaml",
+                    },
+                }
+            )
+            edges.append(
+                {
+                    "id": f"jc3definedIn:{cid}",
+                    "source_id": jc3_uri,
+                    "target_id": jc3_onto,
+                    "type": "definedIn",
+                    "properties": {},
+                }
+            )
+        edges.append(
+            {
+                "id": f"alignedJC3:{row.get('triton_class')}:{cid}",
+                "source_id": triton_uri,
+                "target_id": jc3_uri,
+                "type": "alignedWithJC3IEDM",
+                "properties": {},
+            }
+        )
 
 
 def _parse_join_blocks(text: str) -> dict[str, dict]:
@@ -574,6 +625,40 @@ def main() -> int:
                         "properties": {},
                     }
                 )
+
+    # JC3IEDM (DISO) bridge — full class index is in data/jc3iedm_class_index.json.
+    if JC3_INDEX.exists() and JC3_BRIDGE.exists():
+        idx = json.loads(JC3_INDEX.read_text(encoding="utf-8"))
+        by_id = {c["id"]: c for c in idx.get("classes") or []}
+        jc3_onto = "urn:triton:ontology:jc3iedm"
+        if not any(n["id"] == jc3_onto for n in nodes):
+            nodes.append(
+                {
+                    "id": jc3_onto,
+                    "type": "ExternalOntology",
+                    "properties": {
+                        "uri": JC3_NS,
+                        "label": "JC3IEDM 3.0 (DISO information_exchange)",
+                        "class_count": (idx.get("stats") or {}).get("class_count"),
+                        "source": "diso/PROVENANCE.md",
+                    },
+                }
+            )
+        bridge_text = JC3_BRIDGE.read_text(encoding="utf-8")
+        current: dict | None = None
+        for line in bridge_text.split("\n"):
+            m = re.match(r"\s*-\s*triton_class:\s*(.+)$", line)
+            if m:
+                if current:
+                    _emit_jc3_bridge_edge(current, nodes, edges, by_id, jc3_onto)
+                current = {"triton_class": m.group(1).strip()}
+                continue
+            j = re.match(r"\s*jc3iedm_class:\s*(.+)$", line)
+            if j and current:
+                key = "jc3iedm_class" if "jc3iedm_class" not in current else "jc3iedm_secondary"
+                current[key] = j.group(1).strip()
+        if current:
+            _emit_jc3_bridge_edge(current, nodes, edges, by_id, jc3_onto)
 
     payload = {
         "graph_id": str(uuid.uuid4()),

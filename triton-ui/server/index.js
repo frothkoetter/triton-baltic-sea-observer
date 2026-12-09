@@ -74,6 +74,7 @@ import {
   readOntologySummary,
 } from "./agent-chat.js";
 import { buildSemanticaKgGraph, getKgSqlQuery, listKgSqlQueries } from "./agent-kg.js";
+import { getJc3iedmSummary, searchJc3iedmClasses } from "./agent-jc3iedm.js";
 import { listTtydCatalog, resolveGoldenExample, runTtydE2e, buildMappingPlan } from "./agent-ttyd.js";
 import { listGlossarySummary, listTerminologyCatalog } from "./agent-ttyd-nato-glossary.js";
 import { runTtydAsk } from "./agent-ttyd-pipeline.js";
@@ -579,6 +580,16 @@ app.get("/api/agents/business-rules", (_req, res) => {
 
 app.get("/api/agents/kg-graph", (_req, res) => {
   res.json(buildSemanticaKgGraph());
+});
+
+app.get("/api/agents/jc3iedm/summary", (_req, res) => {
+  res.json(getJc3iedmSummary());
+});
+
+app.get("/api/agents/jc3iedm/classes", (req, res) => {
+  const q = req.query.q ?? req.query.query ?? "";
+  const limit = Number(req.query.limit);
+  res.json(searchJc3iedmClasses(q, { limit: Number.isFinite(limit) ? limit : 48 }));
 });
 
 app.get("/api/agents/kg-sql", (_req, res) => {
