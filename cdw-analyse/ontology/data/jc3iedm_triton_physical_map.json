@@ -1,0 +1,2850 @@
+{
+  "schema": "triton-jc3iedm-physical-map/1",
+  "warehouse": "iceberg.defense",
+  "bridge_source": "cdw-analyse/ontology/jc3iedm_triton_bridge.yaml",
+  "generated_by": "build_jc3iedm_physical_map.py",
+  "class_mapping_count": 21,
+  "class_mappings": [
+    {
+      "jc3iedm_class": "TRACK-AREA",
+      "jc3iedm_label": "TRACK-AREA",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#TRACK-AREA",
+      "triton_class": "AISTrackReport",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "cog",
+              "jc3iedm_datum": "action-location-bearing-angle",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            },
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "nav_status"
+            },
+            {
+              "column": "sog"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "MATERIEL",
+      "jc3iedm_label": "MATERIEL",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL",
+      "triton_class": "MaritimePlatform",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "ships",
+          "qualified": "iceberg.defense.ships",
+          "columns": [
+            {
+              "column": "flag",
+              "triton_semantic": "flagState",
+              "jc3iedm_datum": "object-type-establishment-name-text",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Flag state — approximate JC3 affiliation datum"
+            },
+            {
+              "column": "home_port"
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "ship_name",
+              "triton_semantic": "platformName",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            },
+            {
+              "column": "vessel_type",
+              "triton_semantic": "platformCategory",
+              "jc3iedm_datum": "object-type-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "cog",
+              "jc3iedm_datum": "action-location-bearing-angle",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            },
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "nav_status"
+            },
+            {
+              "column": "sog"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "UNIT",
+      "jc3iedm_label": "UNIT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#UNIT",
+      "triton_class": "NavalUnit",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "german_navy_fleet",
+          "qualified": "iceberg.defense.german_navy_fleet",
+          "columns": [
+            {
+              "column": "besatzung"
+            },
+            {
+              "column": "class"
+            },
+            {
+              "column": "home_port"
+            },
+            {
+              "column": "jahr_in_dienst"
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "ships",
+          "qualified": "iceberg.defense.ships",
+          "columns": [
+            {
+              "column": "flag",
+              "triton_semantic": "flagState",
+              "jc3iedm_datum": "object-type-establishment-name-text",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Flag state — approximate JC3 affiliation datum"
+            },
+            {
+              "column": "home_port"
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "ship_name",
+              "triton_semantic": "platformName",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            },
+            {
+              "column": "vessel_type",
+              "triton_semantic": "platformCategory",
+              "jc3iedm_datum": "object-type-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "MATERIEL",
+      "jc3iedm_label": "MATERIEL",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL",
+      "triton_class": "SanctionedMaritimePlatform",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "sanctioned_vessels",
+          "qualified": "iceberg.defense.sanctioned_vessels",
+          "columns": [
+            {
+              "column": "flag",
+              "jc3iedm_datum": "object-type-establishment-name-text",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Flag state — approximate JC3 affiliation datum"
+            },
+            {
+              "column": "imo",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "triton_semantic": "platformName",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "sanction_program"
+            },
+            {
+              "column": "sanction_reason",
+              "triton_semantic": "sanctionReason",
+              "jc3iedm_datum": "materiel-status-safety-status-code",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Sanctions / restriction — approximate status datum"
+            },
+            {
+              "column": "type"
+            }
+          ]
+        },
+        {
+          "table": "latest_sanctioned_vessel_events",
+          "qualified": "iceberg.defense.latest_sanctioned_vessel_events",
+          "columns": [
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "sanction_reason",
+              "jc3iedm_datum": "materiel-status-safety-status-code",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Sanctions / restriction — approximate status datum"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "OBJECT-TYPE-AFFILIATION",
+      "jc3iedm_label": "OBJECT-TYPE-AFFILIATION",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OBJECT-TYPE-AFFILIATION",
+      "triton_class": "SanctionedMaritimePlatform",
+      "mapping_kind": "bridge_secondary",
+      "tables": [
+        {
+          "table": "sanctioned_vessels",
+          "qualified": "iceberg.defense.sanctioned_vessels",
+          "columns": [
+            {
+              "column": "flag",
+              "jc3iedm_datum": "object-type-establishment-name-text",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Flag state — approximate JC3 affiliation datum"
+            },
+            {
+              "column": "imo",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "triton_semantic": "platformName",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "sanction_program"
+            },
+            {
+              "column": "sanction_reason",
+              "triton_semantic": "sanctionReason",
+              "jc3iedm_datum": "materiel-status-safety-status-code",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Sanctions / restriction — approximate status datum"
+            },
+            {
+              "column": "type"
+            }
+          ]
+        },
+        {
+          "table": "latest_sanctioned_vessel_events",
+          "qualified": "iceberg.defense.latest_sanctioned_vessel_events",
+          "columns": [
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "sanction_reason",
+              "jc3iedm_datum": "materiel-status-safety-status-code",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Sanctions / restriction — approximate status datum"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "MATERIEL-STATUS",
+      "jc3iedm_label": "MATERIEL-STATUS",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL-STATUS",
+      "triton_class": "PlatformStatusReport",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "course",
+              "jc3iedm_datum": "action-location-bearing-angle",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            },
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "last_seen"
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "operational_status",
+              "jc3iedm_datum": "materiel-status-operational-status-code",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            },
+            {
+              "column": "speed",
+              "jc3iedm_datum": "air-route-segment-maintained-speed-rate",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ],
+              "note": "Closest DISO speed-rate datum (maritime-specific variant in OWL)"
+            },
+            {
+              "column": "status",
+              "jc3iedm_datum": "materiel-status-operational-status-code",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "CONTROL-FEATURE",
+      "jc3iedm_label": "CONTROL-FEATURE",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#CONTROL-FEATURE",
+      "triton_class": "SurveillanceArea",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "observation_areas",
+          "qualified": "iceberg.defense.observation_areas",
+          "columns": [
+            {
+              "column": "area_id",
+              "jc3iedm_datum": "control-feature-object-id",
+              "jc3iedm_domain_classes": [
+                "CONTROL-FEATURE"
+              ]
+            },
+            {
+              "column": "area_type"
+            },
+            {
+              "column": "country"
+            },
+            {
+              "column": "polygon",
+              "jc3iedm_datum": "geographic-area-boundary-text",
+              "jc3iedm_domain_classes": [
+                "CONTROL-FEATURE"
+              ]
+            },
+            {
+              "column": "tier"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "ACTION-EVENT",
+      "jc3iedm_label": "ACTION-EVENT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "triton_class": "AreaViolationEvent",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "area_violation",
+          "qualified": "iceberg.defense.area_violation",
+          "columns": [
+            {
+              "column": "area_id",
+              "jc3iedm_datum": "control-feature-object-id",
+              "jc3iedm_domain_classes": [
+                "CONTROL-FEATURE"
+              ]
+            },
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "transition"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "ACTION-EVENT-Electronic_warfare",
+      "jc3iedm_label": "Electronic warfare",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT-Electronic_warfare",
+      "triton_class": "GPSElectronicWarfareIndicator",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "adsb_nic",
+              "triton_semantic": "navigationIntegrityCategory",
+              "jc3iedm_datum": "navigation-system-integrity-category-code",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT-Electronic_warfare"
+              ]
+            },
+            {
+              "column": "geohash"
+            },
+            {
+              "column": "jamming_indicator",
+              "triton_semantic": "jammingIndicator",
+              "jc3iedm_datum": "action-event-electronic-warfare-effect-code",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT-Electronic_warfare"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "ts"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "OPERATIONAL-INFORMATION-GROUP",
+      "jc3iedm_label": "OPERATIONAL-INFORMATION-GROUP",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OPERATIONAL-INFORMATION-GROUP",
+      "triton_class": "SituationPictureEntry",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "Data_Source",
+              "triton_semantic": "dataSource",
+              "jc3iedm_datum": "operational-information-group-name-text",
+              "jc3iedm_domain_classes": [
+                "OPERATIONAL-INFORMATION-GROUP"
+              ]
+            },
+            {
+              "column": "description",
+              "jc3iedm_datum": "reporting-data-summary-text",
+              "jc3iedm_domain_classes": [
+                "REPORTING-DATA",
+                "OPERATIONAL-INFORMATION-GROUP"
+              ]
+            },
+            {
+              "column": "event_time",
+              "triton_semantic": "eventTime",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "REPORTING-DATA",
+                "ACTION-EVENT"
+              ]
+            },
+            {
+              "column": "event_type"
+            },
+            {
+              "column": "harbour_name",
+              "triton_semantic": "harbourName",
+              "jc3iedm_datum": "maritime-port-name-text",
+              "jc3iedm_domain_classes": [
+                "Maritime"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "priority"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "REPORTING-DATA",
+      "jc3iedm_label": "REPORTING-DATA",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#REPORTING-DATA",
+      "triton_class": "FormattedTacticalMessage",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "marine_messages",
+          "qualified": "iceberg.defense.marine_messages",
+          "columns": [
+            {
+              "column": "body"
+            },
+            {
+              "column": "dtg"
+            },
+            {
+              "column": "message_dtg",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "message_latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "message_longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "message_subject"
+            },
+            {
+              "column": "message_timestamp",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "message_type"
+            }
+          ]
+        },
+        {
+          "table": "maritime_surveillance_reports",
+          "qualified": "iceberg.defense.maritime_surveillance_reports",
+          "columns": [
+            {
+              "column": "created_at"
+            },
+            {
+              "column": "report_id"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "Public_affairs__joint_information",
+      "jc3iedm_label": "Public affairs, joint information",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Public_affairs__joint_information",
+      "triton_class": "OSINTSocialMediaPost",
+      "mapping_kind": "bridge",
+      "tables": []
+    },
+    {
+      "jc3iedm_class": "ACTION-EVENT",
+      "jc3iedm_label": "ACTION-EVENT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "triton_class": "VesselAnomalyEvent",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "vessel_outliers",
+          "qualified": "iceberg.defense.vessel_outliers",
+          "columns": [
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "outlier_type"
+            },
+            {
+              "column": "severity"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "ACTION-EVENT",
+      "jc3iedm_label": "ACTION-EVENT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "triton_class": "VesselProximityAssessment",
+      "mapping_kind": "bridge",
+      "tables": []
+    },
+    {
+      "jc3iedm_class": "Maritime",
+      "jc3iedm_label": "Maritime",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Maritime",
+      "triton_class": "PortFacility",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "baltic_sea_harbours",
+          "qualified": "iceberg.defense.baltic_sea_harbours",
+          "columns": [
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "MARITIME-EQUIPMENT-TYPE-Buoy",
+      "jc3iedm_label": "Buoy",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MARITIME-EQUIPMENT-TYPE-Buoy",
+      "triton_class": "BuoyMagneticDetection",
+      "mapping_kind": "bridge",
+      "tables": []
+    },
+    {
+      "jc3iedm_class": "OPERATIONAL-INFORMATION-GROUP",
+      "jc3iedm_label": "OPERATIONAL-INFORMATION-GROUP",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OPERATIONAL-INFORMATION-GROUP",
+      "triton_class": "SituationAwarenessSummary",
+      "mapping_kind": "bridge",
+      "tables": []
+    },
+    {
+      "jc3iedm_class": "GEOGRAPHIC-POINT",
+      "jc3iedm_label": "GEOGRAPHIC-POINT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#GEOGRAPHIC-POINT",
+      "triton_class": null,
+      "mapping_kind": "infrastructure",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "rus_naval_fleet_positions",
+          "qualified": "iceberg.defense.rus_naval_fleet_positions",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "vessel_outliers",
+          "qualified": "iceberg.defense.vessel_outliers",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "ABSOLUTE-POINT",
+      "jc3iedm_label": "ABSOLUTE-POINT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ABSOLUTE-POINT",
+      "triton_class": null,
+      "mapping_kind": "infrastructure",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "rus_naval_fleet_positions",
+          "qualified": "iceberg.defense.rus_naval_fleet_positions",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "vessel_outliers",
+          "qualified": "iceberg.defense.vessel_outliers",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "POINT",
+      "jc3iedm_label": "POINT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#POINT",
+      "triton_class": null,
+      "mapping_kind": "infrastructure",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "rus_naval_fleet_positions",
+          "qualified": "iceberg.defense.rus_naval_fleet_positions",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "vessel_outliers",
+          "qualified": "iceberg.defense.vessel_outliers",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "jc3iedm_class": "REPORTING-DATA",
+      "jc3iedm_label": "REPORTING-DATA",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#REPORTING-DATA",
+      "triton_class": null,
+      "mapping_kind": "infrastructure",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "rus_naval_fleet_positions",
+          "qualified": "iceberg.defense.rus_naval_fleet_positions",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "vessel_outliers",
+          "qualified": "iceberg.defense.vessel_outliers",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "by_jc3iedm_class": {
+    "TRACK-AREA": {
+      "jc3iedm_class": "TRACK-AREA",
+      "jc3iedm_label": "TRACK-AREA",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#TRACK-AREA",
+      "triton_class": "AISTrackReport",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "cog",
+              "jc3iedm_datum": "action-location-bearing-angle",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            },
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "nav_status"
+            },
+            {
+              "column": "sog"
+            }
+          ]
+        }
+      ]
+    },
+    "MATERIEL": {
+      "jc3iedm_class": "MATERIEL",
+      "jc3iedm_label": "MATERIEL",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL",
+      "triton_class": "MaritimePlatform",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "ships",
+          "qualified": "iceberg.defense.ships",
+          "columns": [
+            {
+              "column": "flag",
+              "triton_semantic": "flagState",
+              "jc3iedm_datum": "object-type-establishment-name-text",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Flag state — approximate JC3 affiliation datum"
+            },
+            {
+              "column": "home_port"
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "ship_name",
+              "triton_semantic": "platformName",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            },
+            {
+              "column": "vessel_type",
+              "triton_semantic": "platformCategory",
+              "jc3iedm_datum": "object-type-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "cog",
+              "jc3iedm_datum": "action-location-bearing-angle",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            },
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "nav_status"
+            },
+            {
+              "column": "sog"
+            }
+          ]
+        }
+      ]
+    },
+    "UNIT": {
+      "jc3iedm_class": "UNIT",
+      "jc3iedm_label": "UNIT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#UNIT",
+      "triton_class": "NavalUnit",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "german_navy_fleet",
+          "qualified": "iceberg.defense.german_navy_fleet",
+          "columns": [
+            {
+              "column": "besatzung"
+            },
+            {
+              "column": "class"
+            },
+            {
+              "column": "home_port"
+            },
+            {
+              "column": "jahr_in_dienst"
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "ships",
+          "qualified": "iceberg.defense.ships",
+          "columns": [
+            {
+              "column": "flag",
+              "triton_semantic": "flagState",
+              "jc3iedm_datum": "object-type-establishment-name-text",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Flag state — approximate JC3 affiliation datum"
+            },
+            {
+              "column": "home_port"
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "ship_name",
+              "triton_semantic": "platformName",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            },
+            {
+              "column": "vessel_type",
+              "triton_semantic": "platformCategory",
+              "jc3iedm_datum": "object-type-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "OBJECT-TYPE-AFFILIATION": {
+      "jc3iedm_class": "OBJECT-TYPE-AFFILIATION",
+      "jc3iedm_label": "OBJECT-TYPE-AFFILIATION",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OBJECT-TYPE-AFFILIATION",
+      "triton_class": "SanctionedMaritimePlatform",
+      "mapping_kind": "bridge_secondary",
+      "tables": [
+        {
+          "table": "sanctioned_vessels",
+          "qualified": "iceberg.defense.sanctioned_vessels",
+          "columns": [
+            {
+              "column": "flag",
+              "jc3iedm_datum": "object-type-establishment-name-text",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Flag state — approximate JC3 affiliation datum"
+            },
+            {
+              "column": "imo",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "triton_semantic": "platformName",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "sanction_program"
+            },
+            {
+              "column": "sanction_reason",
+              "triton_semantic": "sanctionReason",
+              "jc3iedm_datum": "materiel-status-safety-status-code",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Sanctions / restriction — approximate status datum"
+            },
+            {
+              "column": "type"
+            }
+          ]
+        },
+        {
+          "table": "latest_sanctioned_vessel_events",
+          "qualified": "iceberg.defense.latest_sanctioned_vessel_events",
+          "columns": [
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "sanction_reason",
+              "jc3iedm_datum": "materiel-status-safety-status-code",
+              "jc3iedm_domain_classes": [
+                "OBJECT-TYPE-AFFILIATION"
+              ],
+              "note": "Sanctions / restriction — approximate status datum"
+            }
+          ]
+        }
+      ]
+    },
+    "MATERIEL-STATUS": {
+      "jc3iedm_class": "MATERIEL-STATUS",
+      "jc3iedm_label": "MATERIEL-STATUS",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MATERIEL-STATUS",
+      "triton_class": "PlatformStatusReport",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "course",
+              "jc3iedm_datum": "action-location-bearing-angle",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            },
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "last_seen"
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "operational_status",
+              "jc3iedm_datum": "materiel-status-operational-status-code",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            },
+            {
+              "column": "speed",
+              "jc3iedm_datum": "air-route-segment-maintained-speed-rate",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ],
+              "note": "Closest DISO speed-rate datum (maritime-specific variant in OWL)"
+            },
+            {
+              "column": "status",
+              "jc3iedm_datum": "materiel-status-operational-status-code",
+              "jc3iedm_domain_classes": [
+                "MATERIEL-STATUS"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "CONTROL-FEATURE": {
+      "jc3iedm_class": "CONTROL-FEATURE",
+      "jc3iedm_label": "CONTROL-FEATURE",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#CONTROL-FEATURE",
+      "triton_class": "SurveillanceArea",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "observation_areas",
+          "qualified": "iceberg.defense.observation_areas",
+          "columns": [
+            {
+              "column": "area_id",
+              "jc3iedm_datum": "control-feature-object-id",
+              "jc3iedm_domain_classes": [
+                "CONTROL-FEATURE"
+              ]
+            },
+            {
+              "column": "area_type"
+            },
+            {
+              "column": "country"
+            },
+            {
+              "column": "polygon",
+              "jc3iedm_datum": "geographic-area-boundary-text",
+              "jc3iedm_domain_classes": [
+                "CONTROL-FEATURE"
+              ]
+            },
+            {
+              "column": "tier"
+            }
+          ]
+        }
+      ]
+    },
+    "ACTION-EVENT": {
+      "jc3iedm_class": "ACTION-EVENT",
+      "jc3iedm_label": "ACTION-EVENT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT",
+      "triton_class": "AreaViolationEvent",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "area_violation",
+          "qualified": "iceberg.defense.area_violation",
+          "columns": [
+            {
+              "column": "area_id",
+              "jc3iedm_datum": "control-feature-object-id",
+              "jc3iedm_domain_classes": [
+                "CONTROL-FEATURE"
+              ]
+            },
+            {
+              "column": "event_timestamp",
+              "triton_semantic": "observedAt",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "mmsi",
+              "triton_semantic": "platformIdentifier",
+              "jc3iedm_datum": "materiel-serial-number-identification-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ],
+              "note": "AIS / registry platform key (serial-style id)"
+            },
+            {
+              "column": "transition"
+            }
+          ]
+        }
+      ]
+    },
+    "ACTION-EVENT-Electronic_warfare": {
+      "jc3iedm_class": "ACTION-EVENT-Electronic_warfare",
+      "jc3iedm_label": "Electronic warfare",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ACTION-EVENT-Electronic_warfare",
+      "triton_class": "GPSElectronicWarfareIndicator",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "adsb_nic",
+              "triton_semantic": "navigationIntegrityCategory",
+              "jc3iedm_datum": "navigation-system-integrity-category-code",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT-Electronic_warfare"
+              ]
+            },
+            {
+              "column": "geohash"
+            },
+            {
+              "column": "jamming_indicator",
+              "triton_semantic": "jammingIndicator",
+              "jc3iedm_datum": "action-event-electronic-warfare-effect-code",
+              "jc3iedm_domain_classes": [
+                "ACTION-EVENT-Electronic_warfare"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "ts"
+            }
+          ]
+        }
+      ]
+    },
+    "OPERATIONAL-INFORMATION-GROUP": {
+      "jc3iedm_class": "OPERATIONAL-INFORMATION-GROUP",
+      "jc3iedm_label": "OPERATIONAL-INFORMATION-GROUP",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#OPERATIONAL-INFORMATION-GROUP",
+      "triton_class": "SituationPictureEntry",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "Data_Source",
+              "triton_semantic": "dataSource",
+              "jc3iedm_datum": "operational-information-group-name-text",
+              "jc3iedm_domain_classes": [
+                "OPERATIONAL-INFORMATION-GROUP"
+              ]
+            },
+            {
+              "column": "description",
+              "jc3iedm_datum": "reporting-data-summary-text",
+              "jc3iedm_domain_classes": [
+                "REPORTING-DATA",
+                "OPERATIONAL-INFORMATION-GROUP"
+              ]
+            },
+            {
+              "column": "event_time",
+              "triton_semantic": "eventTime",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "REPORTING-DATA",
+                "ACTION-EVENT"
+              ]
+            },
+            {
+              "column": "event_type"
+            },
+            {
+              "column": "harbour_name",
+              "triton_semantic": "harbourName",
+              "jc3iedm_datum": "maritime-port-name-text",
+              "jc3iedm_domain_classes": [
+                "Maritime"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "priority"
+            }
+          ]
+        }
+      ]
+    },
+    "REPORTING-DATA": {
+      "jc3iedm_class": "REPORTING-DATA",
+      "jc3iedm_label": "REPORTING-DATA",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#REPORTING-DATA",
+      "triton_class": "FormattedTacticalMessage",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "marine_messages",
+          "qualified": "iceberg.defense.marine_messages",
+          "columns": [
+            {
+              "column": "body"
+            },
+            {
+              "column": "dtg"
+            },
+            {
+              "column": "message_dtg",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "message_latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "message_longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "message_subject"
+            },
+            {
+              "column": "message_timestamp",
+              "jc3iedm_datum": "action-event-status-effective-datetime",
+              "jc3iedm_domain_classes": [
+                "REPORTING-DATA"
+              ]
+            },
+            {
+              "column": "message_type"
+            }
+          ]
+        },
+        {
+          "table": "maritime_surveillance_reports",
+          "qualified": "iceberg.defense.maritime_surveillance_reports",
+          "columns": [
+            {
+              "column": "created_at"
+            },
+            {
+              "column": "report_id"
+            }
+          ]
+        }
+      ]
+    },
+    "Public_affairs__joint_information": {
+      "jc3iedm_class": "Public_affairs__joint_information",
+      "jc3iedm_label": "Public affairs, joint information",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Public_affairs__joint_information",
+      "triton_class": "OSINTSocialMediaPost",
+      "mapping_kind": "bridge",
+      "tables": []
+    },
+    "Maritime": {
+      "jc3iedm_class": "Maritime",
+      "jc3iedm_label": "Maritime",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#Maritime",
+      "triton_class": "PortFacility",
+      "mapping_kind": "bridge",
+      "tables": [
+        {
+          "table": "baltic_sea_harbours",
+          "qualified": "iceberg.defense.baltic_sea_harbours",
+          "columns": [
+            {
+              "column": "name",
+              "jc3iedm_datum": "object-item-name-text",
+              "jc3iedm_domain_classes": [
+                "MATERIEL",
+                "UNIT"
+              ]
+            },
+            {
+              "column": "latitude",
+              "triton_semantic": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "triton_semantic": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "MARITIME-EQUIPMENT-TYPE-Buoy": {
+      "jc3iedm_class": "MARITIME-EQUIPMENT-TYPE-Buoy",
+      "jc3iedm_label": "Buoy",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#MARITIME-EQUIPMENT-TYPE-Buoy",
+      "triton_class": "BuoyMagneticDetection",
+      "mapping_kind": "bridge",
+      "tables": []
+    },
+    "GEOGRAPHIC-POINT": {
+      "jc3iedm_class": "GEOGRAPHIC-POINT",
+      "jc3iedm_label": "GEOGRAPHIC-POINT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#GEOGRAPHIC-POINT",
+      "triton_class": null,
+      "mapping_kind": "infrastructure",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "rus_naval_fleet_positions",
+          "qualified": "iceberg.defense.rus_naval_fleet_positions",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "vessel_outliers",
+          "qualified": "iceberg.defense.vessel_outliers",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "ABSOLUTE-POINT": {
+      "jc3iedm_class": "ABSOLUTE-POINT",
+      "jc3iedm_label": "ABSOLUTE-POINT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#ABSOLUTE-POINT",
+      "triton_class": null,
+      "mapping_kind": "infrastructure",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "rus_naval_fleet_positions",
+          "qualified": "iceberg.defense.rus_naval_fleet_positions",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "vessel_outliers",
+          "qualified": "iceberg.defense.vessel_outliers",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "POINT": {
+      "jc3iedm_class": "POINT",
+      "jc3iedm_label": "POINT",
+      "jc3iedm_iri": "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#POINT",
+      "triton_class": null,
+      "mapping_kind": "infrastructure",
+      "tables": [
+        {
+          "table": "ais_events_ice",
+          "qualified": "iceberg.defense.ais_events_ice",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "gps_jammer_events",
+          "qualified": "iceberg.defense.gps_jammer_events",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "lagebild",
+          "qualified": "iceberg.defense.lagebild",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "marine_vessel_status",
+          "qualified": "iceberg.defense.marine_vessel_status",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "rus_naval_fleet_positions",
+          "qualified": "iceberg.defense.rus_naval_fleet_positions",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        },
+        {
+          "table": "vessel_outliers",
+          "qualified": "iceberg.defense.vessel_outliers",
+          "columns": [
+            {
+              "column": "latitude",
+              "jc3iedm_datum": "geographic-point-latitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            },
+            {
+              "column": "longitude",
+              "jc3iedm_datum": "geographic-point-longitude-coordinate",
+              "jc3iedm_domain_classes": [
+                "GEOGRAPHIC-POINT",
+                "ABSOLUTE-POINT",
+                "POINT"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

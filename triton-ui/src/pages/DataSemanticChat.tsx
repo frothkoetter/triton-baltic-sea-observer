@@ -374,9 +374,14 @@ export function DataSemanticChatPage() {
             </section>
           ) : null}
           <TtydJc3iedmBrowser
-            onPickClass={(c) => {
+            onPickClass={(c, physical) => {
+              const tables = (physical?.tables ?? [])
+                .map((t) => `${t.qualified ?? t.table} [${(t.columns ?? []).map((col) => col.column).join(", ")}]`)
+                .join("; ");
+              const extra = tables ? ` Gemappte Spalten: ${tables}.` : "";
+              const triton = physical?.triton_class ? ` Triton-KDM: ${physical.triton_class}.` : "";
               setDraft(
-                `Erkläre die JC3IEDM-Klasse ${c.id} (${c.label}) und die Brücke zu Triton KDM / defense-Trino-Tabellen.`
+                `Erkläre die JC3IEDM-Klasse ${c.id} (${c.label}) und die Brücke zu Triton KDM / defense-Trino.${triton}${extra}`
               );
               setError("");
             }}
