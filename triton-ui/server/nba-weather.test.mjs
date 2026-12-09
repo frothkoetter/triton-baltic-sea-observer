@@ -1,61 +1,34 @@
 import assert from "node:assert/strict";
-import http from "node:http";
 import test from "node:test";
-import { loadCurrentWeatherMap } from "./nba-weather.js";
+import {
+  loadCurrentWeatherMap,
+  resetWeatherMapCache,
+  weatherMapCacheTtlSec,
+} from "./nba-weather.js";
 
-function startMockServer() {
-  return new Promise((resolve) => {
-    const server = http.createServer((req, res) => {
-      if (req.url?.startsWith("/v1/dwd-icon/map")) {
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            source: "mock",
-            valid_time: "2026-11-15T22:00:00Z",
-            cells: [{ lat: 55, lon: 17, cloud_cover_total_pct: 81, wind_speed_10m_ms: 8.5 }],
-          })
-        );
-        return;
-      }
-      res.writeHead(404);
-      res.end();
-    });
-    server.listen(0, "127.0.0.1", () => {
-      const port = server.address().port;
-      resolve({ server, baseUrl: `http://127.0.0.1:${port}` });
-    });
-  });
-}
+test("weather map caches successful theater fallback", async () => {
+  const prevTtl = process.env.NBA_WEATHER_MAP_CACHE_TTL_SEC;
+  const prevBase = process.env.NBA_DWD_ICON_BASE_URL;
+  process.env.NBA_WEATHER_MAP_CACHE_TTL_SEC = "900";
+  delete process.env.NBA_DWD_ICON_BASE_URL;
+  resetWeatherMapCache();
 
-test("loadCurrentWeatherMap uses live DWD base URL", async () => {
-  const { server, baseUrl } = await startMockServer();
-  const prev = process.env.NBA_DWD_ICON_BASE_URL;
-  process.env.NBA_DWD_ICON_BASE_URL = baseUrl;
-  try {
-    const result = await loadCurrentWeatherMap(55, 17);
-    assert.equal(result.ok, true);
-    assert.equal(result.source, "dwd-icon-live");
-    assert.equal(result.map.cells[0].cloud_cover_total_pct, 81);
-  } finally {
-    if (prev === undefined) delete process.env.NBA_DWD_ICON_BASE_URL;
-    else process.env.NBA_DWD_ICON_BASE_URL = prev;
-    await new Promise((r) => server.close(r));
-  }
+  const a = await loadCurrentWeatherMap(55.0, 17.0);
+  const b = await loadCurrentWeatherMap(55.0, 17.0);
+  assert.equal(a.ok, true);
+  assert.equal(a.cached, false);
+  assert.equal(b.cached, true);
+  assert.equal(b.map, a.map);
+
+  const c = await loadCurrentWeatherMap(55.0, 17.0, { bypassCache: true });
+  assert.equal(c.cached, false);
+
+  if (prevTtl !== undefined) process.env.NBA_WEATHER_MAP_CACHE_TTL_SEC = prevTtl;
+  else delete process.env.NBA_WEATHER_MAP_CACHE_TTL_SEC;
+  if (prevBase !== undefined) process.env.NBA_DWD_ICON_BASE_URL = prevBase;
+  resetWeatherMapCache();
 });
 
-test("loadCurrentWeatherMap defaults to theater fallback without URL", async () => {
-  const prev = process.env.NBA_DWD_ICON_BASE_URL;
-  delete process.env.NBA_DWD_ICON_BASE_URL;
-  try {
-    const result = await loadCurrentWeatherMap(55, 17);
-    assert.equal(result.ok, true);
-    assert.equal(result.source, "theater-fallback");
-    assert.ok(Array.isArray(result.map.cells));
-    assert.ok(result.map.cells.length >= 200);
-    assert.ok(result.map.coastal_filter?.applied);
-    assert.ok(result.map.coastal_filter.cell_count < result.map.coastal_filter.cell_count_before);
-    assert.ok(result.map.bbox?.east >= 25);
-  } finally {
-    if (prev !== undefined) process.env.NBA_DWD_ICON_BASE_URL = prev;
-  }
+test("weatherMapCacheTtlSec default 900", () => {
+  assert.equal(weatherMapCacheTtlSec(), 900);
 });

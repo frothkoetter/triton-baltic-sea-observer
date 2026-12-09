@@ -139,6 +139,9 @@ export function LagebildPage({ filters }: Props) {
   const [nbaSource, setNbaSource] = useState("…");
   const [weatherMap, setWeatherMap] = useState<WeatherMapData | null>(null);
   const [weatherMapSource, setWeatherMapSource] = useState("…");
+  const [weatherFetchedAt, setWeatherFetchedAt] = useState<string | null>(null);
+  const [weatherCached, setWeatherCached] = useState(false);
+  const [weatherRefreshSec, setWeatherRefreshSec] = useState(900);
   const [lidarScans, setLidarScans] = useState<LidarScan[]>([]);
   const [lidarSource, setLidarSource] = useState("…");
   const [layers, setLayers] = useState({
@@ -199,15 +202,47 @@ export function LagebildPage({ filters }: Props) {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   }
 
-  useEffect(() => {
-    void (async () => {
-      const wRes = await fetchJson<{ ok?: boolean; map?: WeatherMapData; source?: string }>(
-        "/api/nba/weather-map/current?lat=55.0&lon=17.0"
-      );
-      setWeatherMap(wRes.map ?? null);
-      setWeatherMapSource(wRes.source ?? "unknown");
-    })();
+  const formatWeatherFetchedBerlin = useCallback((iso: string) => {
+    try {
+      return new Intl.DateTimeFormat("de-DE", {
+        timeZone: "Europe/Berlin",
+        dateStyle: "short",
+        timeStyle: "short",
+      }).format(new Date(iso));
+    } catch {
+      return iso;
+    }
   }, []);
+
+  const loadWeatherMap = useCallback(async (forceRefresh = false) => {
+    const refreshQ = forceRefresh ? "&refresh=1" : "";
+    const wRes = await fetchJson<{
+      ok?: boolean;
+      map?: WeatherMapData;
+      source?: string;
+      cached?: boolean;
+      fetched_at?: string;
+      cache_ttl_sec?: number;
+    }>(`/api/nba/weather-map/current?lat=55.0&lon=17.0${refreshQ}`);
+    setWeatherMap(wRes.map ?? null);
+    setWeatherMapSource(wRes.source ?? "unknown");
+    setWeatherCached(Boolean(wRes.cached));
+    setWeatherFetchedAt(wRes.fetched_at ?? null);
+    if (wRes.cache_ttl_sec && wRes.cache_ttl_sec > 0) {
+      setWeatherRefreshSec(wRes.cache_ttl_sec);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWeatherMap(false);
+  }, [loadWeatherMap]);
+
+  useEffect(() => {
+    if (!layers.weatherMap) return;
+    const ms = weatherRefreshSec * 1000;
+    const id = window.setInterval(() => void loadWeatherMap(false), ms);
+    return () => window.clearInterval(id);
+  }, [layers.weatherMap, loadWeatherMap, weatherRefreshSec]);
 
   useEffect(() => {
     void (async () => {
@@ -518,7 +553,9 @@ export function LagebildPage({ filters }: Props) {
         <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)", alignSelf: "center" }}>
           Data: {source}
           {layers.nba ? ` · NBA: ${nbaSource}` : ""}
-          {layers.weatherMap ? ` · ICON: ${weatherMapSource}` : ""}
+          {layers.weatherMap
+            ? ` · ICON: ${weatherMapSource}${weatherFetchedAt ? ` · Stand ${formatWeatherFetchedBerlin(weatherFetchedAt)} (Europe/Berlin)${weatherCached ? " · Cache" : ""} · Refresh ${Math.round(weatherRefreshSec / 60)} min` : ""}`
+            : ""}
           {layers.lidar ? ` · LiDAR: ${lidarSource}` : ""}
         </span>
       </div>
