@@ -1977,6 +1977,11 @@ body.lagebild-map-fs-active {
   border-color: var(--accent, #c9a227);
 }
 
+.dsc-chip-diso {
+  border-color: #3d5a80;
+  background: rgba(61, 90, 128, 0.12);
+}
+
 .dsc-thread {
   flex: 1;
   overflow-y: auto;

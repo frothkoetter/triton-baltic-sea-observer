@@ -228,6 +228,64 @@
       "classes": ["SituationAwarenessSummary", "SanctionedMaritimePlatform"],
       "kg_query_id": "ttyd_nba_mda_history",
       "description_de": "Frühere NBA-/MDA-ähnliche Vorfälle (nba_incidents)"
+    },
+    {
+      "id": "gq_diso_unit_bridge",
+      "chip_label_de": "DISO · UNIT → NavalUnit",
+      "ttyd_prompt_de": "Erkläre die JC3IEDM-Klasse UNIT (DISO / STANAG 5525 C2), die Brücke zum Triton-KDM NavalUnit und die zugehörigen iceberg.defense-Tabellen (german_navy_fleet, ships, marine_vessel_status).",
+      "prompts": [
+        "JC3IEDM",
+        "DISO",
+        "STANAG 5525",
+        "UNIT",
+        "jc3iedm",
+        "NavalUnit",
+        "C2 exchange",
+        "military organisation"
+      ],
+      "classes": ["NavalUnit", "AISTrackReport", "PlatformStatusReport"],
+      "kg_query_id": null,
+      "description_de": "DISO JC3IEDM UNIT ↔ NavalUnit (Trino-Mapping)"
+    },
+    {
+      "id": "gq_diso_track_ais",
+      "chip_label_de": "DISO · TRACK-AREA → AIS",
+      "ttyd_prompt_de": "Wie ist JC3IEDM TRACK-AREA mit AISTrackReport und iceberg.defense.ais_events_ice (latitude, longitude, mmsi, event_timestamp) verknüpft?",
+      "prompts": ["TRACK-AREA", "track area", "DISO", "jc3 position", "AISTrackReport", "ais_events_ice"],
+      "classes": ["AISTrackReport"],
+      "kg_query_id": "kg_ships_registry_gap",
+      "description_de": "DISO TRACK-AREA ↔ AIS-Events (Evidence-SQL)"
+    },
+    {
+      "id": "gq_diso_materiel_sanctions",
+      "chip_label_de": "DISO · MATERIEL → Sanktionen",
+      "ttyd_prompt_de": "Erkläre die JC3IEDM-Brücke MATERIEL / OBJECT-TYPE-AFFILIATION zu SanctionedMaritimePlatform und zeige sanktionierte Schiffe mit letzter AIS-Position.",
+      "prompts": [
+        "MATERIEL",
+        "OBJECT-TYPE-AFFILIATION",
+        "DISO",
+        "sanctioned",
+        "SanctionedMaritimePlatform"
+      ],
+      "classes": ["SanctionedMaritimePlatform", "AISTrackReport"],
+      "kg_query_id": "ttyd_sanctioned_latest_ais",
+      "description_de": "DISO MATERIEL ↔ sanktionierte Plattformen + AIS"
+    },
+    {
+      "id": "gq_diso_reporting_data",
+      "chip_label_de": "DISO · REPORTING-DATA → marine_messages",
+      "ttyd_prompt_de": "Vergleiche JC3IEDM REPORTING-DATA mit FormattedTacticalMessage in defense.marine_messages (message_dtg, message_latitude, message_longitude).",
+      "prompts": [
+        "REPORTING-DATA",
+        "reporting data",
+        "DISO",
+        "FormattedTacticalMessage",
+        "DTG",
+        "marine_messages"
+      ],
+      "classes": ["FormattedTacticalMessage"],
+      "kg_query_id": "ttyd_marine_messages_baltic",
+      "description_de": "DISO REPORTING-DATA ↔ taktische Kurzmeldungen"
     }
   ]
 }

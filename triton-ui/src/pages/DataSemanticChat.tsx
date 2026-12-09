@@ -10,7 +10,12 @@ import { AgentConsolePage } from "./AgentConsole";
 import { App6SymbologyLegend } from "../components/App6SymbologyLegend";
 import { APP6_PUBLICATION } from "../lib/nato-app6";
 
-type TtydExample = { id: string; description_de?: string };
+type TtydExample = {
+  id: string;
+  description_de?: string;
+  chip_label_de?: string;
+  ttyd_prompt_de?: string;
+};
 type ChatTurn = { role: "user" | "assistant"; content: string; payload?: TtydAskResponse };
 type TtydAskResponse = {
   ok?: boolean;
@@ -335,17 +340,23 @@ export function DataSemanticChatPage() {
       </header>
 
       <div className="dsc-examples">
-        {examples.map((ex) => (
-          <button
-            key={ex.id}
-            type="button"
-            className="dsc-chip"
-            disabled={busy}
-            onClick={() => void ask(ex.description_de ?? ex.id)}
-          >
-            {ex.description_de ?? ex.id}
-          </button>
-        ))}
+        {examples.map((ex) => {
+          const chip = ex.chip_label_de ?? ex.description_de ?? ex.id;
+          const prompt = ex.ttyd_prompt_de ?? ex.description_de ?? ex.id;
+          const diso = ex.id.startsWith("gq_diso_");
+          return (
+            <button
+              key={ex.id}
+              type="button"
+              className={`dsc-chip${diso ? " dsc-chip-diso" : ""}`}
+              disabled={busy}
+              title={prompt}
+              onClick={() => void ask(prompt)}
+            >
+              {chip}
+            </button>
+          );
+        })}
       </div>
 
       <div className="dsc-main">
