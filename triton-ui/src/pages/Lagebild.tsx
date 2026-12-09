@@ -31,6 +31,7 @@ import {
   type PositionTrack,
   type TrackKind,
 } from "../lib/position-tracks";
+import { type RouteTrackWindowHours } from "../lib/track-timeline";
 import type { WeatherMapData } from "../lib/nba-weather-map";
 import type { LidarScan } from "../lib/lidar";
 import { openLidarScanFromLagebild } from "../lib/lidar-nav";
@@ -133,6 +134,7 @@ export function LagebildPage({ filters }: Props) {
   const [tracksRowCount, setTracksRowCount] = useState<number | null>(null);
   const [tracksError, setTracksError] = useState<string | null>(null);
   const [tracksHoursUsed, setTracksHoursUsed] = useState(24);
+  const [routeTrackWindowHours, setRouteTrackWindowHours] = useState<RouteTrackWindowHours>(24);
   const [nbaIncidents, setNbaIncidents] = useState<NbaIncident[]>([]);
   const [nbaSource, setNbaSource] = useState("…");
   const [weatherMap, setWeatherMap] = useState<WeatherMapData | null>(null);
@@ -270,7 +272,7 @@ export function LagebildPage({ filters }: Props) {
 
   const routeTrackHighlightIds = useMemo(() => new Set(routeTrackIds), [routeTrackIds]);
 
-  const routeTrackFetchKey = routeTrackIds.join(",");
+  const routeTrackFetchKey = `${routeTrackIds.join(",")}|${routeTrackWindowHours}`;
 
   useEffect(() => {
     if (routeTrackIds.length === 0) {
@@ -284,7 +286,9 @@ export function LagebildPage({ filters }: Props) {
     setTracksError(null);
     void (async () => {
       try {
-        const hourWindows = [24, 72, 168] as const;
+        const fallbackHours = [routeTrackWindowHours, 168].filter(
+          (h, i, arr) => arr.indexOf(h) === i
+        );
         let res: {
           ok?: boolean;
           rows?: Record<string, unknown>[];
@@ -294,9 +298,9 @@ export function LagebildPage({ filters }: Props) {
           error?: string;
           fallbackReason?: string;
         } = {};
-        let hoursUsed = 24;
+        let hoursUsed = routeTrackWindowHours;
         let rows: Record<string, unknown>[] = [];
-        for (const hours of hourWindows) {
+        for (const hours of fallbackHours) {
           const qs = buildTracksQueryString({ hours, trackIds: routeTrackIds });
           res = await fetchJson(`/api/position-tracks?${qs}`);
           rows = res.rows ?? [];
@@ -560,12 +564,12 @@ export function LagebildPage({ filters }: Props) {
         />
         <p className="lagebild-route-pick-hint panel-sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
           Bis zu {MAX_LAGEBILD_ROUTE_PICKS} Objekte auf der Karte anklicken (AIS, {BLUE_FLEET_LABEL},{" "}
-          {RED_FLEET_LABEL}) — 24h-Route mit Zeitregler unten.
+          {RED_FLEET_LABEL}) — Route mit Zeitregler und Fenster 24/48/72h unten.
         </p>
       </section>
 
       <section ref={routePanelRef} className="panel lagebild-route-panel" style={{ marginTop: 8 }}>
-        <h2 className="panel-title">Routen · Zeitachse (24h)</h2>
+        <h2 className="panel-title">Routen · Zeitachse ({routeTrackWindowHours}h)</h2>
         <p className="panel-sub" style={{ margin: "0 0 8px", fontSize: 12, color: "var(--text-muted)" }}>
           {routeTrackIds.length === 0 ? (
             "Noch keine Auswahl — Objekt auf der Lagebild-Karte anklicken."
@@ -575,14 +579,15 @@ export function LagebildPage({ filters }: Props) {
             <span className="text-muted">{tracksError}</span>
           ) : (
             <>
-              {routeTrackIds.length} ausgewählt · {tracksHoursUsed}h · source {trackSource}
-              {tracksHoursUsed > 24 ? " (24h leer — erweitertes Fenster)" : ""}
+              {routeTrackIds.length} ausgewählt · Abruf {tracksHoursUsed}h · Anzeige {routeTrackWindowHours}h ·
+              source {trackSource}
+              {tracksHoursUsed > routeTrackWindowHours ? " (erweiterter Abruf — wenig Daten im Fenster)" : ""}
             </>
           )}
         </p>
         {routeTrackIds.length > 0 && tracksTruncated && !tracksLoading && (
           <p className="route-track-truncate-warn" role="status">
-            Trino lieferte nur einen Teil der 24h-Punkte
+            Trino lieferte nur einen Teil der {routeTrackWindowHours}h-Punkte
             {tracksRowCount != null ? ` (${tracksRowCount.toLocaleString("de-DE")} Zeilen)` : ""}
             — die Brücke stoppt am SQL-
             <code>LIMIT</code> bzw. <code>TRINO_MAX_ROWS</code>.
@@ -594,6 +599,8 @@ export function LagebildPage({ filters }: Props) {
             selectedIds={routeTrackIds}
             loading={tracksLoading}
             truncated={tracksTruncated}
+            windowHours={routeTrackWindowHours}
+            onWindowHoursChange={setRouteTrackWindowHours}
             onRemoveTrack={removeRouteTrack}
           />
         ) : null}
