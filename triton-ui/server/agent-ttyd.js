@@ -45,6 +45,10 @@ export function resolveGoldenExample(text) {
     for (const c of ex.classes || []) {
       if (hay.includes(norm(c))) score += 1;
     }
+    if (/\bcontainerschiff|\bcontainer\b|\bcontainership/.test(hay)) {
+      if (ex.id?.includes("container")) score += 12;
+      if (ex.id === "gq_civilian_near_harbour") score -= 4;
+    }
     if (score > bestScore) {
       bestScore = score;
       best = ex;

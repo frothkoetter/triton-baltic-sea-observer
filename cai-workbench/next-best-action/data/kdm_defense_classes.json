@@ -179,6 +179,28 @@
       "description_de": "Fischereifahrzeuge in der Nähe von Kiel (AIS, nicht ships.lat)"
     },
     {
+      "id": "gq_container_near_harbour",
+      "chip_label_de": "Container · Hafen-Radius",
+      "ttyd_prompt_de": "Zeige die Containerschiffe mit vollem Namen, die 50 km von Kiel entfernt sind.",
+      "prompts": [
+        "containerschiff",
+        "container ship",
+        "container",
+        "containership",
+        "vollem namen",
+        "vollständig",
+        "full name",
+        "km",
+        "Kiel",
+        "hafen",
+        "nahe",
+        "schiffe"
+      ],
+      "classes": ["MaritimePlatform", "AISTrackReport", "PortFacility"],
+      "kg_query_id": null,
+      "description_de": "Containerschiffe nahe Ostsee-Hafen (vessel_type + ship_name)"
+    },
+    {
       "id": "gq_civilian_near_harbour",
       "prompts": [
         "zivil",
