@@ -82,6 +82,7 @@ See `.env.example`. Credentials belong only in `.env.local`.
 | `TRITON_FORCE_SAMPLE_DATA` | `true` to skip Impala/Trino and use embedded demo data |
 | *(autonomous demo)* | Leave `TRINO_*` / `IMPALA_*` empty **or** set `TRITON_FORCE_SAMPLE_DATA=true` — Lagebild uses `sample-data.js` **or** a **live snapshot** if present under `server/data/live-snapshot/` |
 | **Live snapshot demo** | On CML with Trino up: `bash scripts/capture-live-snapshot.sh` → then use footer **Demo** offline with real captured rows (`/api/health` → `liveSnapshot.available`) |
+| **Demo S3 artifacts** | After capture: `bash scripts/download-demo-snapshot-s3.sh` — AWS CLI fetch of LAS/HDF5/`hadoop_file_url` + SITREP PDFs from snapshot (`LAGEBILD_ARTIFACTS_DIR` → `server/data/demo-artifacts/sitrep`) |
 | `PROXIMITY_ALERT_API_KEY` | SSB MVE key for Schiffsnähe (`GET /api/proximity-alerts`) |
 
 ## Impala notes

@@ -23,6 +23,26 @@ API responses use `source: "sample-snapshot"` (KPI line **sample-snapshot**) whe
 
 Re-run capture after simulator/warehouse updates; commit snapshot files if you want them in git (can be large).
 
+## S3 artifact bytes (LiDAR / DAS / SITREP PDF)
+
+Catalog rows live in the JSON files above; **file content** is still read from S3 (or local SITREP dir). To pull exactly the objects referenced by the snapshot:
+
+```bash
+cd ~/triton-ui
+# same env as Application: SITREP_S3_PREFIX, S3_WORKLOAD_* + S3_ENDPOINT_URL, or AWS_PROFILE (SSO)
+bash scripts/download-demo-snapshot-s3.sh --dry-run
+bash scripts/download-demo-snapshot-s3.sh
+# optional: --profile YOUR_PROFILE  |  --include-embedded (no lidar/das rows yet)
+```
+
+Writes under `server/data/demo-artifacts/`:
+
+- `sitrep/` — PDFs + `index.json` (set **`LAGEBILD_ARTIFACTS_DIR`** to this path for demo SITREP without S3)
+- `s3-objects/<bucket>/<key>` — LAS/HDF5 mirrors for tarball or re-upload
+- `download-manifest.json` — what was fetched
+
+To bulk-download **today’s** prefix by date instead of snapshot URIs, use repo-root [`scripts/download-today-s3-artifacts.sh`](../../../../scripts/download-today-s3-artifacts.sh).
+
 ## Without snapshot
 
 Falls back to built-in `sample-data.js` (synthetic Baltic demo).
