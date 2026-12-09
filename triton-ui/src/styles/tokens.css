@@ -1891,6 +1891,59 @@ body.lagebild-map-fs-active {
   padding: 12px 14px;
 }
 
+.dsc-kg-meta-trigger {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.dsc-kg-meta-trigger:hover,
+.dsc-kg-meta-trigger:focus-visible {
+  background: var(--bg-elevated);
+  outline: 1px solid var(--border-subtle);
+}
+
+.dsc-kg-open-full {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+
+.dsc-kg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(8, 12, 18, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.dsc-kg-modal {
+  width: min(980px, 96vw);
+  max-height: min(90vh, 880px);
+  overflow: auto;
+  padding: 14px 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.dsc-kg-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
 .dsc-examples {
   display: flex;
   flex-wrap: wrap;
