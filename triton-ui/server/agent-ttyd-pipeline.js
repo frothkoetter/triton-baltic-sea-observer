@@ -15,6 +15,7 @@ import { tryComposeDynamicSql } from "./agent-ttyd-compose-sql.js";
 import { validateReadOnlySql } from "./sql-validator.js";
 import { sanitizeForJson } from "./json-safe.js";
 import { getJc3iedmBridge, lookupJc3iedmPhysicalMap } from "./agent-jc3iedm.js";
+import { worldMonitorForTtyd, worldMonitorSynthesizerMarkdown } from "./agent-worldmonitor-mcp.js";
 
 function jc3iedmGroundingMarkdown(classIds) {
   const bridge = getJc3iedmBridge();
@@ -62,6 +63,7 @@ function agentMapper(text, example) {
     agent: "ontology_mapper",
     ok: true,
     example_id: ex.id,
+    golden_example: ex,
     score: resolved.score,
     kdm_classes: ex.classes,
     mapping_plan: mappingPlan,
@@ -170,6 +172,7 @@ function agentSynthesizer(text, mapperOut, analyticOut, kgCompare) {
     md += `**SQL:** fehlgeschlagen — ${analyticOut.error ?? "unknown"}\n`;
   }
   md += jc3iedmGroundingMarkdown(mapperOut.kdm_classes);
+  md += worldMonitorSynthesizerMarkdown(mapperOut.worldmonitor);
   md += `\n**KG↔Plan overlap:** ${kgCompare?.overlap_count ?? 0}\n`;
   const gaps = [...(kgCompare?.tables_plan_only ?? []).map((t) => `KG-Kante fehlt: ${t}`)];
   return {
@@ -219,6 +222,12 @@ export async function runTtydAsk({ text, queryWarehouse }) {
       })
     : null;
   const graph_search = searchSemanticaGraph(trimmed, { limit: 6 });
+  const worldmonitor = mapper.ok
+    ? await worldMonitorForTtyd(mapper.golden_example)
+    : null;
+  if (mapper.ok && worldmonitor) {
+    mapper.worldmonitor = worldmonitor;
+  }
   const analytic = await agentAnalytic(mapper, queryWarehouse, trimmed);
   const sql_validation =
     mapper.ok && analytic.sql
@@ -232,6 +241,7 @@ export async function runTtydAsk({ text, queryWarehouse }) {
     user_text: trimmed,
     ontology_bindings,
     semantica_mcp,
+    worldmonitor,
     graph_viz,
     graph_search,
     sql_validation,

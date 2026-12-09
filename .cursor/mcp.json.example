@@ -21,6 +21,9 @@
       "env": {
         "SEMANTICA_KG_PATH": "cai-workbench/next-best-action/data/baltic_ontology.json"
       }
+    },
+    "worldmonitor": {
+      "url": "https://worldmonitor.app/mcp"
     }
   }
 }

@@ -49,6 +49,15 @@ export function resolveGoldenExample(text) {
       if (ex.id?.includes("container")) score += 12;
       if (ex.id === "gq_civilian_near_harbour") score -= 4;
     }
+    if (/\b(world monitor|worldmonitor|osint|länderrisiko|country risk)\b|chokepoint|seeenge\b/.test(hay)) {
+      if (ex.id?.startsWith("gq_wm_")) score += 10;
+    }
+    if (/\bsanktion/.test(hay) && /\bostsee|baltic|polen|estland|schweden|länder/i.test(hay)) {
+      if (ex.id === "gq_wm_sanctions_baltic_lage") score += 12;
+    }
+    if (/\bpipeline|ostsee.?pipeline|nord stream|baltic connector/i.test(hay) && /\bchokepoint|suez|hormuz|risiko/i.test(hay)) {
+      if (ex.id === "gq_wm_chokepoint_pipeline_context") score += 12;
+    }
     if (score > bestScore) {
       bestScore = score;
       best = ex;

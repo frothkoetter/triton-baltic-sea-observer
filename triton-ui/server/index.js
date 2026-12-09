@@ -89,6 +89,7 @@ import {
   searchSemanticaGraph,
   semanticaEnvPaths,
 } from "./agent-semantica-mcp.js";
+import { worldMonitorStatus } from "./agent-worldmonitor-mcp.js";
 import { demoArtifactStatus, snapshotStatus } from "./sample-snapshot-loader.js";
 import {
   COOKIE_NAME,
@@ -641,6 +642,10 @@ app.get("/api/agents/nato-terminology-catalog", (_req, res) => {
 
 app.get("/api/agents/ontology-map", (_req, res) => {
   res.json(readOntologyMapApi());
+});
+
+app.get("/api/agents/worldmonitor/status", (_req, res) => {
+  res.json({ ok: true, ...worldMonitorStatus() });
 });
 
 app.get("/api/agents/semantica/paths", (_req, res) => {

@@ -162,6 +162,20 @@ export const KG_SQL_QUERIES = [
     `),
   },
   {
+    id: "ttyd_ostsee_pipelines",
+    label: "TTYD · Ostsee-Pipelines (Trino)",
+    entity_id: "SituationPictureEntry",
+    alert_types: ["pipeline_integrity"],
+    description: "Golden WM hybrid — pipeline_name + status from defense.ostsee_pipelines.",
+    sql: qualify(`
+      SELECT pipeline_name, medium, status, geo_typ, quelle
+      FROM {defense}.ostsee_pipelines
+      WHERE geometrie_wkt IS NOT NULL
+      ORDER BY pipeline_name
+      LIMIT 20
+    `),
+  },
+  {
     id: "ttyd_sanctioned_latest_ais",
     label: "TTYD · SanctionedMaritimePlatform + latest AIS",
     entity_id: "SanctionedMaritimePlatform",

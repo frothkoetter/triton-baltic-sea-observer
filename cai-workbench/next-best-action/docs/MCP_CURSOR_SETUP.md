@@ -43,9 +43,15 @@ Always run the job from `cai-workbench/next-best-action` (or `cml_job` / `entry.
 
 `SEMANTICA_KG_PATH` can point at the repo ontology JSON until a full KG is exported to RDF.
 
+## World Monitor MCP (TTYD hybrid OSINT)
+
+- Docs: [worldmonitor.app/docs/mcp-overview](https://www.worldmonitor.app/docs/mcp-overview)
+- Cursor: merge `worldmonitor` from repo [`.cursor/mcp.json.example`](../../../.cursor/mcp.json.example) (`url`: `https://worldmonitor.app/mcp`) — OAuth sign-in, no repo secret.
+- CML **triton-ui** Application: `WORLDMONITOR_API_KEY` (`wm_…`) for `/api/agents/worldmonitor/status` and hybrid TTYD golden examples `gq_wm_*` — see [`docs/IMPLEMENTIERUNGSPLAN_WORLDMONITOR_MCP.md`](../../../docs/IMPLEMENTIERUNGSPLAN_WORLDMONITOR_MCP.md).
+
 ## Verify in Cursor
 
-1. Settings → MCP → confirm both servers show **connected**.
+1. Settings → MCP → confirm Iceberg, Semantica, and (optional) World Monitor show **connected**.
 2. In NBA chat, ask the agent to list latest Iceberg snapshot ids for `ships` and `ais_events_ice` in `iceberg.defense`.
 3. After an incident run, open `artifacts/nba/<flow_uuid>/semantica_record.json` (or HITL **Phase 8 — Semantica MCP bridge**) and call `record_decision` with the summarized fields.
 

@@ -34,6 +34,12 @@ type TtydAskResponse = {
     graph_summary?: { graph_ready_for_sql?: boolean; backend?: string; ontology_class_count?: number };
     sql_agent_hints?: string | null;
   };
+  worldmonitor?: {
+    configured?: boolean;
+    executed?: number;
+    calls?: { ok?: boolean; tool?: string; from_cache?: boolean; error?: string; skipped?: boolean }[];
+    disclaimer_de?: string;
+  };
   sql_validation?: { ok?: boolean; warnings?: string[] };
   kg_compare?: { overlap_count?: number; tables_in_both?: string[] };
   agents?: {
@@ -109,6 +115,15 @@ function AssistantCard({ payload }: { payload: TtydAskResponse }) {
             Semantica MCP:{" "}
             {payload.semantica_mcp.graph_summary?.graph_ready_for_sql ? "graph_ready_for_sql" : "snapshot"}{" "}
             ({payload.semantica_mcp.graph_summary?.backend ?? "—"})
+          </p>
+        ) : null}
+        {payload.worldmonitor?.calls?.length ? (
+          <p className="text-muted" style={{ fontSize: 10 }}>
+            World Monitor OSINT: {payload.worldmonitor.executed ?? 0} tool(s)
+            {payload.worldmonitor.calls.filter((c) => c.ok).length
+              ? ` · ${payload.worldmonitor.calls.filter((c) => c.ok).map((c) => c.tool).join(", ")}`
+              : " · nicht verfügbar (Key/Quota)"}{" "}
+            — NATO UNCLASS // TRAINING
           </p>
         ) : null}
       </details>

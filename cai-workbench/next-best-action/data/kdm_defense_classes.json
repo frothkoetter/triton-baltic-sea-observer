@@ -107,6 +107,62 @@
   ],
   "golden_examples": [
     {
+      "id": "gq_wm_sanctions_baltic_lage",
+      "chip_label_de": "Hybrid · Sanktionen + WM Länder",
+      "ttyd_prompt_de": "Sanktionierte Schiffe aus Trino und Länderrisiko Polen/Schweden (World Monitor OSINT) für die Ostsee-Lage.",
+      "prompts": [
+        "world monitor",
+        "osint",
+        "länderrisiko",
+        "country risk",
+        "sanktion ostsee",
+        "baltic sanctions",
+        "polen schweden risiko",
+        "sanktionierte schiffe länder"
+      ],
+      "classes": ["ObjectTypeAffiliation", "MaritimePlatform", "AISTrackReport"],
+      "kg_query_id": "ttyd_sanctioned_latest_ais",
+      "description_de": "Hybrid: Trino Sanktionsschiffe + World Monitor Länderrisiko (OSINT, UNCLASS)",
+      "worldmonitor": {
+        "tools": [
+          {
+            "name": "get_country_risk",
+            "arguments": { "country_code": "PL", "jmespath": "{cii: cii_score, sanctions: sanctions_exposure}" }
+          },
+          {
+            "name": "get_country_risk",
+            "arguments": { "country_code": "SE", "jmespath": "{cii: cii_score, sanctions: sanctions_exposure}" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gq_wm_chokepoint_pipeline_context",
+      "chip_label_de": "Hybrid · Pipeline + Chokepoint",
+      "ttyd_prompt_de": "Ostsee-Pipelines aus Trino und Engpass-Status Suez (World Monitor) für Supply-Chain-Kontext.",
+      "prompts": [
+        "chokepoint",
+        "seeenge",
+        "suez",
+        "pipeline risiko",
+        "ostsee pipeline",
+        "nord stream choke",
+        "world monitor maritime",
+        "supply chain baltic"
+      ],
+      "classes": ["SituationPictureEntry", "MaritimePlatform"],
+      "kg_query_id": "ttyd_ostsee_pipelines",
+      "description_de": "Hybrid: Trino ostsee_pipelines + World Monitor chokepoint_status (OSINT)",
+      "worldmonitor": {
+        "tools": [
+          {
+            "name": "get_chokepoint_status",
+            "arguments": { "jmespath": "chokepoints[].{slug: slug, risk: risk_level, transits: today_count}" }
+          }
+        ]
+      }
+    },
+    {
       "id": "gq_sanctioned_ais",
       "prompts": ["sanctioned", "sanction_reason", "latest ais", "AISTrackReport"],
       "classes": ["SanctionedMaritimePlatform", "AISTrackReport"],

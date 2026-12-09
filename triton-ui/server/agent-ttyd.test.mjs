@@ -22,6 +22,14 @@ test("mapping plan includes ais not ships-only for positions", () => {
   assert.ok(plan.tables.includes("ais_events_ice"));
 });
 
+test("resolve wm hybrid sanctions baltic", () => {
+  const r = resolveGoldenExample(
+    "Sanktionierte Schiffe und Länderrisiko Polen Ostsee World Monitor OSINT",
+  );
+  assert.equal(r.ok, true);
+  assert.equal(r.example.id, "gq_wm_sanctions_baltic_lage");
+});
+
 test("kg vs plan overlap for gps jamming", () => {
   const r = resolveGoldenExample("gps jamming adsb_nic");
   const plan = buildMappingPlan(r.example);
