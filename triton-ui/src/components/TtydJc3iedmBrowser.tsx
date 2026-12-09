@@ -48,6 +48,7 @@ export function TtydJc3iedmBrowser({ onPickClass }: Props) {
   const [selected, setSelected] = useState<Jc3Class | null>(null);
   const [physicalDetail, setPhysicalDetail] = useState<PhysicalMatch | null>(null);
   const [physicalBusy, setPhysicalBusy] = useState(false);
+  const [searchError, setSearchError] = useState("");
 
   useEffect(() => {
     void fetchJson<{
@@ -60,12 +61,18 @@ export function TtydJc3iedmBrowser({ onPickClass }: Props) {
   useEffect(() => {
     let cancelled = false;
     setBusy(true);
+    setSearchError("");
     const t = window.setTimeout(() => {
-      void fetchJson<{ matches?: Jc3Class[] }>(
+      void fetchJson<{ ok?: boolean; error?: string; matches?: Jc3Class[] }>(
         `/api/agents/jc3iedm/classes?q=${encodeURIComponent(query)}&limit=30`
       ).then((res) => {
         if (!cancelled) {
-          setMatches(res.matches ?? []);
+          if (res.ok === false) {
+            setSearchError(res.error ?? "JC3IEDM-Index nicht geladen");
+            setMatches([]);
+          } else {
+            setMatches(res.matches ?? []);
+          }
           setBusy(false);
         }
       });
@@ -129,6 +136,16 @@ export function TtydJc3iedmBrowser({ onPickClass }: Props) {
         ))}
       </ul>
       {busy ? <p className="text-muted" style={{ fontSize: 10 }}>…</p> : null}
+      {searchError ? (
+        <p className="error-box" style={{ fontSize: 10, marginTop: 6 }}>
+          {searchError}
+        </p>
+      ) : null}
+      {!busy && !searchError && query.trim() && matches.length === 0 ? (
+        <p className="text-muted" style={{ fontSize: 10, marginTop: 6 }}>
+          Keine Treffer für „{query.trim()}“.
+        </p>
+      ) : null}
 
       {selected ? (
         <div className="dsc-jc3-detail" style={{ marginTop: 8, fontSize: 11 }}>

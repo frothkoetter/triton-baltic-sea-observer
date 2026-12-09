@@ -414,9 +414,10 @@ export function buildSemanticaKgGraph() {
     semanticaBridge = readJson(SEMANTICA_SAMPLE);
   }
 
-  const jc3Slice = buildJc3iedmKgSlice();
+  const existingNodeIds = new Set(nodes.map((n) => n.id));
+  const jc3Slice = buildJc3iedmKgSlice({ existingNodeIds });
   for (const n of jc3Slice.nodes) {
-    nodes.push(n);
+    if (!nodes.find((x) => x.id === n.id)) nodes.push(n);
   }
   for (const e of jc3Slice.edges) {
     edges.push(e);
@@ -435,6 +436,7 @@ export function buildSemanticaKgGraph() {
         class_count: jc3Slice.class_count,
         bridge_node_count: jc3Slice.nodes.length,
         bridge_edge_count: jc3Slice.edges.length,
+        bridge_class_nodes: jc3Slice.bridge_class_nodes,
         source: "DISO Zenodo 10.5281/zenodo.20059506",
       },
       mcp: {

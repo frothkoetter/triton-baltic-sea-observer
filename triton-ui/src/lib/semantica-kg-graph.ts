@@ -6,6 +6,7 @@ export type KgGraphNodeKind =
   | "TrinoTable"
   | "RulebookRef"
   | "JC3IEDMClass"
+  | "KdmDefenseClass"
   | "ExternalOntology"
   | string;
 
@@ -39,6 +40,8 @@ export type SemanticaKgApiNode = {
   iri?: string;
   table?: string;
   role?: string;
+  jc3iedm_id?: string;
+  kdm_class?: string;
 };
 
 export type SemanticaKgApiEdge = {
@@ -67,6 +70,8 @@ export function normalizeSemanticaKgGraph(graph: SemanticaKgApiGraph | null | un
         iri: n.iri,
         table_name: n.table,
         role: n.role,
+        jc3iedm_id: n.jc3iedm_id,
+        kdm_class: n.kdm_class,
       },
     })),
     relationships: edges.map((e, i) => ({

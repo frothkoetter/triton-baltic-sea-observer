@@ -11,6 +11,7 @@ const REPO_ROOT = process.env.TRITON_REPO_ROOT
   ? path.resolve(process.env.TRITON_REPO_ROOT)
   : path.resolve(__dirname, "..", "..");
 const ONTOLOGY_DIR = path.join(REPO_ROOT, "cdw-analyse", "ontology");
+const KDM_FILE = path.join(REPO_ROOT, "cai-workbench", "next-best-action", "data", "kdm_defense_classes.json");
 const INDEX_FILE = path.join(ONTOLOGY_DIR, "data", "jc3iedm_class_index.json");
 const STATS_FILE = path.join(ONTOLOGY_DIR, "data", "jc3iedm_stats.json");
 const BRIDGE_FILE = path.join(ONTOLOGY_DIR, "jc3iedm_triton_bridge.yaml");
@@ -44,17 +45,23 @@ function parseBridgeYaml(text) {
       if (!current.jc3iedm_class) current.jc3iedm_class = j[1].trim();
       else current.jc3iedm_class_secondary = j[1].trim();
     }
+    const sec = line.match(/^\s*jc3iedm_class_secondary:\s*(.+)$/);
+    if (sec && current) current.jc3iedm_class_secondary = sec[1].trim();
   }
   if (current) mappings.push(current);
   return mappings;
 }
 
 export function getJc3iedmIndex() {
-  if (_indexCache) return _indexCache;
+  if (_indexCache) {
+    return _indexCache.ok === true ? _indexCache : { ok: true, ..._indexCache };
+  }
   const raw = readJsonSafe(INDEX_FILE);
-  if (!raw?.classes) return { ok: false, error: "jc3iedm_class_index.json missing — run build_jc3iedm_index.py" };
-  _indexCache = raw;
-  return { ok: true, ...raw };
+  if (!raw?.classes) {
+    return { ok: false, error: "jc3iedm_class_index.json missing — run build_jc3iedm_index.py" };
+  }
+  _indexCache = { ok: true, ...raw };
+  return _indexCache;
 }
 
 export function getJc3iedmBridge() {
@@ -75,6 +82,16 @@ export function getJc3iedmPhysicalMap() {
   }
   _physicalMapCache = { ok: true, ...raw };
   return _physicalMapCache;
+}
+
+function bridgedJc3ClassIds() {
+  const ids = new Set();
+  for (const row of getJc3iedmBridge().mappings ?? []) {
+    for (const jc3 of [row.jc3iedm_class, row.jc3iedm_class_secondary].filter(Boolean)) {
+      ids.add(jc3);
+    }
+  }
+  return ids;
 }
 
 function physicalSummaryForClass(classId) {
@@ -135,65 +152,94 @@ export function getJc3iedmSummary() {
   };
 }
 
+function scoreJc3ClassMatch(c, q, bridged) {
+  const id = c.id.toLowerCase();
+  const label = String(c.label ?? "").toLowerCase();
+  const comment = String(c.comment ?? "").toLowerCase();
+  let score = 0;
+  if (id === q) score = 100;
+  else if (id.startsWith(q)) score = 80;
+  else if (id.includes(q)) score = 60;
+  else if (label === q) score = 55;
+  else if (label.includes(q)) score = 40;
+  else if (q.length >= 5 && comment.includes(q)) score = 20;
+  else if (q.length >= 3) {
+    const re = new RegExp(`\\b${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+    if (re.test(comment) || re.test(label)) score = 25;
+  }
+  if (score > 0 && bridged.has(c.id)) score += 8;
+  if (score > 0 && physicalSummaryForClass(c.id)) score += 4;
+  return score;
+}
+
 export function searchJc3iedmClasses(query, { limit = 40 } = {}) {
   const index = getJc3iedmIndex();
   if (!index.ok) return { ok: false, error: index.error, matches: [] };
   const q = String(query ?? "").trim().toLowerCase();
   const cap = Math.min(200, Math.max(1, Number(limit) || 40));
   const classes = index.classes ?? [];
+  const bridged = bridgedJc3ClassIds();
   const scored = [];
-  for (const c of classes) {
-    if (!q) {
-      scored.push([0, c]);
-      continue;
+
+  if (!q) {
+    const preferred = classes.filter((c) => bridged.has(c.id));
+    const rest = classes.filter((c) => !bridged.has(c.id));
+    for (const c of [...preferred, ...rest]) scored.push([bridged.has(c.id) ? 1 : 0, c]);
+    scored.sort((a, b) => b[0] - a[0] || a[1].id.localeCompare(b[1].id));
+  } else {
+    for (const c of classes) {
+      const score = scoreJc3ClassMatch(c, q, bridged);
+      if (score > 0) scored.push([score, c]);
     }
-    const id = c.id.toLowerCase();
-    const label = String(c.label ?? "").toLowerCase();
-    const comment = String(c.comment ?? "").toLowerCase();
-    let score = 0;
-    if (id === q) score = 100;
-    else if (id.startsWith(q)) score = 80;
-    else if (id.includes(q)) score = 60;
-    else if (label.includes(q)) score = 40;
-    else if (comment.includes(q)) score = 20;
-    if (score > 0) scored.push([score, c]);
+    scored.sort((a, b) => b[0] - a[0] || a[1].id.localeCompare(b[1].id));
   }
-  scored.sort((a, b) => b[0] - a[0] || a[1].id.localeCompare(b[1].id));
-  const matches = (q ? scored : classes.map((c) => [0, c]))
-    .slice(0, cap)
-    .map(([, c]) => {
-      const phys = physicalSummaryForClass(c.id);
-      return phys ? { ...c, physical: phys } : c;
-    });
+
+  const matches = scored.slice(0, cap).map(([, c]) => {
+    const phys = physicalSummaryForClass(c.id);
+    return phys ? { ...c, physical: phys } : c;
+  });
   return { ok: true, query: q, count: matches.length, matches };
 }
 
 /** Nodes/edges for Semantica kg-graph (bridge + hierarchy snippet). */
-export function buildJc3iedmKgSlice({ maxBridgeNodes = 64 } = {}) {
+export function buildJc3iedmKgSlice({ maxParentNodes = 48, existingNodeIds = null } = {}) {
   const index = getJc3iedmIndex();
   const bridge = getJc3iedmBridge();
-  if (!index.ok) return { nodes: [], edges: [] };
+  const stats = readJsonSafe(STATS_FILE);
+  const physical = getJc3iedmPhysicalMap();
+  if (!index.ok) return { nodes: [], edges: [], class_count: 0 };
+
+  const kdmDoc = fs.existsSync(KDM_FILE) ? readJsonSafe(KDM_FILE) : { classes: [] };
+  const kdmById = Object.fromEntries((kdmDoc.classes ?? []).map((c) => [c.class_id, c]));
 
   const byId = new Map((index.classes ?? []).map((c) => [c.id, c]));
   const nodes = [];
   const edges = [];
-  const seen = new Set();
+  const seenJc3 = new Set();
+  const nodeIds = existingNodeIds ?? new Set();
+
+  function ensureNode(node) {
+    if (nodeIds.has(node.id)) return false;
+    nodes.push(node);
+    nodeIds.add(node.id);
+    return true;
+  }
 
   const jc3OntologyId = "ontology:jc3iedm";
-  nodes.push({
+  ensureNode({
     id: jc3OntologyId,
     kind: "ExternalOntology",
     label: "JC3IEDM 3.0 (DISO)",
-    iri: index.stats?.ontology_iri,
+    iri: stats?.ontology_iri,
   });
 
   function addJc3Class(classId, source = "jc3iedm_bridge") {
-    if (!classId || seen.has(classId)) return;
+    if (!classId || seenJc3.has(classId)) return;
     const meta = byId.get(classId);
     if (!meta) return;
-    seen.add(classId);
+    seenJc3.add(classId);
     const nid = `jc3:${classId}`;
-    nodes.push({
+    ensureNode({
       id: nid,
       kind: "JC3IEDMClass",
       label: meta.label || classId,
@@ -202,33 +248,80 @@ export function buildJc3iedmKgSlice({ maxBridgeNodes = 64 } = {}) {
       source,
     });
     edges.push({ from: nid, to: jc3OntologyId, relation: "definedIn" });
-    if (meta.parent_id && byId.has(meta.parent_id)) {
-      const pid = `jc3:${meta.parent_id}`;
-      if (!seen.has(meta.parent_id) && seen.size < maxBridgeNodes) {
-        addJc3Class(meta.parent_id, "jc3iedm_parent");
+  }
+
+  function addParentChain(classId, budgetLeft) {
+    let current = byId.get(classId);
+    let hops = budgetLeft;
+    while (current?.parent_id && hops > 0 && byId.has(current.parent_id)) {
+      const parentId = current.parent_id;
+      if (!seenJc3.has(parentId)) {
+        addJc3Class(parentId, "jc3iedm_parent");
+        hops -= 1;
       }
-      if (seen.has(meta.parent_id)) {
+      const nid = `jc3:${classId}`;
+      const pid = `jc3:${parentId}`;
+      if (seenJc3.has(classId) && seenJc3.has(parentId)) {
         edges.push({ from: nid, to: pid, relation: "subClassOf" });
       }
+      classId = parentId;
+      current = byId.get(classId);
     }
   }
 
+  const bridgeJc3Ids = new Set();
   for (const row of bridge.mappings ?? []) {
-    const tritonId = `concept:${row.triton_class}`;
     for (const jc3 of [row.jc3iedm_class, row.jc3iedm_class_secondary].filter(Boolean)) {
-      addJc3Class(jc3);
+      bridgeJc3Ids.add(jc3);
+    }
+  }
+
+  for (const jc3 of bridgeJc3Ids) addJc3Class(jc3, "jc3iedm_bridge");
+  for (const jc3 of bridgeJc3Ids) addParentChain(jc3, maxParentNodes);
+
+  for (const row of bridge.mappings ?? []) {
+    const kdmId = `kdm:${row.triton_class}`;
+    const kdmMeta = kdmById[row.triton_class];
+    ensureNode({
+      id: kdmId,
+      kind: "KdmDefenseClass",
+      label: kdmMeta?.label ?? row.triton_class,
+      kdm_class: row.triton_class,
+    });
+
+    for (const jc3 of [row.jc3iedm_class, row.jc3iedm_class_secondary].filter(Boolean)) {
       const jc3Node = `jc3:${jc3}`;
-      if (seen.has(jc3)) {
-        edges.push({
-          from: tritonId,
-          to: jc3Node,
-          relation: "alignedWithJC3IEDM",
-        });
+      if (seenJc3.has(jc3)) {
+        edges.push({ from: kdmId, to: jc3Node, relation: "alignedWithJC3IEDM" });
+      }
+
+      if (physical.ok) {
+        const phys =
+          physical.by_jc3iedm_class?.[jc3] ??
+          (row.jc3iedm_class === jc3 ? physical.class_mappings?.find((m) => m.jc3iedm_class === jc3) : null);
+        for (const tb of phys?.tables ?? []) {
+          const tableId = `table:${tb.table}`;
+          if (!nodeIds.has(tableId)) {
+            ensureNode({
+              id: tableId,
+              kind: "TrinoTable",
+              label: tb.qualified ?? `defense.${tb.table}`,
+              table: tb.table,
+              role: "jc3iedm_physical",
+            });
+          }
+          edges.push({ from: kdmId, to: tableId, relation: "groundedIn" });
+        }
       }
     }
   }
 
-  return { nodes, edges, class_count: index.stats?.class_count ?? index.classes?.length ?? 0 };
+  return {
+    nodes,
+    edges,
+    class_count: stats?.class_count ?? index.classes?.length ?? 0,
+    bridge_class_nodes: seenJc3.size,
+  };
 }
 
 export function invalidateJc3iedmCache() {

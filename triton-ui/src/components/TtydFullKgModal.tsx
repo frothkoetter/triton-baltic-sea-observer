@@ -68,8 +68,9 @@ export function TtydFullKgModal({ open, onClose, onSelectNode }: Props) {
               Semantica Knowledge Graph
             </h2>
             <p className="text-muted" style={{ margin: 0, fontSize: 11 }}>
-              Vollständiger Seed aus <span className="mono">baltic_ontology.json</span> +{" "}
-              <span className="mono">baltic_trino_mapping.json</span>
+              Triton-Seed (<span className="mono">baltic_ontology.json</span>,{" "}
+              <span className="mono">baltic_trino_mapping.json</span>) + DISO{" "}
+              <span className="mono">JC3IEDM</span>‑Brücke (KDM ↔ STANAG 5525 ↔ Trino)
               {meta.version ? ` · v${meta.version}` : ""}
               {meta.namespace ? ` · ${meta.namespace}` : ""}
             </p>
@@ -85,9 +86,10 @@ export function TtydFullKgModal({ open, onClose, onSelectNode }: Props) {
         {graph?.ok ? (
           <>
             <p className="text-muted" style={{ fontSize: 11, marginTop: 0 }}>
-              {graph.entities.length} Knoten · {graph.relationships.length} Kanten — Konzepte und semantische
-              Entitäten → Iceberg-Tabellen (<span className="mono">evidenceIn</span> /{" "}
-              <span className="mono">mapsTo</span>)
+              {graph.entities.length} Knoten · {graph.relationships.length} Kanten — Semantica-Konzepte,{" "}
+              <span className="mono">JC3IEDM</span>/<span className="mono">KDM</span>, Trino (
+              <span className="mono">mapsTo</span>, <span className="mono">alignedWithJC3IEDM</span>,{" "}
+              <span className="mono">groundedIn</span>)
             </p>
             <TtydKgGraphView
               graph={graph}

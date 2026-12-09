@@ -171,7 +171,7 @@ export function DataSemanticChatPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showCrew, setShowCrew] = useState(false);
-  const [kgCount, setKgCount] = useState({ nodes: 0, edges: 0 });
+  const [kgCount, setKgCount] = useState({ nodes: 0, edges: 0, jc3InGraph: 0 });
   const [jc3Count, setJc3Count] = useState<number | null>(null);
   const [mcpReady, setMcpReady] = useState<boolean | null>(null);
   const [fullKgOpen, setFullKgOpen] = useState(false);
@@ -188,11 +188,18 @@ export function DataSemanticChatPage() {
       const ttyd = await fetchJson<{ golden_examples?: TtydExample[] }>("/api/agents/ttyd");
       setExamples(ttyd.golden_examples ?? []);
       const kg = await fetchJson<{
-        graph?: { nodes?: unknown[]; edges?: unknown[]; jc3iedm?: { class_count?: number } };
+        graph?: {
+          nodes?: unknown[];
+          edges?: unknown[];
+          jc3iedm?: { class_count?: number; bridge_node_count?: number };
+        };
       }>("/api/agents/kg-graph");
+      const nodes = kg.graph?.nodes?.length ?? 0;
+      const jc3Bridge = kg.graph?.jc3iedm?.bridge_node_count ?? 0;
       setKgCount({
-        nodes: kg.graph?.nodes?.length ?? 0,
+        nodes,
         edges: kg.graph?.edges?.length ?? 0,
+        jc3InGraph: jc3Bridge,
       });
       setJc3Count(kg.graph?.jc3iedm?.class_count ?? null);
       const sem = await fetchJson<{ graph_ready_for_sql?: boolean; node_count?: number }>(
@@ -243,8 +250,22 @@ export function DataSemanticChatPage() {
           ? entity.metadata.table
           : null;
     const conceptId = entity.id.replace(/^concept:/, "");
+    const jc3Id =
+      typeof entity.metadata?.jc3iedm_id === "string"
+        ? entity.metadata.jc3iedm_id
+        : entity.id.replace(/^jc3:/, "");
+    const kdmClass =
+      typeof entity.metadata?.kdm_class === "string"
+        ? entity.metadata.kdm_class
+        : entity.id.replace(/^kdm:/, "");
     const nextDraft =
-      entity.type === "OntologyClass" || entity.type === "IncidentConcept"
+      entity.type === "JC3IEDMClass"
+        ? `Erkläre die JC3IEDM-Klasse ${jc3Id} (${entity.label}) und die Brücke zu Triton KDM / defense-Trino-Tabellen.`
+        : entity.type === "KdmDefenseClass"
+          ? `Erkläre das KDM-Konzept ${kdmClass} (${entity.label}), die JC3IEDM-Alignment und die zugehörigen iceberg.defense-Tabellen.`
+          : entity.type === "ExternalOntology" && entity.id.includes("jc3iedm")
+            ? `Überblick DISO JC3IEDM 3.0 im Triton-KG: Brückenklassen und Trino-Physical-Mapping.`
+            : entity.type === "OntologyClass" || entity.type === "IncidentConcept"
         ? `Erkläre Konzept ${entity.label || conceptId} und welche Evidence-Tabellen dafür in Trino genutzt werden.`
         : entity.type === "SemanticEntity"
           ? `Zeige die semantische Entität ${entity.label} und welche Trino-Tabellen / Joins dafür genutzt werden.`
@@ -291,7 +312,12 @@ export function DataSemanticChatPage() {
             onClick={() => setFullKgOpen(true)}
           >
             KG: {kgCount.nodes} Knoten / {kgCount.edges} Kanten
-            {jc3Count != null ? ` · JC3IEDM: ${jc3Count.toLocaleString("de-DE")} Klassen` : ""} · Semantica:{" "}
+            {kgCount.jc3InGraph > 0
+              ? ` (inkl. ${kgCount.jc3InGraph} DISO/JC3IEDM)`
+              : jc3Count != null
+                ? ` · JC3IEDM: ${jc3Count.toLocaleString("de-DE")} Klassen`
+                : ""}{" "}
+            · Semantica:{" "}
             {mcpReady == null ? "…" : mcpReady ? "bereit" : "Snapshot"}
           </button>
           <button
