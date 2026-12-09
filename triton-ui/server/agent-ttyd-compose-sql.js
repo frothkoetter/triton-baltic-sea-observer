@@ -49,6 +49,8 @@ export function parseQuerySlots(text, thresholds = {}) {
     radius_m: thresholds.proximity_harbour_lagebild_ais_m ?? 30000,
     output: "list",
     vessel_segment: "any",
+    vessel_type_like: null,
+    require_ship_name: false,
     naval_unit_query: navalContext || Boolean(extractNavalUnitSearchTerm(text)),
     unit_position_query: unitPositionQuery,
     unit_search: extractNavalUnitSearchTerm(text),
@@ -86,9 +88,30 @@ export function parseQuerySlots(text, thresholds = {}) {
   if (/\b(letzte[n]?\s+)?24\s*(?:stunden|hours|h)\b/.test(hay)) slots.lookback_hours = 24;
   else if (hours) slots.lookback_hours = Number(hours[1]);
 
-  if (/\bzivil|\bcivilian\b|\bmerchant\b|\bhandel/.test(hay)) slots.vessel_segment = "civilian";
-  else if (/\bfish|\bfisch/.test(hay)) slots.vessel_segment = "fishing";
-  else if (/\bnaval\b|\bmarine\b|\bkriegs/.test(hay)) slots.vessel_segment = "naval";
+  const typeLike = [];
+  if (
+    /\bcontainerschiff|\bcontainer[-\s]?schiff|\bcontainership|\bcontainer\b/.test(hay) &&
+    !/\bcontainer\s*terminal/.test(hay)
+  ) {
+    typeLike.push("%container%");
+  }
+  if (/\btanker|\boltanker|\boeltanker|\bchemikalientanker|\bchemical\s+tanker/.test(hay)) {
+    typeLike.push("%tanker%");
+  }
+  if (/\bro-?ro\b|\broro\b/.test(hay)) typeLike.push("%ro-ro%", "%roro%");
+  if (/\bbulk\b|\bbulker|\bbulk\s*carrier/.test(hay)) typeLike.push("%bulk%");
+  if (/\bgeneral\s+cargo\b|\bgeneral\s+freight/.test(hay)) typeLike.push("%general cargo%");
+  if (typeLike.length) slots.vessel_type_like = [...new Set(typeLike)];
+
+  if (/\bvollem?\s+namen\b|\bvollständig|\bfull\s+name\b|\bmit\s+namen\b/.test(hay)) {
+    slots.require_ship_name = true;
+  }
+
+  if (!slots.vessel_type_like) {
+    if (/\bzivil|\bcivilian\b|\bmerchant\b|\bhandel/.test(hay)) slots.vessel_segment = "civilian";
+    else if (/\bfish|\bfisch/.test(hay)) slots.vessel_segment = "fishing";
+    else if (/\bnaval\b|\bmarine\b|\bkriegs/.test(hay)) slots.vessel_segment = "naval";
+  }
 
   return slots;
 }
@@ -106,6 +129,30 @@ function vesselSegmentSql(segment, alias = "s") {
         AND ${vt} NOT LIKE '%warship%'`;
   }
   return "";
+}
+
+function buildVesselFilterSql(slots, alias = "s") {
+  const clauses = [];
+  const vt = `lower(coalesce(${alias}.vessel_type, ''))`;
+
+  if (slots.vessel_type_like?.length) {
+    const likes = slots.vessel_type_like
+      .map((p) => `${vt} LIKE '${String(p).replace(/'/g, "''")}'`)
+      .join(" OR ");
+    clauses.push(`(${likes})`);
+  } else {
+    const seg = vesselSegmentSql(slots.vessel_segment, alias);
+    if (seg) clauses.push(seg.replace(/^\s*AND\s+/i, ""));
+  }
+
+  if (slots.require_ship_name) {
+    clauses.push(
+      `${alias}.ship_name IS NOT NULL AND length(trim(${alias}.ship_name)) >= 3`,
+    );
+  }
+
+  if (!clauses.length) return "";
+  return `AND ${clauses.join(" AND ")}`;
 }
 
 export function enrichMappingPlan(basePlan, classIds, slots, bundle) {
@@ -212,6 +259,12 @@ export function enrichMappingPlan(basePlan, classIds, slots, bundle) {
   if (slots.vessel_segment !== "any") {
     filters.push({ key: "vessel_segment", value: slots.vessel_segment });
   }
+  if (slots.vessel_type_like?.length) {
+    filters.push({ key: "vessel_type_like", value: slots.vessel_type_like });
+  }
+  if (slots.require_ship_name) {
+    filters.push({ key: "require_ship_name", value: true });
+  }
   if (slots.unit_search) {
     filters.push({ key: "unit_search", value: slots.unit_search });
   }
@@ -239,7 +292,7 @@ function composeHarbourProximitySql(slots) {
   const harbour = slots.harbour_name;
   if (!harbour) return { ok: false, error: "harbour_name required" };
   const radius = Number(slots.radius_m) || 30000;
-  const segSql = vesselSegmentSql(slots.vessel_segment);
+  const segSql = buildVesselFilterSql(slots);
   const harbourLit = harbour.replace(/'/g, "''");
 
   if (slots.output === "count") {

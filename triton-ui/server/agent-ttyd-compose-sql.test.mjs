@@ -94,6 +94,40 @@ test("surveillance areas and violations 24h dynamic SQL", () => {
   assert.match(out.sql, /interval '24' hour/i);
 });
 
+test("parseQuerySlots container ships 50km Kiel with full name", () => {
+  const bundle = loadOntologyBundle();
+  const slots = parseQuerySlots(
+    "zeige die Containerschiffe mit vollem Namen die 50 km von Kiel entfernt sind",
+    bundle.thresholds,
+  );
+  assert.equal(slots.harbour_name, "Kiel");
+  assert.equal(slots.radius_m, 50000);
+  assert.deepEqual(slots.vessel_type_like, ["%container%"]);
+  assert.equal(slots.require_ship_name, true);
+  assert.equal(slots.vessel_segment, "any");
+});
+
+test("tryComposeDynamicSql filters container near Kiel", () => {
+  const text = "zeige die Containerschiffe mit vollem Namen die 50 km von Kiel entfernt sind";
+  const resolved = resolveOntologyIntent(text);
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.example.id, "gq_container_near_harbour");
+  const out = tryComposeDynamicSql({
+    text,
+    mappingPlan: {
+      tables: ["ships", "ais_events_ice", "baltic_sea_harbours"],
+      kdm_classes: resolved.example.classes,
+    },
+    classIds: resolved.example.classes,
+  });
+  assert.equal(out.ok, true);
+  assert.match(out.sql, /%container%/i);
+  assert.match(out.sql, /50000/);
+  assert.match(out.sql, /ship_name IS NOT NULL/i);
+  assert.match(out.sql, /Kiel/);
+  assert.doesNotMatch(out.sql, /NOT LIKE '%fish%'/i);
+});
+
 test("enrichMappingPlan adds joins and spatial", () => {
   const bundle = loadOntologyBundle();
   const slots = parseQuerySlots("Schiffe nahe Rostock 15 km", bundle.thresholds);
