@@ -1908,9 +1908,22 @@ body.lagebild-map-fs-active {
 
 .dsc-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
   gap: 8px;
   align-items: start;
+}
+
+.dsc-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.dsc-graph--full .dsc-graph-svg {
+  min-height: 380px;
 }
 
 .dsc-compose {

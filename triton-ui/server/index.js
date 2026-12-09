@@ -79,6 +79,7 @@ import { listGlossarySummary, listTerminologyCatalog } from "./agent-ttyd-nato-g
 import { runTtydAsk } from "./agent-ttyd-pipeline.js";
 import { readOntologyMapApi } from "./agent-ontology-schema.js";
 import {
+  buildFullTtydGraphViz,
   getSemanticaBusinessRules,
   getSemanticaGraphSummary,
   searchSemanticaGraph,
@@ -625,6 +626,10 @@ app.get("/api/agents/semantica/paths", (_req, res) => {
 
 app.get("/api/agents/semantica/graph-summary", (_req, res) => {
   res.json(getSemanticaGraphSummary());
+});
+
+app.get("/api/agents/semantica/graph-viz", (_req, res) => {
+  res.json(buildFullTtydGraphViz());
 });
 
 app.get("/api/agents/semantica/business-rules", (_req, res) => {

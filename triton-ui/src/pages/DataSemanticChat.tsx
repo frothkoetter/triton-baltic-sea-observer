@@ -171,6 +171,7 @@ export function DataSemanticChatPage() {
   const [error, setError] = useState("");
   const [showCrew, setShowCrew] = useState(false);
   const [kgCount, setKgCount] = useState({ nodes: 0, edges: 0 });
+  const [fullKgGraph, setFullKgGraph] = useState<TtydAskResponse["graph_viz"] | null>(null);
   const [mcpReady, setMcpReady] = useState<boolean | null>(null);
   const tailRef = useRef<HTMLDivElement | null>(null);
   const activeGraph = [...turns]
@@ -191,6 +192,10 @@ export function DataSemanticChatPage() {
         nodes: kg.graph?.nodes?.length ?? 0,
         edges: kg.graph?.edges?.length ?? 0,
       });
+      const fullViz = await fetchJson<TtydAskResponse["graph_viz"]>(
+        "/api/agents/semantica/graph-viz"
+      );
+      setFullKgGraph(fullViz?.ok ? fullViz : null);
       const sem = await fetchJson<{ graph_ready_for_sql?: boolean; node_count?: number }>(
         "/api/agents/semantica/graph-summary"
       );
@@ -317,8 +322,17 @@ export function DataSemanticChatPage() {
           <div ref={tailRef} />
         </main>
 
-        <aside>
-          <TtydKnowledgeGraphPanel graph={activeGraph} onSelectNode={prefillFromGraphNode} />
+        <aside className="dsc-aside">
+          <TtydKnowledgeGraphPanel
+            graph={fullKgGraph}
+            variant="full"
+            onSelectNode={prefillFromGraphNode}
+          />
+          <TtydKnowledgeGraphPanel
+            graph={activeGraph}
+            variant="subgraph"
+            onSelectNode={prefillFromGraphNode}
+          />
           {activeGraphSearch?.matches?.length ? (
             <section className="panel dsc-graph-search">
               <h2 className="panel-title" style={{ marginBottom: 6 }}>

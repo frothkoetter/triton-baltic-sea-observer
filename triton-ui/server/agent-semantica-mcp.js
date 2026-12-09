@@ -393,10 +393,33 @@ export function buildTtydGraphViz({ classIds = [], ontologyBindings = [], kgComp
   return {
     ok: true,
     schema: "triton-ttyd-graph-viz/1",
+    scope: "evidence",
     entities: selectedNodes.map(toVizEntity),
     relationships: selectedEdges.map(toVizRelationship),
     highlighted_node_ids: [...highlightedNodeIds],
     highlighted_edge_ids: [...highlightedEdgeIds],
     highlight_path: highlightPath,
+  };
+}
+
+/** Entire Semantica KG snapshot (`triton_defense_graph.json`) for TTYD overview panel. */
+export function buildFullTtydGraphViz() {
+  const loaded = readContextGraph();
+  if (!loaded.ok) {
+    return { ok: false, error: loaded.error };
+  }
+  const graph = loaded.graph;
+  const nodes = graph.nodes || [];
+  const edges = graph.edges || [];
+  return {
+    ok: true,
+    schema: "triton-ttyd-graph-viz/1",
+    scope: "full",
+    graph_id: graph.graph_id ?? null,
+    entities: nodes.map(toVizEntity),
+    relationships: edges.map(toVizRelationship),
+    highlighted_node_ids: [],
+    highlighted_edge_ids: [],
+    highlight_path: [],
   };
 }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildFullTtydGraphViz,
   buildTtydGraphViz,
   getSemanticaGraphSummary,
   searchSemanticaGraph,
@@ -24,6 +25,16 @@ test("buildTtydGraphViz returns highlighted ontology/table subgraph", () => {
   assert.ok(out.entities.some((entity) => entity.metadata?.table_name === "sanctioned_vessels"));
   assert.ok(out.relationships.some((rel) => rel.label === "mapsToPhysicalTable"));
   assert.ok(out.highlight_path.length >= 2);
+});
+
+test("buildFullTtydGraphViz exports complete KG", () => {
+  const out = buildFullTtydGraphViz();
+  assert.equal(out.ok, true);
+  assert.equal(out.scope, "full");
+  assert.ok(out.entities.length >= 100);
+  assert.ok(out.relationships.length >= 150);
+  assert.ok(out.entities.some((e) => e.type === "OntologyClass"));
+  assert.ok(out.entities.some((e) => e.type === "DatabaseTable"));
 });
 
 test("semantica paths point at defense bundle", () => {
