@@ -1,4 +1,4 @@
-"""German Navy mission simulation (home base → Baltic patrol → return → 7d in port)."""
+"""German Navy mission simulation (home base → Baltic patrol → return → port stay)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import math
 import os
 import random
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from baltic_ship_routing import (
@@ -54,11 +55,67 @@ BALTIC_DEEP_PATROL: List[Dict[str, float | str]] = [
     {"name": "Arkona basin", "Latitude": 54.85, "Longitude": 14.15},
 ]
 
-MISSION_ELIGIBLE_FRACTION = 0.33
-PORT_STAY_TICKS = int(7 * 24 / SIMULATION_HOURS_PER_TICK)
 ANCHOR_MAX_TICKS = max(1, int(24 / SIMULATION_HOURS_PER_TICK))
-ANCHOR_PROBABILITY = 0.18
 SPEED_FLUCTUATION = 0.4
+
+
+@dataclass(frozen=True)
+class GermanNavyMissionConfig:
+    """Tunable mission pacing (NiFi MarineShipSimulator properties map here)."""
+
+    # Share of units that start a patrol when initialized or leaving port.
+    mission_eligible_fraction: float = 0.65
+    # Simulated days moored at home base after return (1 tick ≈ 1 h simulated).
+    port_stay_days: float = 2.0
+    # Per-tick chance for idle ``home_port`` units to sortie (67% were stuck forever at 0.33 init-only).
+    home_port_departure_probability: float = 0.10
+    anchor_probability: float = 0.12
+
+    def port_stay_ticks(self) -> int:
+        return max(1, int(self.port_stay_days * 24 / SIMULATION_HOURS_PER_TICK))
+
+    def clamp(self) -> GermanNavyMissionConfig:
+        return GermanNavyMissionConfig(
+            mission_eligible_fraction=min(1.0, max(0.05, self.mission_eligible_fraction)),
+            port_stay_days=min(21.0, max(0.25, self.port_stay_days)),
+            home_port_departure_probability=min(1.0, max(0.0, self.home_port_departure_probability)),
+            anchor_probability=min(1.0, max(0.0, self.anchor_probability)),
+        )
+
+    def fingerprint(self) -> str:
+        c = self.clamp()
+        return (
+            f"{c.mission_eligible_fraction:.4f}:"
+            f"{c.port_stay_days:.2f}:"
+            f"{c.home_port_departure_probability:.4f}:"
+            f"{c.anchor_probability:.4f}"
+        )
+
+
+_ACTIVE_MISSION_CONFIG = GermanNavyMissionConfig().clamp()
+
+# Back-compat for tests and imports.
+MISSION_ELIGIBLE_FRACTION = _ACTIVE_MISSION_CONFIG.mission_eligible_fraction
+PORT_STAY_TICKS = _ACTIVE_MISSION_CONFIG.port_stay_ticks()
+ANCHOR_PROBABILITY = _ACTIVE_MISSION_CONFIG.anchor_probability
+
+
+def get_german_navy_mission_config() -> GermanNavyMissionConfig:
+    return _ACTIVE_MISSION_CONFIG
+
+
+def configure_german_navy_missions(
+    config: GermanNavyMissionConfig | None = None,
+    **kwargs: float,
+) -> GermanNavyMissionConfig:
+    """Apply mission tuning (call once per NiFi tick from MarineShipSimulator)."""
+    global _ACTIVE_MISSION_CONFIG, MISSION_ELIGIBLE_FRACTION, PORT_STAY_TICKS, ANCHOR_PROBABILITY
+    cfg = (config or GermanNavyMissionConfig(**kwargs)).clamp()
+    _ACTIVE_MISSION_CONFIG = cfg
+    MISSION_ELIGIBLE_FRACTION = cfg.mission_eligible_fraction
+    PORT_STAY_TICKS = cfg.port_stay_ticks()
+    ANCHOR_PROBABILITY = cfg.anchor_probability
+    return cfg
 
 BLUEWATER_CLASSES = frozenset(
     {"Fregatten", "U-Boote", "Versorgungsschiffe/Tender", "Flottendienstboote"}
@@ -363,6 +420,9 @@ def update_german_navy_movements(
             ship["Speed"] = 0.0
             ship["Status"] = "Anchored"
             ship["Depth"] = 0.0
+            cfg = get_german_navy_mission_config()
+            if cfg.home_port_departure_probability > 0 and rng.random() < cfg.home_port_departure_probability:
+                _start_mission(ship, unit, rng)
             continue
 
         if phase == "anchored":
