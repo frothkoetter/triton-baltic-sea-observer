@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchJson } from "../api";
 import { SpeechInputButton } from "../components/SpeechInputButton";
+import { TtydFullKgModal } from "../components/TtydFullKgModal";
 import { TtydKnowledgeGraphPanel } from "../components/TtydKnowledgeGraphPanel";
+import type { KgVizEntity } from "../lib/semantica-kg-graph";
 import { TtydResultCharts } from "../components/TtydResultCharts";
 import { AgentConsolePage } from "./AgentConsole";
 import { App6SymbologyLegend } from "../components/App6SymbologyLegend";
@@ -9,8 +11,6 @@ import { APP6_PUBLICATION } from "../lib/nato-app6";
 
 type TtydExample = { id: string; description_de?: string };
 type ChatTurn = { role: "user" | "assistant"; content: string; payload?: TtydAskResponse };
-type GraphEntity = { id: string; label: string; type: string; metadata?: Record<string, unknown> };
-
 type TtydAskResponse = {
   ok?: boolean;
   summary_de?: string;
@@ -172,6 +172,7 @@ export function DataSemanticChatPage() {
   const [showCrew, setShowCrew] = useState(false);
   const [kgCount, setKgCount] = useState({ nodes: 0, edges: 0 });
   const [mcpReady, setMcpReady] = useState<boolean | null>(null);
+  const [fullKgOpen, setFullKgOpen] = useState(false);
   const tailRef = useRef<HTMLDivElement | null>(null);
   const activeGraph = [...turns]
     .reverse()
@@ -231,16 +232,26 @@ export function DataSemanticChatPage() {
     }
   }, [busy]);
 
-  const prefillFromGraphNode = useCallback((entity: GraphEntity) => {
-    const table = typeof entity.metadata?.table_name === "string" ? entity.metadata.table_name : null;
+  const prefillFromGraphNode = useCallback((entity: KgVizEntity) => {
+    const table =
+      typeof entity.metadata?.table_name === "string"
+        ? entity.metadata.table_name
+        : typeof entity.metadata?.table === "string"
+          ? entity.metadata.table
+          : null;
+    const conceptId = entity.id.replace(/^concept:/, "");
     const nextDraft =
-      entity.type === "OntologyClass"
-        ? `Erkläre Konzept ${entity.label} und welche Evidence-Tabellen dafür in Trino genutzt werden.`
+      entity.type === "OntologyClass" || entity.type === "IncidentConcept"
+        ? `Erkläre Konzept ${entity.label || conceptId} und welche Evidence-Tabellen dafür in Trino genutzt werden.`
         : entity.type === "SemanticEntity"
           ? `Zeige die semantische Entität ${entity.label} und welche Trino-Tabellen / Joins dafür genutzt werden.`
-          : table
-            ? `Welche Fragen kann ich mit defense.${table} beantworten, und welche Spalten sind für ${entity.label} besonders relevant?`
-            : `Erkläre den KG-Knoten ${entity.label} im Kontext von Talk to your Data.`;
+          : entity.type === "TrinoTable" && table
+            ? `Welche Fragen kann ich mit defense.${table} beantworten, und welche Ontologie-Konzepte hängen daran?`
+            : entity.type === "RulebookRef"
+              ? `Erkläre Regelwerk-Referenz ${entity.label} und zugehörige Evidence im KG.`
+              : table
+                ? `Welche Fragen kann ich mit defense.${table} beantworten, und welche Spalten sind für ${entity.label} besonders relevant?`
+                : `Erkläre den KG-Knoten ${entity.label} im Kontext von Talk to your Data.`;
     setDraft(nextDraft);
     setError("");
   }, []);
@@ -270,8 +281,23 @@ export function DataSemanticChatPage() {
           </p>
         </div>
         <div className="dsc-meta text-muted" style={{ fontSize: 11 }}>
-          KG: {kgCount.nodes} Knoten / {kgCount.edges} Kanten · Semantica:{" "}
-          {mcpReady == null ? "…" : mcpReady ? "bereit" : "Snapshot"}
+          <button
+            type="button"
+            className="dsc-kg-meta-trigger"
+            title="Vollständigen Knowledge Graph öffnen"
+            onClick={() => setFullKgOpen(true)}
+          >
+            KG: {kgCount.nodes} Knoten / {kgCount.edges} Kanten · Semantica:{" "}
+            {mcpReady == null ? "…" : mcpReady ? "bereit" : "Snapshot"}
+          </button>
+          <button
+            type="button"
+            className="chip chip-sm"
+            style={{ marginLeft: 8 }}
+            onClick={() => setFullKgOpen(true)}
+          >
+            KG anzeigen
+          </button>
           <button type="button" className="linkish" style={{ marginLeft: 12 }} onClick={() => setShowCrew(true)}>
             Crew-Apps (Legacy)
           </button>
@@ -318,7 +344,11 @@ export function DataSemanticChatPage() {
         </main>
 
         <aside>
-          <TtydKnowledgeGraphPanel graph={activeGraph} onSelectNode={prefillFromGraphNode} />
+          <TtydKnowledgeGraphPanel
+            graph={activeGraph}
+            onSelectNode={prefillFromGraphNode}
+            onOpenFullGraph={() => setFullKgOpen(true)}
+          />
           {activeGraphSearch?.matches?.length ? (
             <section className="panel dsc-graph-search">
               <h2 className="panel-title" style={{ marginBottom: 6 }}>
@@ -344,6 +374,12 @@ export function DataSemanticChatPage() {
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
+
+      <TtydFullKgModal
+        open={fullKgOpen}
+        onClose={() => setFullKgOpen(false)}
+        onSelectNode={prefillFromGraphNode}
+      />
 
       <footer className="dsc-compose panel">
         <textarea
