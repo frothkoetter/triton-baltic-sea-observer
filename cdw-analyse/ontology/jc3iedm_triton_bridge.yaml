@@ -1,0 +1,39 @@
+# Curated alignments: Triton KDM ↔ JC3IEDM 3.0 (DISO information_exchange cluster).
+schema: triton-jc3iedm-bridge/1
+ontology_base: "http://vistology.com/ont/2006/JC3IEDM3.0/JC3IEDM.owl#"
+triton_ns: "https://w3id.org/triton/baltic-sea-observer/defense#"
+
+mappings:
+  - triton_class: AISTrackReport
+    jc3iedm_class: TRACK-AREA
+  - triton_class: MaritimePlatform
+    jc3iedm_class: MATERIEL
+  - triton_class: NavalUnit
+    jc3iedm_class: UNIT
+  - triton_class: SanctionedMaritimePlatform
+    jc3iedm_class: MATERIEL
+    jc3iedm_class_secondary: OBJECT-TYPE-AFFILIATION
+  - triton_class: PlatformStatusReport
+    jc3iedm_class: MATERIEL-STATUS
+  - triton_class: SurveillanceArea
+    jc3iedm_class: CONTROL-FEATURE
+  - triton_class: AreaViolationEvent
+    jc3iedm_class: ACTION-EVENT
+  - triton_class: GPSElectronicWarfareIndicator
+    jc3iedm_class: ACTION-EVENT-Electronic_warfare
+  - triton_class: SituationPictureEntry
+    jc3iedm_class: OPERATIONAL-INFORMATION-GROUP
+  - triton_class: FormattedTacticalMessage
+    jc3iedm_class: REPORTING-DATA
+  - triton_class: OSINTSocialMediaPost
+    jc3iedm_class: Public_affairs__joint_information
+  - triton_class: VesselAnomalyEvent
+    jc3iedm_class: ACTION-EVENT
+  - triton_class: VesselProximityAssessment
+    jc3iedm_class: ACTION-EVENT
+  - triton_class: PortFacility
+    jc3iedm_class: Maritime
+  - triton_class: BuoyMagneticDetection
+    jc3iedm_class: MARITIME-EQUIPMENT-TYPE-Buoy
+  - triton_class: SituationAwarenessSummary
+    jc3iedm_class: OPERATIONAL-INFORMATION-GROUP
