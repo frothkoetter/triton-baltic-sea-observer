@@ -466,7 +466,7 @@ export function buildRestrictedAnalyticsQueries() {
 /** AIS position history for route map (optional Filter Rail predicates on ships). */
 export function buildAisTrackSql(filters = {}) {
   const { flags, vesselTypes, shipNames } = normalizeAisFilterObject(filters);
-  const hours = Math.min(72, Math.max(1, Number(filters.hours) || 24));
+  const hours = Math.min(168, Math.max(1, Number(filters.hours) || 24));
   const aisMmsi = filters.aisMmsi ? String(filters.aisMmsi).trim() : "";
   const predicates = [
     "a.latitude IS NOT NULL",
@@ -506,7 +506,7 @@ export function buildAisTrackSql(filters = {}) {
 
 export function buildGermanFleetTrackSql(filters = {}) {
   const { shipNames, germanUnits } = normalizeAisFilterObject(filters);
-  const hours = Math.min(72, Math.max(1, Number(filters.hours) || 24));
+  const hours = Math.min(168, Math.max(1, Number(filters.hours) || 24));
   const deuMmsi = filters.deuFleetMmsi ? String(filters.deuFleetMmsi).trim() : "";
   const predicates = [
     "m.latitude IS NOT NULL",
@@ -549,7 +549,7 @@ export function buildGermanFleetTrackSql(filters = {}) {
 
 export function buildRussianFleetTrackSql(filters = {}) {
   const { shipNames, russianUnits } = normalizeAisFilterObject(filters);
-  const hours = Math.min(72, Math.max(1, Number(filters.hours) || 24));
+  const hours = Math.min(168, Math.max(1, Number(filters.hours) || 24));
   const rusMmsi = filters.rusFleetMmsi ? String(filters.rusFleetMmsi).trim() : "";
   const predicates = [
     "p.latitude IS NOT NULL",

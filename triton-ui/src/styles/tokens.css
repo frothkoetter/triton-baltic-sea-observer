@@ -1481,6 +1481,24 @@ body.lagebild-map-fs-active {
   gap: 8px;
 }
 
+.route-track-window-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.route-track-window-toggle-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.route-track-play-btn {
+  font-weight: 600;
+}
+
 .route-track-selection-count {
   font-size: 11px;
   color: var(--text-muted);

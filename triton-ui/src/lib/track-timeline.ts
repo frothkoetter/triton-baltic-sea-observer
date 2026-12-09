@@ -1,5 +1,11 @@
 import type { PositionTrack, TrackPoint } from "./position-tracks";
 
+/** Lagebild route panel — API fetch + slider window choices. */
+export const ROUTE_TRACK_WINDOW_HOURS = [24, 48, 72] as const;
+export type RouteTrackWindowHours = (typeof ROUTE_TRACK_WINDOW_HOURS)[number];
+
+export const ROUTE_TRACK_PLAY_DURATION_MS = 5000;
+
 export function formatTrackTime(ms: number, locale = "de-DE"): string {
   if (!Number.isFinite(ms)) return "—";
   return new Date(ms).toLocaleString(locale, {
@@ -18,6 +24,40 @@ export function trackTimeRange(tracks: PositionTrack[]): { min: number; max: num
   }
   if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
   return { min, max };
+}
+
+function trimTrackFromTime(track: PositionTrack, minTimeMs: number): PositionTrack {
+  const filtered = track.trackPoints.filter((p) => p.timeMs >= minTimeMs);
+  if (filtered.length === 0) {
+    return {
+      ...track,
+      trackPoints: [],
+      points: [],
+      pointCount: 0,
+      startTimeMs: 0,
+      endTimeMs: 0,
+    };
+  }
+  const sorted = [...filtered].sort((a, b) => a.timeMs - b.timeMs);
+  return {
+    ...track,
+    trackPoints: sorted,
+    points: sorted.map((p) => [p.lat, p.lon] as [number, number]),
+    pointCount: sorted.length,
+    startTimeMs: sorted[0].timeMs,
+    endTimeMs: sorted[sorted.length - 1].timeMs,
+  };
+}
+
+/** Keep only the last `windowHours` before the latest point across all tracks. */
+export function clipTracksToDisplayWindow(
+  tracks: PositionTrack[],
+  windowHours: RouteTrackWindowHours
+): PositionTrack[] {
+  const range = trackTimeRange(tracks);
+  if (!range) return tracks;
+  const cutoff = range.max - windowHours * 3_600_000;
+  return tracks.map((t) => trimTrackFromTime(t, cutoff));
 }
 
 /** Polyline vertices from track start up to (and including) interpolated position at `timeMs`. */
