@@ -7,9 +7,6 @@ import { TtydKnowledgeGraphPanel } from "../components/TtydKnowledgeGraphPanel";
 import type { KgVizEntity } from "../lib/semantica-kg-graph";
 import { TtydResultCharts } from "../components/TtydResultCharts";
 import { AgentConsolePage } from "./AgentConsole";
-import { App6SymbologyLegend } from "../components/App6SymbologyLegend";
-import { APP6_PUBLICATION } from "../lib/nato-app6";
-
 type TtydExample = {
   id: string;
   description_de?: string;
@@ -304,8 +301,7 @@ export function DataSemanticChatPage() {
             Agent TTYD — Talk to your Data
           </h1>
           <p className="text-muted" style={{ fontSize: 12, margin: 0 }}>
-            Semantica-Workflow: Ontologie → KG → validiertes SQL → Trino live · Lagekarten-Symbole:{" "}
-            <span className="mono">{APP6_PUBLICATION.id}</span> ({APP6_PUBLICATION.focusDe}) · Prototyp wie MCP{" "}
+            Semantica-Workflow: Ontologie → KG → validiertes SQL → Trino live · Prototyp wie MCP{" "}
             <span className="mono">ontology_mapper → sql_executor → answer_synthesizer</span>
           </p>
         </div>
@@ -338,26 +334,6 @@ export function DataSemanticChatPage() {
           </button>
         </div>
       </header>
-
-      <div className="dsc-examples">
-        {examples.map((ex) => {
-          const chip = ex.chip_label_de ?? ex.description_de ?? ex.id;
-          const prompt = ex.ttyd_prompt_de ?? ex.description_de ?? ex.id;
-          const diso = ex.id.startsWith("gq_diso_");
-          return (
-            <button
-              key={ex.id}
-              type="button"
-              className={`dsc-chip${diso ? " dsc-chip-diso" : ""}`}
-              disabled={busy}
-              title={prompt}
-              onClick={() => void ask(prompt)}
-            >
-              {chip}
-            </button>
-          );
-        })}
-      </div>
 
       <div className="dsc-main">
         <main className="panel dsc-thread">
@@ -423,7 +399,33 @@ export function DataSemanticChatPage() {
               setError("");
             }}
           />
-          <App6SymbologyLegend compact />
+          <section className="panel dsc-sidebar-examples">
+            <h2 className="panel-title" style={{ marginBottom: 4 }}>
+              Golden Examples
+            </h2>
+            <p className="text-muted" style={{ fontSize: 11, marginTop: 0 }}>
+              Kuratierte TTYD-Fragen (KDM + DISO) — Klick startet die Semantica-Pipeline.
+            </p>
+            <div className="dsc-examples dsc-examples-sidebar">
+              {examples.map((ex) => {
+                const chip = ex.chip_label_de ?? ex.description_de ?? ex.id;
+                const prompt = ex.ttyd_prompt_de ?? ex.description_de ?? ex.id;
+                const diso = ex.id.startsWith("gq_diso_");
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    className={`dsc-chip${diso ? " dsc-chip-diso" : ""}`}
+                    disabled={busy}
+                    title={prompt}
+                    onClick={() => void ask(prompt)}
+                  >
+                    {chip}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         </aside>
       </div>
 

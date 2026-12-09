@@ -1982,6 +1982,23 @@ body.lagebild-map-fs-active {
   background: rgba(61, 90, 128, 0.12);
 }
 
+.dsc-sidebar-examples {
+  margin-top: 8px;
+}
+
+.dsc-examples-sidebar {
+  flex-direction: column;
+  align-items: stretch;
+  max-height: min(42vh, 420px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.dsc-examples-sidebar .dsc-chip {
+  max-width: none;
+  width: 100%;
+}
+
 .dsc-thread {
   flex: 1;
   overflow-y: auto;
