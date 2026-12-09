@@ -8,6 +8,8 @@ When Trino is unavailable, the UI can use **embedded demo data** or a **snapshot
 cd ~/triton-ui
 [[ -f ../cdw-analyse/.env.trino.local ]] && set -a && source ../cdw-analyse/.env.trino.local && set +a
 bash scripts/capture-live-snapshot.sh
+# Laptop: if nvm from another project breaks the wrapper, use plain node:
+# node scripts/capture-live-snapshot.mjs
 ```
 
 Writes `manifest.json` plus one JSON file per dataset (`aisShips.json`, `fleet.json`, …).
