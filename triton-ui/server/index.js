@@ -329,9 +329,12 @@ app.get("/api/nba/weather-map/current", async (req, res) => {
   try {
     const lat = Number(req.query.lat ?? 55.0);
     const lon = Number(req.query.lon ?? 17.0);
+    const bypassCache =
+      req.query.refresh === "1" || String(req.query.refresh ?? "").toLowerCase() === "true";
     const data = await loadCurrentWeatherMap(
       Number.isFinite(lat) ? lat : 55.0,
-      Number.isFinite(lon) ? lon : 17.0
+      Number.isFinite(lon) ? lon : 17.0,
+      { bypassCache },
     );
     res.json(data);
   } catch (err) {
