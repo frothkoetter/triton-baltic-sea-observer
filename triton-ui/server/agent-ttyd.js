@@ -93,6 +93,23 @@ export function resolveByOntologyClasses(text) {
   }
   if (slots.sanctioned) scored.push({ class_id: "SanctionedMaritimePlatform", score: 5 });
 
+  if (/\bjc3iedm\b|\bdiso\b|stanag\s*5525/.test(hay)) {
+    scored.push({ class_id: "NavalUnit", score: 4 });
+    scored.push({ class_id: "FormattedTacticalMessage", score: 2 });
+  }
+  if (/\btrack-?area\b/.test(hay)) scored.push({ class_id: "AISTrackReport", score: 6 });
+  if (/\breporting-?data\b/.test(hay)) scored.push({ class_id: "FormattedTacticalMessage", score: 6 });
+  if (/\bcontrol-?feature\b/.test(hay)) {
+    scored.push({ class_id: "SurveillanceArea", score: 6 });
+    scored.push({ class_id: "AreaViolationEvent", score: 3 });
+  }
+  if (/\bmateriel\b/.test(hay) && !slots.sanctioned) {
+    scored.push({ class_id: "MaritimePlatform", score: 4 });
+  }
+  if (/\bunit\b/.test(hay) && (/\bjc3\b|\bdiso\b|jc3iedm|naval/.test(hay) || slots.naval_unit_query)) {
+    scored.push({ class_id: "NavalUnit", score: 7 });
+  }
+
   const navalHay =
     /\bfregatte\b|\bkorvette\b|\bfgs\b|\bdeutsche\s+marine\b|\bmarine\b.*\bschiff\b/.test(hay);
   const positionHay = /\bwo\b.*\bbefindet\b|\bbefindet\s+sich\b|\bposition\b|\bstandort\b/.test(hay);

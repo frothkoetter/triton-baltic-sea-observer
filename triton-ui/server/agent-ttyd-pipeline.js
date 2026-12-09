@@ -14,6 +14,31 @@ import { buildTtydGraphViz, searchSemanticaGraph, semanticaGroundingForClasses }
 import { tryComposeDynamicSql } from "./agent-ttyd-compose-sql.js";
 import { validateReadOnlySql } from "./sql-validator.js";
 import { sanitizeForJson } from "./json-safe.js";
+import { getJc3iedmBridge, lookupJc3iedmPhysicalMap } from "./agent-jc3iedm.js";
+
+function jc3iedmGroundingMarkdown(classIds) {
+  const bridge = getJc3iedmBridge();
+  const lines = [];
+  const seen = new Set();
+  for (const row of bridge.mappings ?? []) {
+    if (!classIds?.includes(row.triton_class)) continue;
+    for (const jc3 of [row.jc3iedm_class, row.jc3iedm_class_secondary].filter(Boolean)) {
+      const key = `${row.triton_class}:${jc3}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const phys = lookupJc3iedmPhysicalMap({ jc3_class: jc3 });
+      const match = phys.ok ? phys.match : null;
+      const tables = (match?.tables ?? [])
+        .map((t) => t.qualified ?? `defense.${t.table}`)
+        .join(", ");
+      lines.push(
+        `- **JC3IEDM \`${jc3}\`** ↔ KDM \`${row.triton_class}\`${tables ? ` → ${tables}` : ""}`
+      );
+    }
+  }
+  if (!lines.length) return "";
+  return `\n### DISO / JC3IEDM (STANAG 5525)\n\n${lines.join("\n")}\n`;
+}
 
 function agentMapper(text, example) {
   const resolved = example ? { ok: true, example, score: 99, source: "injected" } : resolveOntologyIntent(text);
@@ -144,6 +169,7 @@ function agentSynthesizer(text, mapperOut, analyticOut, kgCompare) {
   } else {
     md += `**SQL:** fehlgeschlagen — ${analyticOut.error ?? "unknown"}\n`;
   }
+  md += jc3iedmGroundingMarkdown(mapperOut.kdm_classes);
   md += `\n**KG↔Plan overlap:** ${kgCompare?.overlap_count ?? 0}\n`;
   const gaps = [...(kgCompare?.tables_plan_only ?? []).map((t) => `KG-Kante fehlt: ${t}`)];
   return {
