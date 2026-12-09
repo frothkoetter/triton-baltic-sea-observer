@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Download S3 objects referenced by server/data/live-snapshot/ (LiDAR LAS/LAZ,
- * DAS HDF5, SITREP PDFs) for offline / autonomous demo.
+ * Download a **small** S3 set for demo: URIs from live-snapshot catalog rows
+ * in a recent time window (default last 2 hours vs manifest captured_at).
  *
  * Requires AWS CLI and credentials (profile, SSO, or S3_WORKLOAD_* + S3_ENDPOINT_URL).
  */
@@ -15,15 +15,66 @@ const UI_ROOT = path.join(__dirname, "..");
 const DEFAULT_SNAPSHOT = path.join(UI_ROOT, "server", "data", "live-snapshot");
 const DEFAULT_OUT = path.join(UI_ROOT, "server", "data", "demo-artifacts");
 
+const TS_FIELDS = [
+  "ingested_at",
+  "timestamp",
+  "event_timestamp",
+  "generated_at",
+  "created_at",
+  "report_time",
+  "dtg",
+];
+
+export function parseTimestampMs(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value < 1e12 ? value * 1000 : value;
+  }
+  const s = String(value).trim();
+  if (!s) return null;
+  const d = new Date(s.includes("T") ? s : s.replace(" ", "T"));
+  const ms = d.getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** Best catalog time on a snapshot row (Iceberg ingested_at, SITREP timestamp, …). */
+export function rowTimestampMs(row) {
+  if (!row || typeof row !== "object") return null;
+  let best = null;
+  for (const key of TS_FIELDS) {
+    const ms = parseTimestampMs(row[key]);
+    if (ms != null && (best == null || ms > best)) best = ms;
+  }
+  return best;
+}
+
+export function filterRowsByRecency(rows, refMs, hours, { includeUnknown = false } = {}) {
+  if (!hours || hours <= 0) return [...(rows || [])];
+  const cutoff = refMs - hours * 3600 * 1000;
+  return (rows || []).filter((row) => {
+    const ts = rowTimestampMs(row);
+    if (ts == null) return includeUnknown;
+    return ts >= cutoff;
+  });
+}
+
 function usage() {
   console.error(`Usage: download-demo-snapshot-s3.mjs [options]
 
 Options:
   --snapshot-dir PATH   live-snapshot dir (default: server/data/live-snapshot)
   --out PATH            download root (default: server/data/demo-artifacts)
-  --dry-run             list objects only
-  --include-embedded    if snapshot has no lidar/das rows, use sample-data.js URIs
-  --profile NAME        AWS CLI profile (sets AWS_PROFILE)
+  --hours N             catalog + S3 window in hours (default: 2)
+  --since ISO8601         override window start (instead of ref - hours)
+  --ref ISO8601           reference end time (default: manifest captured_at or now)
+  --no-s3-mtime           skip S3 LastModified check on each object
+  --include-unknown-ts    keep rows with no timestamp in catalog
+  --max-lidar N           max unique LAS/LAZ URIs (default: 25)
+  --max-das N             max unique HDF5 URIs (default: 15)
+  --max-sitrep N          max SITREP PDFs (default: 12)
+  --dry-run               list objects only
+  --include-embedded      if no rows match, use sample-data.js URIs
+  --profile NAME          AWS CLI profile (sets AWS_PROFILE)
   -h, --help
 `);
 }
@@ -32,6 +83,14 @@ function parseArgs(argv) {
   const opts = {
     snapshotDir: DEFAULT_SNAPSHOT,
     outDir: DEFAULT_OUT,
+    hours: 2,
+    sinceMs: null,
+    refMs: null,
+    checkS3Mtime: true,
+    includeUnknownTs: false,
+    maxLidar: 25,
+    maxDas: 15,
+    maxSitrep: 12,
     dryRun: false,
     includeEmbedded: false,
     profile: "",
@@ -40,6 +99,14 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--snapshot-dir") opts.snapshotDir = path.resolve(argv[++i]);
     else if (a === "--out") opts.outDir = path.resolve(argv[++i]);
+    else if (a === "--hours") opts.hours = Number(argv[++i]);
+    else if (a === "--since") opts.sinceMs = parseTimestampMs(argv[++i]);
+    else if (a === "--ref") opts.refMs = parseTimestampMs(argv[++i]);
+    else if (a === "--no-s3-mtime") opts.checkS3Mtime = false;
+    else if (a === "--include-unknown-ts") opts.includeUnknownTs = true;
+    else if (a === "--max-lidar") opts.maxLidar = Number(argv[++i]);
+    else if (a === "--max-das") opts.maxDas = Number(argv[++i]);
+    else if (a === "--max-sitrep") opts.maxSitrep = Number(argv[++i]);
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--include-embedded") opts.includeEmbedded = true;
     else if (a === "--profile") opts.profile = argv[++i] || "";
@@ -52,6 +119,7 @@ function parseArgs(argv) {
       process.exit(1);
     }
   }
+  if (!Number.isFinite(opts.hours) || opts.hours < 0) opts.hours = 2;
   return opts;
 }
 
@@ -119,6 +187,28 @@ function awsBaseArgs(profile) {
   return args;
 }
 
+function awsS3HeadLastModified(bucket, key, awsArgs) {
+  const res = spawnSync(
+    "aws",
+    [...awsArgs, "s3api", "head-object", "--bucket", bucket, "--key", key, "--output", "json"],
+    { encoding: "utf8", env: process.env },
+  );
+  if (res.status !== 0) return { ok: false, error: (res.stderr || res.stdout || "head-object failed").trim() };
+  try {
+    const data = JSON.parse(res.stdout || "{}");
+    const lm = data.LastModified;
+    const ms = lm ? new Date(lm).getTime() : null;
+    return { ok: true, lastModifiedMs: Number.isNaN(ms) ? null : ms };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+
+function objectInWindow(lastModifiedMs, cutoffMs, refMs) {
+  if (lastModifiedMs == null) return true;
+  return lastModifiedMs >= cutoffMs && lastModifiedMs <= refMs + 60_000;
+}
+
 function awsS3Cp(s3Uri, destFile, awsArgs, dryRun) {
   if (dryRun) {
     console.log(`  would cp ${s3Uri} → ${destFile}`);
@@ -137,36 +227,31 @@ function awsS3Cp(s3Uri, destFile, awsArgs, dryRun) {
   return { ok: true };
 }
 
-function collectObjectDownloads(snapshotDir, manifest, includeEmbedded) {
+function collectUrisFromRows(rows, maxUnique) {
   const uris = new Set();
-  const addUrl = (url) => {
-    const p = parseS3Uri(url);
+  for (const row of rows || []) {
+    const p = parseS3Uri(row.hadoop_file_url);
     if (p) uris.add(p.uri);
-  };
-
-  for (const key of ["lidarScans", "dasCableSegments"]) {
-    const rows = loadDataset(snapshotDir, manifest, key) ?? [];
-    for (const row of rows) addUrl(row.hadoop_file_url);
+    if (uris.size >= maxUnique) break;
   }
-
-  if (uris.size === 0 && includeEmbedded) {
-    for (const u of loadEmbeddedArtifactUris()) addUrl(u);
-  }
-
-  return [...uris].map((uri) => {
+  return [...uris].slice(0, maxUnique).map((uri) => {
     const p = parseS3Uri(uri);
     return { uri, bucket: p.bucket, key: p.key };
   });
 }
 
-function collectSitrepPdfs(snapshotDir, manifest) {
-  const rows = loadDataset(snapshotDir, manifest, "sitrepReports") ?? [];
-  const names = new Set();
-  for (const row of rows) {
+function collectSitrepPdfs(rows, maxSitrep) {
+  const names = [];
+  const seen = new Set();
+  for (const row of rows || []) {
     const pdf = String(row.pdf ?? row.report_pdf ?? "").trim();
-    if (pdf && !pdf.includes("/") && pdf.toLowerCase().endsWith(".pdf")) names.add(pdf);
+    if (!pdf || pdf.includes("/") || !pdf.toLowerCase().endsWith(".pdf")) continue;
+    if (seen.has(pdf)) continue;
+    seen.add(pdf);
+    names.push(pdf);
+    if (names.length >= maxSitrep) break;
   }
-  return { rows, pdfNames: [...names] };
+  return names;
 }
 
 function mapWorkloadKeys() {
@@ -184,12 +269,21 @@ function main() {
   if (opts.profile) process.env.AWS_PROFILE = opts.profile;
 
   const manifest = loadSnapshotManifest(opts.snapshotDir);
+  const refMs = opts.refMs ?? parseTimestampMs(manifest?.captured_at) ?? Date.now();
+  const cutoffMs = opts.sinceMs ?? refMs - opts.hours * 3600 * 1000;
+
   const snapLabel = manifest?.captured_at
     ? `captured ${manifest.captured_at}`
     : "no manifest.json (partial inputs only)";
 
   console.log(`Snapshot: ${opts.snapshotDir} (${snapLabel})`);
   console.log(`Output:   ${opts.outDir}`);
+  console.log(
+    `Window:   last ${opts.hours}h (cutoff ${new Date(cutoffMs).toISOString()} → ref ${new Date(refMs).toISOString()})`,
+  );
+  console.log(
+    `Caps:     lidar=${opts.maxLidar} das=${opts.maxDas} sitrep=${opts.maxSitrep}  s3-mtime=${opts.checkS3Mtime}`,
+  );
 
   if (!fs.existsSync(path.join(opts.snapshotDir, "manifest.json"))) {
     console.warn(
@@ -197,83 +291,158 @@ function main() {
     );
   }
 
+  const filterOpts = { includeUnknown: opts.includeUnknownTs };
+  const lidarAll = loadDataset(opts.snapshotDir, manifest, "lidarScans") ?? [];
+  const dasAll = loadDataset(opts.snapshotDir, manifest, "dasCableSegments") ?? [];
+  const sitrepAll = loadDataset(opts.snapshotDir, manifest, "sitrepReports") ?? [];
+
+  const lidarRows = filterRowsByRecency(lidarAll, refMs, opts.hours, filterOpts).sort(
+    (a, b) => (rowTimestampMs(b) ?? 0) - (rowTimestampMs(a) ?? 0),
+  );
+  const dasRows = filterRowsByRecency(dasAll, refMs, opts.hours, filterOpts).sort(
+    (a, b) => (rowTimestampMs(b) ?? 0) - (rowTimestampMs(a) ?? 0),
+  );
+  const sitrepRows = filterRowsByRecency(sitrepAll, refMs, opts.hours, filterOpts).sort(
+    (a, b) => (rowTimestampMs(b) ?? 0) - (rowTimestampMs(a) ?? 0),
+  );
+
+  console.log(
+    `\nCatalog filter: lidar ${lidarAll.length}→${lidarRows.length}, das ${dasAll.length}→${dasRows.length}, sitrep ${sitrepAll.length}→${sitrepRows.length}`,
+  );
+
+  const lidarOnly = collectUrisFromRows(lidarRows, opts.maxLidar);
+  const dasOnly = collectUrisFromRows(dasRows, opts.maxDas);
+  const seenUri = new Set();
+  const objects = [];
+  for (const o of [...lidarOnly, ...dasOnly]) {
+    if (seenUri.has(o.uri)) continue;
+    seenUri.add(o.uri);
+    objects.push(o);
+  }
+
+  if (objects.length === 0 && opts.includeEmbedded) {
+    console.log("No catalog rows in window — using embedded sample URIs");
+    for (const u of loadEmbeddedArtifactUris()) {
+      const p = parseS3Uri(u);
+      if (p) objects.push({ uri: p.uri, bucket: p.bucket, key: p.key });
+    }
+  }
+
   const awsArgs = awsBaseArgs(opts.profile);
-  const objects = collectObjectDownloads(opts.snapshotDir, manifest, opts.includeEmbedded);
-  const sitrep = collectSitrepPdfs(opts.snapshotDir, manifest);
+  const sitrepPdfNames = collectSitrepPdfs(sitrepRows, opts.maxSitrep);
   const sitrepPref = sitrepPrefixUri();
 
   const sitrepDir = path.join(opts.outDir, "sitrep");
   const s3MirrorDir = path.join(opts.outDir, "s3-objects");
+  const catalogTrimDir = path.join(opts.outDir, "catalog-trim");
 
   const manifestOut = {
-    version: 1,
+    version: 2,
     created_at: new Date().toISOString(),
     snapshot_dir: opts.snapshotDir,
     snapshot_captured_at: manifest?.captured_at ?? null,
+    selection: {
+      hours: opts.hours,
+      ref_time: new Date(refMs).toISOString(),
+      cutoff_time: new Date(cutoffMs).toISOString(),
+      check_s3_mtime: opts.checkS3Mtime,
+      include_unknown_ts: opts.includeUnknownTs,
+      counts: {
+        lidar_rows: [lidarAll.length, lidarRows.length],
+        das_rows: [dasAll.length, dasRows.length],
+        sitrep_rows: [sitrepAll.length, sitrepRows.length],
+      },
+      caps: { max_lidar: opts.maxLidar, max_das: opts.maxDas, max_sitrep: opts.maxSitrep },
+    },
     out_dir: opts.outDir,
     objects: [],
     sitrep: { pdfs: [], index_written: false },
     errors: [],
+    skipped: [],
   };
 
   if (objects.length) {
-    console.log(`\n== LiDAR / DAS files (${objects.length} unique URI(s)) ==`);
+    console.log(`\n== LiDAR / DAS files (${objects.length} unique URI(s) after caps) ==`);
   } else {
-    console.log("\n== LiDAR / DAS: no hadoop_file_url in snapshot (try --include-embedded) ==");
+    console.log("\n== LiDAR / DAS: nothing selected (widen --hours or use --include-embedded) ==");
   }
 
   let i = 0;
   for (const { uri, bucket, key } of objects) {
+    if (opts.checkS3Mtime) {
+      const head = awsS3HeadLastModified(bucket, key, awsArgs);
+      if (head.ok && head.lastModifiedMs != null && !objectInWindow(head.lastModifiedMs, cutoffMs, refMs)) {
+        const msg = `skip (S3 mtime ${new Date(head.lastModifiedMs).toISOString()} outside window)`;
+        console.log(`  ${uri}: ${msg}`);
+        manifestOut.skipped.push({ uri, reason: msg });
+        continue;
+      }
+      if (!head.ok && opts.dryRun) {
+        console.log(`  ${uri}: head-object would run (${head.error})`);
+      }
+    }
     i += 1;
     const dest = path.join(s3MirrorDir, bucket, key);
-    console.log(`[${i}/${objects.length}] ${uri}`);
+    console.log(`[${i}] ${uri}`);
     const result = awsS3Cp(uri, dest, awsArgs, opts.dryRun);
     manifestOut.objects.push({ uri, local: dest, ...result });
     if (!result.ok) manifestOut.errors.push(`${uri}: ${result.error}`);
   }
 
-  if (sitrep.pdfNames.length) {
-    console.log(`\n== SITREP PDFs (${sitrep.pdfNames.length}) ==`);
+  if (sitrepPdfNames.length) {
+    console.log(`\n== SITREP PDFs (${sitrepPdfNames.length}) ==`);
     if (!sitrepPref) {
       const msg = "SITREP_S3_PREFIX or LAGEBILD_S3_PREFIX not set — cannot download PDFs";
       console.warn(`SKIP: ${msg}`);
       manifestOut.errors.push(msg);
     } else {
       let j = 0;
-      for (const pdf of sitrep.pdfNames) {
-        j += 1;
+      for (const pdf of sitrepPdfNames) {
         const key = `${sitrepPref.prefix}${pdf}`;
         const s3Uri = `s3://${sitrepPref.bucket}/${key}`;
+        if (opts.checkS3Mtime) {
+          const head = awsS3HeadLastModified(sitrepPref.bucket, key, awsArgs);
+          if (head.ok && head.lastModifiedMs != null && !objectInWindow(head.lastModifiedMs, cutoffMs, refMs)) {
+            manifestOut.skipped.push({ uri: s3Uri, reason: "S3 mtime outside window" });
+            continue;
+          }
+        }
+        j += 1;
         const dest = path.join(sitrepDir, pdf);
-        console.log(`[${j}/${sitrep.pdfNames.length}] ${pdf}`);
+        console.log(`[${j}/${sitrepPdfNames.length}] ${pdf}`);
         const result = awsS3Cp(s3Uri, dest, awsArgs, opts.dryRun);
         manifestOut.sitrep.pdfs.push({ pdf, s3: s3Uri, local: dest, ...result });
         if (!result.ok) manifestOut.errors.push(`sitrep ${pdf}: ${result.error}`);
       }
     }
   } else {
-    console.log("\n== SITREP: no sitrepReports.json rows in snapshot ==");
-  }
-
-  if (sitrep.rows.length && !opts.dryRun) {
-    fs.mkdirSync(sitrepDir, { recursive: true });
-    const indexPath = path.join(sitrepDir, "index.json");
-    fs.writeFileSync(indexPath, JSON.stringify(sitrep.rows, null, 2), "utf8");
-    manifestOut.sitrep.index_written = true;
-    console.log(`\nWrote ${indexPath} (${sitrep.rows.length} rows)`);
+    console.log("\n== SITREP: no rows in time window ==");
   }
 
   if (!opts.dryRun) {
+    fs.mkdirSync(catalogTrimDir, { recursive: true });
+    fs.writeFileSync(path.join(catalogTrimDir, "lidarScans.json"), JSON.stringify(lidarRows, null, 2));
+    fs.writeFileSync(path.join(catalogTrimDir, "dasCableSegments.json"), JSON.stringify(dasRows, null, 2));
+    fs.writeFileSync(path.join(catalogTrimDir, "sitrepReports.json"), JSON.stringify(sitrepRows, null, 2));
+    manifestOut.catalog_trim_dir = catalogTrimDir;
+
+    if (sitrepRows.length) {
+      fs.mkdirSync(sitrepDir, { recursive: true });
+      const indexPath = path.join(sitrepDir, "index.json");
+      fs.writeFileSync(indexPath, JSON.stringify(sitrepRows, null, 2), "utf8");
+      manifestOut.sitrep.index_written = true;
+      console.log(`\nWrote ${indexPath} (${sitrepRows.length} rows)`);
+    }
+
     const hintPath = path.join(opts.outDir, "TRITON_DEMO_ENV.txt");
     const lines = [
-      "# Point triton-ui Application env at local artifacts (demo mode footer):",
+      "# Demo artifact window (default last 2h catalog + optional S3 mtime check)",
       `LAGEBILD_ARTIFACTS_DIR=${sitrepDir}`,
       "",
-      "# LiDAR / DAS previews still use hadoop_file_url from the snapshot (S3).",
-      "# Cached copies (for tarball / re-upload) live under:",
-      `# ${s3MirrorDir}/<bucket>/<key>`,
+      "# Trimmed catalog JSON (optional: copy into live-snapshot for smaller demo):",
+      `# ${catalogTrimDir}/`,
       "",
-      "# Optional: workload keys + endpoint for the same bucket as in Iceberg.",
+      `# LiDAR/DAS cached under ${s3MirrorDir}/`,
     ];
     fs.mkdirSync(opts.outDir, { recursive: true });
     fs.writeFileSync(hintPath, lines.join("\n") + "\n", "utf8");
@@ -282,13 +451,17 @@ function main() {
 
   const manifestPath = path.join(opts.outDir, "download-manifest.json");
   if (!opts.dryRun) {
-    fs.mkdirSync(opts.outDir, { recursive: true });
     fs.writeFileSync(manifestPath, JSON.stringify(manifestOut, null, 2), "utf8");
   }
 
-  console.log(`\nDone${opts.dryRun ? " (dry run)" : ""}. errors=${manifestOut.errors.length}`);
+  console.log(
+    `\nDone${opts.dryRun ? " (dry run)" : ""}. downloaded=${manifestOut.objects.length} skipped=${manifestOut.skipped.length} errors=${manifestOut.errors.length}`,
+  );
   if (!opts.dryRun) console.log(`Manifest: ${manifestPath}`);
   if (manifestOut.errors.length) process.exitCode = 1;
 }
 
-main();
+const __filename = fileURLToPath(import.meta.url);
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  main();
+}

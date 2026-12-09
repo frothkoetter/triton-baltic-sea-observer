@@ -34,14 +34,17 @@ cd ~/triton-ui
 # same env as Application: SITREP_S3_PREFIX, S3_WORKLOAD_* + S3_ENDPOINT_URL, or AWS_PROFILE (SSO)
 bash scripts/download-demo-snapshot-s3.sh --dry-run
 bash scripts/download-demo-snapshot-s3.sh
-# optional: --profile YOUR_PROFILE  |  --include-embedded (no lidar/das rows yet)
+# default: catalog rows from last 2h + S3 LastModified check (not entire snapshot)
+# bash scripts/download-demo-snapshot-s3.sh --hours 2 --max-lidar 25 --max-das 15 --max-sitrep 12
+# optional: --profile YOUR_PROFILE  |  --include-embedded  |  --no-s3-mtime
 ```
 
 Writes under `server/data/demo-artifacts/`:
 
 - `sitrep/` — PDFs + `index.json` (set **`LAGEBILD_ARTIFACTS_DIR`** to this path for demo SITREP without S3)
 - `s3-objects/<bucket>/<key>` — LAS/HDF5 mirrors for tarball or re-upload
-- `download-manifest.json` — what was fetched
+- `catalog-trim/` — lidar/das/sitrep JSON rows that matched the time window (smaller demo catalog)
+- `download-manifest.json` — what was fetched / skipped
 
 To bulk-download **today’s** prefix by date instead of snapshot URIs, use repo-root [`scripts/download-today-s3-artifacts.sh`](../../../../scripts/download-today-s3-artifacts.sh).
 
