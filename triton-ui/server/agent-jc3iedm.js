@@ -14,10 +14,12 @@ const ONTOLOGY_DIR = path.join(REPO_ROOT, "cdw-analyse", "ontology");
 const INDEX_FILE = path.join(ONTOLOGY_DIR, "data", "jc3iedm_class_index.json");
 const STATS_FILE = path.join(ONTOLOGY_DIR, "data", "jc3iedm_stats.json");
 const BRIDGE_FILE = path.join(ONTOLOGY_DIR, "jc3iedm_triton_bridge.yaml");
+const PHYSICAL_MAP_FILE = path.join(ONTOLOGY_DIR, "data", "jc3iedm_triton_physical_map.json");
 const OWL_FILE = path.join(ONTOLOGY_DIR, "diso", "information-exchange", "JC3IEDM.owl");
 
 let _indexCache = null;
 let _bridgeCache = null;
+let _physicalMapCache = null;
 
 function readJsonSafe(file) {
   try {
@@ -62,14 +64,69 @@ export function getJc3iedmBridge() {
   return _bridgeCache;
 }
 
+export function getJc3iedmPhysicalMap() {
+  if (_physicalMapCache) return _physicalMapCache;
+  const raw = readJsonSafe(PHYSICAL_MAP_FILE);
+  if (!raw?.by_jc3iedm_class) {
+    return {
+      ok: false,
+      error: "jc3iedm_triton_physical_map.json missing — run build_jc3iedm_physical_map.py",
+    };
+  }
+  _physicalMapCache = { ok: true, ...raw };
+  return _physicalMapCache;
+}
+
+function physicalSummaryForClass(classId) {
+  const map = getJc3iedmPhysicalMap();
+  if (!map.ok) return null;
+  const row = map.by_jc3iedm_class?.[classId];
+  if (!row) return null;
+  const tables = (row.tables || []).map((t) => ({
+    table: t.table,
+    qualified: t.qualified,
+    column_count: t.columns?.length ?? 0,
+    columns: (t.columns || []).map((c) => c.column),
+  }));
+  return {
+    triton_class: row.triton_class ?? null,
+    mapping_kind: row.mapping_kind,
+    tables,
+  };
+}
+
+export function lookupJc3iedmPhysicalMap({ jc3_class, triton_class } = {}) {
+  const map = getJc3iedmPhysicalMap();
+  if (!map.ok) return map;
+  if (jc3_class) {
+    const row = map.by_jc3iedm_class?.[String(jc3_class).trim()];
+    return row
+      ? { ok: true, match: row }
+      : { ok: true, match: null, jc3iedm_class: jc3_class };
+  }
+  if (triton_class) {
+    const matches = (map.class_mappings || []).filter((m) => m.triton_class === triton_class);
+    return { ok: true, matches };
+  }
+  return {
+    ok: true,
+    warehouse: map.warehouse,
+    class_mapping_count: map.class_mapping_count,
+    class_mappings: map.class_mappings,
+    by_jc3iedm_class: map.by_jc3iedm_class,
+  };
+}
+
 export function getJc3iedmSummary() {
   const stats = readJsonSafe(STATS_FILE);
   const index = getJc3iedmIndex();
   const bridge = getJc3iedmBridge();
+  const physical = getJc3iedmPhysicalMap();
   return {
     ok: Boolean(index.ok && stats),
     class_count: stats?.class_count ?? index.classes?.length ?? 0,
     bridge_mappings: bridge.mappings?.length ?? 0,
+    physical_map_classes: physical.ok ? Object.keys(physical.by_jc3iedm_class || {}).length : 0,
     ontology_iri: stats?.ontology_iri,
     source: stats?.source,
     owl_present: fs.existsSync(OWL_FILE),
@@ -102,7 +159,12 @@ export function searchJc3iedmClasses(query, { limit = 40 } = {}) {
     if (score > 0) scored.push([score, c]);
   }
   scored.sort((a, b) => b[0] - a[0] || a[1].id.localeCompare(b[1].id));
-  const matches = (q ? scored : classes.map((c) => [0, c])).slice(0, cap).map(([, c]) => c);
+  const matches = (q ? scored : classes.map((c) => [0, c]))
+    .slice(0, cap)
+    .map(([, c]) => {
+      const phys = physicalSummaryForClass(c.id);
+      return phys ? { ...c, physical: phys } : c;
+    });
   return { ok: true, query: q, count: matches.length, matches };
 }
 
@@ -172,4 +234,5 @@ export function buildJc3iedmKgSlice({ maxBridgeNodes = 64 } = {}) {
 export function invalidateJc3iedmCache() {
   _indexCache = null;
   _bridgeCache = null;
+  _physicalMapCache = null;
 }

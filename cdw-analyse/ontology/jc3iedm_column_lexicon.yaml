@@ -1,0 +1,121 @@
+# Curated Trino column / Triton semantic ↔ JC3IEDM datum hints (DISO property IDs).
+schema: triton-jc3iedm-column-lexicon/1
+
+by_column:
+  mmsi:
+    jc3iedm_datum: materiel-serial-number-identification-text
+    jc3iedm_domain_classes: [MATERIEL, UNIT]
+    note: "AIS / registry platform key (serial-style id)"
+  imo:
+    jc3iedm_datum: materiel-serial-number-identification-text
+    jc3iedm_domain_classes: [MATERIEL]
+  latitude:
+    jc3iedm_datum: geographic-point-latitude-coordinate
+    jc3iedm_domain_classes: [GEOGRAPHIC-POINT, ABSOLUTE-POINT, POINT]
+  longitude:
+    jc3iedm_datum: geographic-point-longitude-coordinate
+    jc3iedm_domain_classes: [GEOGRAPHIC-POINT, ABSOLUTE-POINT, POINT]
+  event_timestamp:
+    jc3iedm_datum: action-event-status-effective-datetime
+    jc3iedm_domain_classes: [ACTION-EVENT, REPORTING-DATA]
+  event_time:
+    jc3iedm_datum: action-event-status-effective-datetime
+    jc3iedm_domain_classes: [REPORTING-DATA, ACTION-EVENT]
+  message_timestamp:
+    jc3iedm_datum: action-event-status-effective-datetime
+    jc3iedm_domain_classes: [REPORTING-DATA]
+  message_dtg:
+    jc3iedm_datum: action-event-status-effective-datetime
+    jc3iedm_domain_classes: [REPORTING-DATA]
+  message_latitude:
+    jc3iedm_datum: geographic-point-latitude-coordinate
+    jc3iedm_domain_classes: [GEOGRAPHIC-POINT, REPORTING-DATA]
+  message_longitude:
+    jc3iedm_datum: geographic-point-longitude-coordinate
+    jc3iedm_domain_classes: [GEOGRAPHIC-POINT, REPORTING-DATA]
+  speed:
+    jc3iedm_datum: air-route-segment-maintained-speed-rate
+    jc3iedm_domain_classes: [MATERIEL-STATUS]
+    note: "Closest DISO speed-rate datum (maritime-specific variant in OWL)"
+  course:
+    jc3iedm_datum: action-location-bearing-angle
+    jc3iedm_domain_classes: [MATERIEL-STATUS]
+  cog:
+    jc3iedm_datum: action-location-bearing-angle
+    jc3iedm_domain_classes: [MATERIEL-STATUS]
+  ship_name:
+    jc3iedm_datum: object-item-name-text
+    jc3iedm_domain_classes: [MATERIEL]
+  name:
+    jc3iedm_datum: object-item-name-text
+    jc3iedm_domain_classes: [MATERIEL, UNIT]
+  vessel_type:
+    jc3iedm_datum: object-type-name-text
+    jc3iedm_domain_classes: [MATERIEL]
+  flag:
+    jc3iedm_datum: object-type-establishment-name-text
+    jc3iedm_domain_classes: [OBJECT-TYPE-AFFILIATION]
+    note: "Flag state — approximate JC3 affiliation datum"
+  sanction_reason:
+    jc3iedm_datum: materiel-status-safety-status-code
+    jc3iedm_domain_classes: [OBJECT-TYPE-AFFILIATION]
+    note: "Sanctions / restriction — approximate status datum"
+  area_id:
+    jc3iedm_datum: control-feature-object-id
+    jc3iedm_domain_classes: [CONTROL-FEATURE]
+  polygon:
+    jc3iedm_datum: geographic-area-boundary-text
+    jc3iedm_domain_classes: [CONTROL-FEATURE]
+  jamming_indicator:
+    jc3iedm_datum: action-event-electronic-warfare-effect-code
+    jc3iedm_domain_classes: [ACTION-EVENT-Electronic_warfare]
+  adsb_nic:
+    jc3iedm_datum: navigation-system-integrity-category-code
+    jc3iedm_domain_classes: [ACTION-EVENT-Electronic_warfare]
+  Data_Source:
+    jc3iedm_datum: operational-information-group-name-text
+    jc3iedm_domain_classes: [OPERATIONAL-INFORMATION-GROUP]
+  description:
+    jc3iedm_datum: reporting-data-summary-text
+    jc3iedm_domain_classes: [REPORTING-DATA, OPERATIONAL-INFORMATION-GROUP]
+  status:
+    jc3iedm_datum: materiel-status-operational-status-code
+    jc3iedm_domain_classes: [MATERIEL-STATUS]
+  operational_status:
+    jc3iedm_datum: materiel-status-operational-status-code
+    jc3iedm_domain_classes: [MATERIEL-STATUS]
+  harbour_name:
+    jc3iedm_datum: maritime-port-name-text
+    jc3iedm_domain_classes: [Maritime]
+
+by_triton_semantic:
+  platformIdentifier:
+    jc3iedm_datum: materiel-serial-number-identification-text
+  latitude:
+    jc3iedm_datum: geographic-point-latitude-coordinate
+  longitude:
+    jc3iedm_datum: geographic-point-longitude-coordinate
+  observedAt:
+    jc3iedm_datum: action-event-status-effective-datetime
+  platformName:
+    jc3iedm_datum: object-item-name-text
+  platformCategory:
+    jc3iedm_datum: object-type-name-text
+  flagState:
+    jc3iedm_datum: object-type-establishment-name-text
+  sanctionReason:
+    jc3iedm_datum: materiel-status-safety-status-code
+  jammingIndicator:
+    jc3iedm_datum: action-event-electronic-warfare-effect-code
+  navigationIntegrityCategory:
+    jc3iedm_datum: navigation-system-integrity-category-code
+  dataSource:
+    jc3iedm_datum: operational-information-group-name-text
+  eventTime:
+    jc3iedm_datum: action-event-status-effective-datetime
+
+infrastructure_jc3_classes:
+  - GEOGRAPHIC-POINT
+  - ABSOLUTE-POINT
+  - POINT
+  - REPORTING-DATA
