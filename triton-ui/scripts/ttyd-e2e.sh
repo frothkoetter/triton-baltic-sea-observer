@@ -3,39 +3,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-export NVM_DIR="${NVM_DIR:-$ROOT/.nvm}"
-
-resolve_node() {
-  if [[ -f "$ROOT/.node-bin" ]]; then
-    local saved
-    saved="$(tr -d '\n' < "$ROOT/.node-bin")"
-    if [[ -x "$saved" ]]; then
-      echo "$saved"
-      return
-    fi
-  fi
-  if [[ -x "$ROOT/.node-runtime/bin/node" ]]; then
-    echo "$ROOT/.node-runtime/bin/node"
-    return
-  fi
-  if [[ -s "$NVM_DIR/nvm.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "$NVM_DIR/nvm.sh"
-    nvm use 20 2>/dev/null || nvm use default 2>/dev/null || true
-    if command -v node >/dev/null 2>&1; then
-      command -v node
-      return
-    fi
-  fi
-  if command -v node >/dev/null 2>&1; then
-    command -v node
-    return
-  fi
-  echo "ERROR: node not found. Run: bash cdsw-build.sh" >&2
-  return 1
-}
-
-NODE="$(resolve_node)"
+# shellcheck source=scripts/lib/resolve-node.sh
+source "$ROOT/scripts/lib/resolve-node.sh"
+NODE="$(triton_resolve_node "$ROOT")"
 [[ -f scripts/ttyd-e2e.mjs ]] || { echo "Missing scripts/ttyd-e2e.mjs — git pull main" >&2; exit 1; }
 [[ -f .env.trino.local ]] 2>/dev/null && set -a && source ../cdw-analyse/.env.trino.local 2>/dev/null || true
 set -a
