@@ -463,7 +463,7 @@ export function DataSemanticChatPage() {
           onError={setError}
         />
         <button type="button" className="btn-primary" disabled={busy} onClick={() => void ask(draft)}>
-          {busy ? "…" : "An Trino senden"}
+          {busy ? "…" : "SEND"}
         </button>
       </footer>
     </div>
