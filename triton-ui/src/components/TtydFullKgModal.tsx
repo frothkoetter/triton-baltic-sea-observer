@@ -1,46 +1,57 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { fetchJson } from "../api";
+import { KgExplorerView } from "./kg/KgExplorerView";
 import {
   normalizeSemanticaKgGraph,
   type KgVizEntity,
   type SemanticaKgApiGraph,
 } from "../lib/semantica-kg-graph";
-import { TtydKgGraphView } from "./TtydKgGraphView";
 
 type Props = {
   open: boolean;
   onClose: () => void;
   onSelectNode?: (entity: KgVizEntity) => void;
+  onAskTtyd?: (text: string) => void;
 };
 
-export function TtydFullKgModal({ open, onClose, onSelectNode }: Props) {
+export function TtydFullKgModal({ open, onClose, onSelectNode, onAskTtyd }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [remoteQ, setRemoteQ] = useState("");
   const [meta, setMeta] = useState<{ version?: string; namespace?: string }>({});
+  const [truncated, setTruncated] = useState(false);
   const [graph, setGraph] = useState<ReturnType<typeof normalizeSemanticaKgGraph> | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
+  const loadGraph = useCallback(async (q: string) => {
     setLoading(true);
     setError("");
-    void (async () => {
-      try {
-        const res = await fetchJson<{ graph?: SemanticaKgApiGraph }>("/api/agents/kg-graph");
-        if (cancelled) return;
-        const g = res.graph ?? {};
-        setMeta({ version: g.ontology_version, namespace: g.namespace });
-        setGraph(normalizeSemanticaKgGraph(g));
-      } catch (e) {
-        if (!cancelled) setError(String(e));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+    try {
+      const path = q.trim()
+        ? `/api/agents/kg-graph?q=${encodeURIComponent(q.trim())}&depth=2&limit=220`
+        : "/api/agents/kg-graph";
+      const res = await fetchJson<{
+        graph?: SemanticaKgApiGraph;
+        truncated?: boolean;
+        mode?: string;
+      }>(path);
+      const g = res.graph ?? {};
+      setMeta({ version: g.ontology_version, namespace: g.namespace });
+      setTruncated(Boolean(res.truncated));
+      setGraph(normalizeSemanticaKgGraph(g));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      setRemoteQ("");
+      return;
+    }
+    void loadGraph("");
+  }, [open, loadGraph]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +67,7 @@ export function TtydFullKgModal({ open, onClose, onSelectNode }: Props) {
   return (
     <div className="dsc-kg-modal-backdrop" role="presentation" onClick={onClose}>
       <div
-        className="dsc-kg-modal panel"
+        className="dsc-kg-modal panel dsc-kg-modal--explorer"
         role="dialog"
         aria-modal="true"
         aria-labelledby="dsc-kg-modal-title"
@@ -65,14 +76,11 @@ export function TtydFullKgModal({ open, onClose, onSelectNode }: Props) {
         <header className="dsc-kg-modal-head">
           <div>
             <h2 id="dsc-kg-modal-title" className="panel-title" style={{ marginBottom: 4 }}>
-              Semantica Knowledge Graph
+              KG Explorer
             </h2>
             <p className="text-muted" style={{ margin: 0, fontSize: 11 }}>
-              Triton-Seed (<span className="mono">baltic_ontology.json</span>,{" "}
-              <span className="mono">baltic_trino_mapping.json</span>) + DISO{" "}
-              <span className="mono">JC3IEDM</span>‑Brücke (KDM ↔ STANAG 5525 ↔ Trino)
+              Semantica-Seed + DISO JC3IEDM · Inspector für Knoten/Kanten · Evidence-SQL
               {meta.version ? ` · v${meta.version}` : ""}
-              {meta.namespace ? ` · ${meta.namespace}` : ""}
             </p>
           </div>
           <button type="button" className="chip chip-sm" onClick={onClose}>
@@ -80,32 +88,80 @@ export function TtydFullKgModal({ open, onClose, onSelectNode }: Props) {
           </button>
         </header>
 
+        <motionRemoteSearch
+          value={remoteQ}
+          onChange={setRemoteQ}
+          onSubmit={() => void loadGraph(remoteQ)}
+          loading={loading}
+        />
+
         {loading ? <p className="text-muted">KG wird geladen…</p> : null}
         {error ? <div className="error-box">{error}</div> : null}
+        {truncated ? (
+          <p className="text-muted" style={{ fontSize: 11 }}>
+            Ergebnis gekürzt (Limit 220 Knoten) — Suche verfeinern.
+          </p>
+        ) : null}
 
         {graph?.ok ? (
-          <>
-            <p className="text-muted" style={{ fontSize: 11, marginTop: 0 }}>
-              {graph.entities.length} Knoten · {graph.relationships.length} Kanten — Semantica-Konzepte,{" "}
-              <span className="mono">JC3IEDM</span>/<span className="mono">KDM</span>, Trino (
-              <span className="mono">mapsTo</span>, <span className="mono">alignedWithJC3IEDM</span>,{" "}
-              <span className="mono">groundedIn</span>)
-            </p>
-            <TtydKgGraphView
-              graph={graph}
-              layout="full"
-              onSelectNode={(entity) => {
-                onSelectNode?.(entity);
-                onClose();
-              }}
-            />
-          </>
+          <KgExplorerView
+            graph={graph}
+            layoutPreset="full"
+            onAskTtyd={(text) => {
+              onAskTtyd?.(text);
+              onClose();
+            }}
+            onSelectNodeLegacy={(entity) => {
+              onSelectNode?.(entity);
+              onClose();
+            }}
+            showInspector
+          />
         ) : null}
 
         {!loading && !error && graph && !graph.ok ? (
-          <p className="text-muted">Keine KG-Knoten von der API geliefert.</p>
+          <p className="text-muted">Keine KG-Knoten für diese Suche.</p>
         ) : null}
       </div>
     </div>
+  );
+}
+
+function motionRemoteSearch({
+  value,
+  onChange,
+  onSubmit,
+  loading,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+  loading: boolean;
+}) {
+  return (
+    <form
+      className="kg-modal-remote-search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <input
+        type="search"
+        className="dsc-jc3-search"
+        placeholder="JC3IEDM / KDM / Trino durchsuchen (API-Subgraph)…"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={loading}
+      />
+      <button type="submit" className="chip chip-sm" disabled={loading}>
+        Laden
+      </button>
+      {value ? (
+        <button type="button" className="linkish" onClick={() => onChange("")}>
+          Zurück zum Seed
+        </button>
+      ) : null}
+    </form>
   );
 }

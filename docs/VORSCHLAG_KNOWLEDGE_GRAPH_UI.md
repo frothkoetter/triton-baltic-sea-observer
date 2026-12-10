@@ -246,8 +246,17 @@ Referenz-Ästhetik (ohne Copy): Neo4j Browser, Kibana Graph, Obsidian Graph View
 
 ---
 
-## 12. Nächster Schritt
+## 12. Umsetzung (PR #320)
 
-Nach Freigabe: **P1** als PR — Inspector + farbige Knoten + klickbare Kanten **ohne** neue Dependency; **P2** parallel als Feature-Flag `VITE_KG_FORCE_GRAPH=1`.
+| Phase | Status | Implementierung |
+|-------|--------|-----------------|
+| P0 | ✅ | Doku + CSS-Tokens `--kg-node-*` |
+| P1 | ✅ | `KgInspectorPanel`, klickbare Kanten, Typ-Farben |
+| P2 | ✅ | `KgExplorerView` Layout **Force** via `refineForcePositions()` (kein Extra-Bundle) |
+| P3 | ✅ | `GET /api/agents/kg-graph?q&center&depth`, Modal-Suche |
+| P4 | ✅ | Subgraph-Limit 220, Truncation-Hinweis (statt Sigma) |
+| P5 | ✅ | Inspector → `POST /api/agents/kg-sql/:id/run` |
+
+Kernpfade: `triton-ui/src/components/kg/`, `triton-ui/server/agent-kg.js`, Tests `agent-kg-subgraph.test.mjs`.
 
 Verwandt: [`AGENT_SEMANTICA_KG.md`](./AGENT_SEMANTICA_KG.md), `triton-ui/src/components/TtydKgGraphView.tsx`, `triton-ui/src/lib/semantica-kg-graph.ts`, PR #312 (JC3IEDM im KG).

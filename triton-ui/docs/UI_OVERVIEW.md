@@ -26,7 +26,9 @@ Shared **Filter Rail** (multi-select: AIS flag, vessel type, ship name; **DEU / 
 |----------|---------|
 | `GET /api/agents/apps` | Lage-Analyst, COA-Berater, Semantica-Kurator |
 | `GET /api/agents/ontology` | `baltic_ontology.json` concepts + rulebook refs |
-| `GET /api/agents/kg-graph` | Semantica KG nodes/edges (concepts → Trino tables) |
+| `GET /api/agents/kg-graph` | Full Semantica KG; optional `?q=`, `?center=`, `?depth=`, `?limit=` for subgraph |
+| `GET /api/agents/kg-graph/node/:id` | Inspector metadata + related kg-sql catalog entries |
+| `GET /api/agents/kg-graph/edge/:id` | Edge relation + mapping source hint |
 | `GET /api/agents/kg-sql` | Allowlisted evidence query catalog |
 | `POST /api/agents/kg-sql/:id/run` | Run one curated SELECT (Trino or sample) |
 | `POST /api/agents/chat` | `{ app_id, messages[] }` → Python `chat_bridge.py` (CrewAI / LLM / offline) |

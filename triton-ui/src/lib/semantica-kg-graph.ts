@@ -22,6 +22,7 @@ export type KgVizRelationship = {
   source: string;
   target: string;
   label: string;
+  metadata?: Record<string, unknown>;
 };
 
 export type KgVizModel = {
@@ -75,7 +76,7 @@ export function normalizeSemanticaKgGraph(graph: SemanticaKgApiGraph | null | un
       },
     })),
     relationships: edges.map((e, i) => ({
-      id: `${e.from}-${e.relation}-${e.to}-${i}`,
+      id: `${e.from}|${e.relation}|${e.to}|${i}`,
       source: e.from,
       target: e.to,
       label: e.relation,

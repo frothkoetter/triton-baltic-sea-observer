@@ -364,6 +364,10 @@ export function DataSemanticChatPage() {
           <TtydKnowledgeGraphPanel
             graph={activeGraph}
             onSelectNode={prefillFromGraphNode}
+            onAskTtyd={(text) => {
+              setDraft(text);
+              setError("");
+            }}
             onOpenFullGraph={() => setFullKgOpen(true)}
           />
           {activeGraphSearch?.matches?.length ? (
@@ -435,6 +439,10 @@ export function DataSemanticChatPage() {
         open={fullKgOpen}
         onClose={() => setFullKgOpen(false)}
         onSelectNode={prefillFromGraphNode}
+        onAskTtyd={(text) => {
+          setDraft(text);
+          setError("");
+        }}
       />
 
       <footer className="dsc-compose panel">
