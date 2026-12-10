@@ -3,6 +3,7 @@ import { fetchJson } from "../api";
 import { SpeechInputButton } from "../components/SpeechInputButton";
 import { TtydFullKgModal } from "../components/TtydFullKgModal";
 import { TtydJc3iedmBrowser } from "../components/TtydJc3iedmBrowser";
+import { TtydContextRail, type TtydRailTab } from "../components/TtydContextRail";
 import { TtydKnowledgeGraphPanel } from "../components/TtydKnowledgeGraphPanel";
 import type { KgVizEntity } from "../lib/semantica-kg-graph";
 import { TtydResultCharts } from "../components/TtydResultCharts";
@@ -177,6 +178,7 @@ export function DataSemanticChatPage() {
   const [jc3Count, setJc3Count] = useState<number | null>(null);
   const [mcpReady, setMcpReady] = useState<boolean | null>(null);
   const [fullKgOpen, setFullKgOpen] = useState(false);
+  const [railTab, setRailTab] = useState<TtydRailTab>("examples");
   const tailRef = useRef<HTMLDivElement | null>(null);
   const activeGraph = [...turns]
     .reverse()
@@ -214,6 +216,10 @@ export function DataSemanticChatPage() {
   useEffect(() => {
     tailRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [turns]);
+
+  useEffect(() => {
+    if (activeGraphSearch?.matches?.length) setRailTab("hits");
+  }, [activeGraphSearch?.matches?.length]);
 
   const ask = useCallback(async (text: string) => {
     const content = text.trim();
@@ -335,105 +341,155 @@ export function DataSemanticChatPage() {
         </div>
       </header>
 
-      <div className="dsc-main">
-        <main className="panel dsc-thread">
-          {turns.length === 0 ? (
-            <p className="text-muted" style={{ padding: 12 }}>
-              Stellen Sie eine Frage in NATO/KDM-Begriffen (Text oder Spracheingabe 🎤). Das System mappt auf
-              Tabellen und Spalten (`/api/agents/ontology-map`), führt nur freigegebenes SQL aus und zeigt die
-              Trino-Antwort.
-            </p>
-          ) : (
-            turns.map((turn, i) => (
-              <div key={i} className={`agent-bubble agent-bubble-${turn.role}`}>
-                <span className="agent-bubble-label">{turn.role === "user" ? "Sie" : "Semantica-Pipeline"}</span>
-                {turn.role === "user" ? (
-                  <div className="agent-bubble-body">{turn.content}</div>
-                ) : turn.payload ? (
-                  <AssistantCard payload={turn.payload} />
-                ) : (
-                  <div className="agent-bubble-body">{turn.content}</div>
-                )}
-              </div>
-            ))
-          )}
-          <div ref={tailRef} />
-        </main>
-
-        <aside>
-          <TtydKnowledgeGraphPanel
-            graph={activeGraph}
-            onSelectNode={prefillFromGraphNode}
-            onAskTtyd={(text) => {
-              setDraft(text);
-              setError("");
-            }}
-            onOpenFullGraph={() => setFullKgOpen(true)}
-          />
-          {activeGraphSearch?.matches?.length ? (
-            <section className="panel dsc-graph-search">
-              <h2 className="panel-title" style={{ marginBottom: 6 }}>
-                KG-Suchtreffer
-              </h2>
-              <p className="text-muted" style={{ marginTop: 0, fontSize: 11 }}>
-                Treffer aus Semantica `search_graph` zur letzten Frage
+      <div className="dsc-workspace">
+        <div className="dsc-conversation">
+          <main className="panel dsc-thread">
+            {turns.length === 0 ? (
+              <p className="text-muted" style={{ padding: 12 }}>
+                Stellen Sie eine Frage in NATO/KDM-Begriffen (Text oder Spracheingabe 🎤). Das System mappt auf
+                Tabellen und Spalten (`/api/agents/ontology-map`), führt nur freigegebenes SQL aus und zeigt die
+                Trino-Antwort. Kontext (KG, Treffer, JC3IEDM, Beispiele) rechts in den Tabs.
               </p>
-              <ul className="agent-ontology-list">
-                {activeGraphSearch.matches.slice(0, 6).map((match) => (
-                  <li key={match.id}>
-                    <button type="button" className="linkish" onClick={() => prefillFromGraphNode(match)}>
-                      <span className="mono">{match.label}</span>
+            ) : (
+              turns.map((turn, i) => (
+                <div key={i} className={`agent-bubble agent-bubble-${turn.role}`}>
+                  <span className="agent-bubble-label">{turn.role === "user" ? "Sie" : "Semantica-Pipeline"}</span>
+                  {turn.role === "user" ? (
+                    <div className="agent-bubble-body">{turn.content}</div>
+                  ) : turn.payload ? (
+                    <AssistantCard payload={turn.payload} />
+                  ) : (
+                    <div className="agent-bubble-body">{turn.content}</div>
+                  )}
+                </div>
+              ))
+            )}
+            <div ref={tailRef} />
+          </main>
+
+          {error ? <div className="error-box dsc-conversation-error">{error}</div> : null}
+
+          <footer className="dsc-compose panel dsc-compose--pinned">
+            <textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              rows={2}
+              placeholder="z. B. fishing vessels near Kiel, GPS jamming NIC, Gdańsk lagebild… · oder 🎤 diktieren"
+              disabled={busy}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void ask(draft);
+              }}
+            />
+            <SpeechInputButton
+              disabled={busy}
+              getBaseText={() => draft}
+              setText={setDraft}
+              onError={setError}
+            />
+            <button type="button" className="btn-primary" disabled={busy} onClick={() => void ask(draft)}>
+              {busy ? "…" : "SEND"}
+            </button>
+          </footer>
+        </div>
+
+        <TtydContextRail
+          tab={railTab}
+          onTabChange={setRailTab}
+          hitsCount={activeGraphSearch?.matches?.length ?? 0}
+          exampleCount={examples.length}
+          kgActive={Boolean(activeGraph?.entities?.length)}
+        >
+          {railTab === "kg" ? (
+            <TtydKnowledgeGraphPanel
+              graph={activeGraph}
+              onSelectNode={prefillFromGraphNode}
+              onAskTtyd={(text) => {
+                setDraft(text);
+                setError("");
+              }}
+              onOpenFullGraph={() => setFullKgOpen(true)}
+            />
+          ) : null}
+
+          {railTab === "hits" ? (
+            activeGraphSearch?.matches?.length ? (
+              <section className="dsc-graph-search dsc-graph-search--rail">
+                <h2 className="panel-title" style={{ marginBottom: 6 }}>
+                  KG-Suchtreffer
+                </h2>
+                <p className="text-muted" style={{ marginTop: 0, fontSize: 11 }}>
+                  Semantica `search_graph` zur letzten Antwort
+                </p>
+                <ul className="agent-ontology-list">
+                  {activeGraphSearch.matches.slice(0, 12).map((match) => (
+                    <li key={match.id}>
+                      <button type="button" className="linkish" onClick={() => prefillFromGraphNode(match)}>
+                        <span className="mono">{match.label}</span>
+                      </button>
+                      <div className="text-muted" style={{ fontSize: 10 }}>
+                        {match.type}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : (
+              <p className="text-muted" style={{ fontSize: 12, padding: 8 }}>
+                Keine Suchtreffer — stellen Sie eine Frage mit Ontologie-Begriffen.
+              </p>
+            )
+          ) : null}
+
+          {railTab === "jc3" ? (
+            <TtydJc3iedmBrowser
+              onPickClass={(c, physical) => {
+                const tables = (physical?.tables ?? [])
+                  .map(
+                    (t) =>
+                      `${t.qualified ?? t.table} [${(t.columns ?? []).map((col) => col.column).join(", ")}]`
+                  )
+                  .join("; ");
+                const extra = tables ? ` Gemappte Spalten: ${tables}.` : "";
+                const triton = physical?.triton_class ? ` Triton-KDM: ${physical.triton_class}.` : "";
+                setDraft(
+                  `Erkläre die JC3IEDM-Klasse ${c.id} (${c.label}) und die Brücke zu Triton KDM / defense-Trino.${triton}${extra}`
+                );
+                setError("");
+              }}
+            />
+          ) : null}
+
+          {railTab === "examples" ? (
+            <section className="dsc-sidebar-examples dsc-sidebar-examples--rail">
+              <h2 className="panel-title" style={{ marginBottom: 4 }}>
+                Golden Examples
+              </h2>
+              <p className="text-muted" style={{ fontSize: 11, marginTop: 0 }}>
+                Kuratierte TTYD-Fragen — Klick startet die Pipeline.
+              </p>
+              <div className="dsc-examples dsc-examples-sidebar">
+                {examples.map((ex) => {
+                  const chip = ex.chip_label_de ?? ex.description_de ?? ex.id;
+                  const prompt = ex.ttyd_prompt_de ?? ex.description_de ?? ex.id;
+                  const diso = ex.id.startsWith("gq_diso_");
+                  return (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      className={`dsc-chip${diso ? " dsc-chip-diso" : ""}`}
+                      disabled={busy}
+                      title={prompt}
+                      onClick={() => void ask(prompt)}
+                    >
+                      {chip}
                     </button>
-                    <div className="text-muted" style={{ fontSize: 10 }}>{match.type}</div>
-                  </li>
-                ))}
-              </ul>
+                  );
+                })}
+              </div>
             </section>
           ) : null}
-          <TtydJc3iedmBrowser
-            onPickClass={(c, physical) => {
-              const tables = (physical?.tables ?? [])
-                .map((t) => `${t.qualified ?? t.table} [${(t.columns ?? []).map((col) => col.column).join(", ")}]`)
-                .join("; ");
-              const extra = tables ? ` Gemappte Spalten: ${tables}.` : "";
-              const triton = physical?.triton_class ? ` Triton-KDM: ${physical.triton_class}.` : "";
-              setDraft(
-                `Erkläre die JC3IEDM-Klasse ${c.id} (${c.label}) und die Brücke zu Triton KDM / defense-Trino.${triton}${extra}`
-              );
-              setError("");
-            }}
-          />
-          <section className="panel dsc-sidebar-examples">
-            <h2 className="panel-title" style={{ marginBottom: 4 }}>
-              Golden Examples
-            </h2>
-            <p className="text-muted" style={{ fontSize: 11, marginTop: 0 }}>
-              Kuratierte TTYD-Fragen (KDM + DISO) — Klick startet die Semantica-Pipeline.
-            </p>
-            <div className="dsc-examples dsc-examples-sidebar">
-              {examples.map((ex) => {
-                const chip = ex.chip_label_de ?? ex.description_de ?? ex.id;
-                const prompt = ex.ttyd_prompt_de ?? ex.description_de ?? ex.id;
-                const diso = ex.id.startsWith("gq_diso_");
-                return (
-                  <button
-                    key={ex.id}
-                    type="button"
-                    className={`dsc-chip${diso ? " dsc-chip-diso" : ""}`}
-                    disabled={busy}
-                    title={prompt}
-                    onClick={() => void ask(prompt)}
-                  >
-                    {chip}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        </aside>
+        </TtydContextRail>
       </div>
-
-      {error ? <div className="error-box">{error}</div> : null}
 
       <TtydFullKgModal
         open={fullKgOpen}
@@ -444,28 +500,6 @@ export function DataSemanticChatPage() {
           setError("");
         }}
       />
-
-      <footer className="dsc-compose panel">
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          rows={2}
-          placeholder="z. B. fishing vessels near Kiel, GPS jamming NIC, Gdańsk lagebild… · oder 🎤 diktieren"
-          disabled={busy}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void ask(draft);
-          }}
-        />
-        <SpeechInputButton
-          disabled={busy}
-          getBaseText={() => draft}
-          setText={setDraft}
-          onError={setError}
-        />
-        <button type="button" className="btn-primary" disabled={busy} onClick={() => void ask(draft)}>
-          {busy ? "…" : "An Trino senden"}
-        </button>
-      </footer>
     </div>
   );
 }
