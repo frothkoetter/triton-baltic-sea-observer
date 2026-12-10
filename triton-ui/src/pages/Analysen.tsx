@@ -195,10 +195,12 @@ function provocateurBars(rows: Record<string, unknown>[] | undefined) {
 
 type AnalysenPageProps = { filters: LagebildFilters };
 
+type AnalysenLoadStepStatus = "pending" | "loading" | "done" | "error";
+
 type AnalysenLoadStep = {
   key: string;
   label: string;
-  done: boolean;
+  status: AnalysenLoadStepStatus;
 };
 
 type AnalysenLoadProgress = {
@@ -206,35 +208,66 @@ type AnalysenLoadProgress = {
   steps: AnalysenLoadStep[];
 };
 
+function stepMark(status: AnalysenLoadStepStatus) {
+  switch (status) {
+    case "done":
+      return "✓";
+    case "loading":
+      return "…";
+    case "error":
+      return "✗";
+    default:
+      return "·";
+  }
+}
+
 function AnalysenLoadBar({ progress }: { progress: AnalysenLoadProgress }) {
-  if (!progress.active || progress.steps.length === 0) return null;
-  const completed = progress.steps.filter((s) => s.done).length;
+  if (progress.steps.length === 0) return null;
+  if (!progress.active && progress.steps.every((s) => s.status === "pending")) return null;
+
   const total = progress.steps.length;
+  const completed = progress.steps.filter((s) => s.status === "done").length;
+  const loadingStep = progress.steps.find((s) => s.status === "loading");
+  const allSettled = progress.steps.every((s) => s.status === "done" || s.status === "error");
   const pct = Math.min(100, Math.round((completed / total) * 100));
-  const pending = progress.steps.filter((s) => !s.done).map((s) => s.label);
-  const currentLabel = pending[0] ?? progress.steps[progress.steps.length - 1]?.label ?? "";
   return (
-    <div className="analysen-load-banner" role="status" aria-busy="true" aria-live="polite">
+    <div
+      className="analysen-load-banner"
+      role="status"
+      aria-busy={progress.active}
+      aria-live="polite"
+    >
       <p className="analysen-load-title">
         Load detailed data
-        {currentLabel ? (
+        {loadingStep ? (
           <>
             {" "}
-            — <span className="mono">{completed < total ? `Loading: ${currentLabel}` : "Complete"}</span>
+            — <span className="mono analysen-load-title-current">Loading: {loadingStep.label}</span>
+          </>
+        ) : allSettled ? (
+          <>
+            {" "}
+            — <span className="mono analysen-load-title-current analysen-load-title-current--done">Complete</span>
           </>
         ) : null}
       </p>
-      <div className="analysen-load-track">
-        <div className="analysen-load-fill" style={{ width: `${pct}%` }} />
+      <div className="analysen-load-track analysen-load-track--segmented" aria-hidden>
+        {progress.steps.map((step) => (
+          <div
+            key={step.key}
+            className={`analysen-load-seg analysen-load-seg--${step.status}`}
+            title={step.label}
+          />
+        ))}
       </div>
-      <ul className="analysen-load-steps" aria-label="Load steps">
+      <ul className="analysen-load-steps" aria-label="Load steps in execution order">
         {progress.steps.map((step) => (
           <li
             key={step.key}
-            className={`analysen-load-step${step.done ? " analysen-load-step--done" : ""}`}
+            className={`analysen-load-step analysen-load-step--${step.status}`}
           >
             <span className="analysen-load-step-mark" aria-hidden>
-              {step.done ? "✓" : "·"}
+              {stepMark(step.status)}
             </span>
             {step.label}
           </li>
@@ -242,6 +275,7 @@ function AnalysenLoadBar({ progress }: { progress: AnalysenLoadProgress }) {
       </ul>
       <span className="analysen-load-meta mono">
         {completed}/{total} · {pct}%
+        {allSettled && !progress.active ? " · all queries finished" : ""}
       </span>
     </div>
   );
@@ -262,29 +296,41 @@ async function runAnalysenLoadBatch(
 ) {
   setLoad({
     active: true,
-    steps: jobs.map((j) => ({ key: j.key, label: j.label, done: false })),
+    steps: jobs.map((j) => ({ key: j.key, label: j.label, status: "pending" as const })),
   });
-  await Promise.all(
-    jobs.map(async (job) => {
-      try {
-        const result = await job.run();
-        if (gen !== loadGen.current) return;
-        job.apply(result);
-      } finally {
-        if (gen !== loadGen.current) return;
-        setLoad((prev) => {
-          const steps = prev.steps.map((s) =>
-            s.key === job.key ? { ...s, done: true } : s
-          );
-          const doneCount = steps.filter((s) => s.done).length;
-          return {
-            active: doneCount < steps.length,
-            steps,
-          };
-        });
-      }
-    })
-  );
+
+  for (const job of jobs) {
+    if (gen !== loadGen.current) return;
+    setLoad((prev) => ({
+      ...prev,
+      active: true,
+      steps: prev.steps.map((s) =>
+        s.key === job.key ? { ...s, status: "loading" } : s
+      ),
+    }));
+    try {
+      const result = await job.run();
+      if (gen !== loadGen.current) return;
+      job.apply(result);
+      setLoad((prev) => ({
+        ...prev,
+        steps: prev.steps.map((s) =>
+          s.key === job.key ? { ...s, status: "done" } : s
+        ),
+      }));
+    } catch {
+      if (gen !== loadGen.current) return;
+      setLoad((prev) => ({
+        ...prev,
+        steps: prev.steps.map((s) =>
+          s.key === job.key ? { ...s, status: "error" } : s
+        ),
+      }));
+    }
+  }
+
+  if (gen !== loadGen.current) return;
+  setLoad((prev) => ({ ...prev, active: false }));
 }
 
 export function AnalysenPage({ filters }: AnalysenPageProps) {
