@@ -823,12 +823,22 @@ button.kpi.kpi--link:hover {
   overflow: auto;
 }
 
+.nba-hitl .nba-detail {
+  display: flex;
+  flex-direction: column;
+}
+
 .nba-weather-map {
   margin: 12px 0 16px;
   padding: 10px 12px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: 4px;
+}
+
+.nba-hitl .nba-weather-map {
+  margin-top: auto;
+  margin-bottom: 0;
 }
 
 .nba-weather-map h3 {

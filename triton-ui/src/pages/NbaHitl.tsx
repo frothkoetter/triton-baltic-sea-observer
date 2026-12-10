@@ -235,8 +235,6 @@ export function NbaHitlPage() {
                 </dd>
               </dl>
 
-              {selected ? <NbaWeatherMapPanel flowUuid={selected} /> : null}
-
               {ruleCitations.length > 0 && (
                 <div className="nba-grounding-bar">
                   <span className="text-muted">Rules:&nbsp;</span>
@@ -327,6 +325,8 @@ export function NbaHitlPage() {
                   approved_by: detail.approved_by,
                 }}
               />
+
+              {selected ? <NbaWeatherMapPanel flowUuid={selected} /> : null}
             </>
           )}
         </section>
