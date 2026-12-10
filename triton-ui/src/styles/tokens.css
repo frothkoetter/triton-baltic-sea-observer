@@ -1731,11 +1731,62 @@ body.lagebild-map-fs-active {
   overflow: hidden;
 }
 
+.analysen-load-track--segmented {
+  display: flex;
+  gap: 2px;
+  background: transparent;
+  height: 8px;
+}
+
+.analysen-load-seg {
+  flex: 1 1 0;
+  min-width: 4px;
+  border-radius: 2px;
+  background: rgba(139, 156, 171, 0.35);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.analysen-load-seg--pending {
+  background: rgba(139, 156, 171, 0.28);
+}
+
+.analysen-load-seg--loading {
+  background: #ffb020;
+  box-shadow: 0 0 6px rgba(255, 176, 32, 0.55);
+  animation: analysen-load-pulse 1s ease-in-out infinite;
+}
+
+.analysen-load-seg--done {
+  background: #3ddc84;
+}
+
+.analysen-load-seg--error {
+  background: #e53935;
+}
+
+@keyframes analysen-load-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
 .analysen-load-fill {
   height: 100%;
   border-radius: 3px;
   background: linear-gradient(90deg, #4da3ff, #3ddc84);
   transition: width 0.35s ease;
+}
+
+.analysen-load-title-current {
+  color: #ffb020;
+}
+
+.analysen-load-title-current--done {
+  color: var(--status-friendly);
 }
 
 .analysen-load-meta {
@@ -1750,28 +1801,42 @@ body.lagebild-map-fs-active {
   padding: 0;
   list-style: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  max-height: 72px;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 200px;
   overflow-y: auto;
 }
 
 .analysen-load-step {
   font-size: 11px;
-  color: var(--text-muted);
-  display: inline-flex;
+  color: rgba(139, 156, 171, 0.85);
+  display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+}
+
+.analysen-load-step--pending {
+  color: rgba(139, 156, 171, 0.65);
+}
+
+.analysen-load-step--loading {
+  color: #ffb020;
+  font-weight: 600;
 }
 
 .analysen-load-step--done {
   color: var(--status-friendly);
 }
 
+.analysen-load-step--error {
+  color: #e53935;
+}
+
 .analysen-load-step-mark {
-  width: 1ch;
+  width: 1.2ch;
   text-align: center;
-  opacity: 0.85;
+  opacity: 0.95;
+  flex-shrink: 0;
 }
 
 .analyses-tabs {
