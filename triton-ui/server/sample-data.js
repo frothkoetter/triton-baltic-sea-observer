@@ -31,6 +31,42 @@ export const tables = [
 /** Demo LiDAR scenes (matches NiFi LidarSimulator semantics). */
 export const lidarScans = [
   {
+    filename: "lake_fun_frigate_531.las",
+    vessel_name: "FGS Dzierzgoń See (sim)",
+    vessel_type: "frigate",
+    classification: 7,
+    center_lat: 53.891555,
+    center_lon: 18.405715,
+    heading_deg: 42,
+    point_count: 28000,
+    row_releasable_to: "NATO,POL",
+    row_near_country: "POL",
+    row_classification_level: 3,
+    hadoop_file_url:
+      "s3a://goes-se-sandbox/data/geospatial/transformer/lake_fun_frigate_531.las",
+    predicted_vessel_type: "frigate",
+    model_confidence: 0.97,
+    ingested_at: "2026-12-10T14:30:00Z",
+  },
+  {
+    filename: "lake_fun_uboat_532.las",
+    vessel_name: "U-Lake Stingray (sim)",
+    vessel_type: "submarine",
+    classification: 8,
+    center_lat: 53.891635,
+    center_lon: 18.406015,
+    heading_deg: 215,
+    point_count: 22000,
+    row_releasable_to: "NATO,POL",
+    row_near_country: "POL",
+    row_classification_level: 3,
+    hadoop_file_url:
+      "s3a://goes-se-sandbox/data/geospatial/transformer/lake_fun_uboat_532.las",
+    predicted_vessel_type: "submarine",
+    model_confidence: 0.93,
+    ingested_at: "2026-12-10T14:31:00Z",
+  },
+  {
     filename: "baltic_corvette_1042.las",
     vessel_name: "FGS Braunschweig (sim)",
     vessel_type: "corvette",

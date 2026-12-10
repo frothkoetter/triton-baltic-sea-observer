@@ -212,6 +212,45 @@ def build_single_vessel_points(
     return geo, classification, spec, center_lon, center_lat, is_unclassified
 
 
+def build_vessel_points_at(
+    center_lon: float,
+    center_lat: float,
+    spec: VesselSpec,
+    *,
+    seed: Optional[int] = None,
+    sea_surface_budget: int = DEFAULT_SEA_SURFACE_BUDGET,
+    wave_amplitude_m: float = 0.35,
+    wave_length_m: float = 12.0,
+) -> Tuple[np.ndarray, np.ndarray, VesselSpec]:
+    """Build one vessel at a fixed WGS84 center (fun / training scenes; no Baltic-water gate)."""
+    rng = np.random.default_rng(seed)
+    local = vessel_local_points(spec, rng)
+    sea_local = (
+        sample_sparse_sea_surface_local(
+            spec,
+            rng,
+            SeaSurfaceConfig(
+                point_budget=sea_surface_budget,
+                wave_amplitude_m=wave_amplitude_m,
+                wave_length_m=wave_length_m,
+            ),
+        )
+        if sea_surface_budget > 0
+        else np.empty((0, 3))
+    )
+    if len(sea_local):
+        local = np.vstack((local, sea_local))
+    geo = _local_to_geographic(local, center_lon, center_lat, spec.heading_deg)
+    code = VESSEL_TYPE_CODES.get(spec.vessel_type, LAS_CLASS_NEVER_CLASSIFIED)
+    n_hull = len(geo) - len(sea_local)
+    classification = np.empty(len(geo), dtype=np.uint16)
+    if n_hull > 0:
+        classification[:n_hull] = code
+    if len(sea_local):
+        classification[n_hull:] = LAS_CLASS_WATER_SURFACE
+    return geo, classification, spec
+
+
 def build_scene_points(
     base_lon: float = 19.0,
     base_lat: float = 59.0,
