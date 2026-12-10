@@ -42,6 +42,8 @@ from src.report_pdf import (
     _is_primary_section_break,
     _sanitize_for_pdf,
     _split_report_sections,
+    build_adatp_message_lines,
+    format_adatp_dtg_compact,
     format_dtg,
     inline_markdown_to_html,
     normalize_heading_line,
@@ -129,34 +131,35 @@ class TestAzureNormalize(unittest.TestCase):
 
 
 class TestSectionSplitting(unittest.TestCase):
-    def test_nested_section_action_lines_stay_in_section_six(self) -> None:
-        report = """**6. Recommended Actions**
+    def test_nested_section_action_lines_stay_in_j3_future(self) -> None:
+        report = """**2. OPERATIONS / OWN SITUATION (J3):**
+D. FUTURE INTENTIONS:
 SECTION 1: **IMMEDIATE MPA/USV VERIFICATION:** Deploy patrol near Kiel.
 SECTION 2: **SANCTIONS FOLLOW-UP:** Contact port authority Rostock.
-**7. Closing**
-All items closed.
+**3. LOGISTICS & PERSONNEL (J1/J4):**
+A. PERSONNEL: NOT REPORTED IN FEED.
 """
         self.assertFalse(
             _is_primary_section_break("SECTION 1: **IMMEDIATE MPA/USV VERIFICATION:**")
         )
         sections = _split_report_sections(report)
         titles = [t for t, _ in sections]
-        self.assertTrue(any("RECOMMENDED" in t.upper() for t in titles))
-        action_section = next(b for t, b in sections if "RECOMMENDED" in t.upper())
-        self.assertIn("IMMEDIATE MPA", action_section)
-        self.assertIn("SANCTIONS FOLLOW-UP", action_section)
+        self.assertTrue(any("OPERATIONS" in t.upper() for t in titles))
+        j3_section = next(b for t, b in sections if "OPERATIONS" in t.upper())
+        self.assertIn("IMMEDIATE MPA", j3_section)
+        self.assertIn("SANCTIONS FOLLOW-UP", j3_section)
         self.assertLessEqual(len(sections), 3)
 
     def test_primary_numbered_headings_still_split(self) -> None:
-        report = """**1. Executive Summary**
+        report = """**1. INTELLIGENCE / ENEMY SITUATION (J2):**
 Overview.
 
-**2. Threat Assessment**
+**2. OPERATIONS / OWN SITUATION (J3):**
 Details.
 """
         sections = _split_report_sections(report)
         self.assertEqual(len(sections), 2)
-        self.assertIn("EXECUTIVE", sections[0][0].upper())
+        self.assertIn("INTELLIGENCE", sections[0][0].upper())
 
 
 def _wide_baltic_viz_fixture() -> pd.DataFrame:
@@ -695,7 +698,24 @@ class TestMarkdownPdfHelpers(unittest.TestCase):
                 "SECTION 2: HIGH-PRIORITY THREAT ASSESSMENT (CRITICAL)"
             )
         )
-        self.assertFalse(_is_critical_section("SECTION 3: TRENDS"))
+        self.assertTrue(
+            _is_critical_section("SECTION 1: INTELLIGENCE / ENEMY SITUATION (J2)")
+        )
+        self.assertFalse(_is_critical_section("SECTION 3: LOGISTICS & PERSONNEL (J1/J4)"))
+
+    def test_adatp_dtg_compact_and_msgid(self) -> None:
+        dt = datetime(2026, 12, 1, 11, 20, tzinfo=timezone.utc)
+        self.assertEqual(format_adatp_dtg_compact(dt), "011120ZDEC26")
+        lines = build_adatp_message_lines(
+            dt,
+            classification="NATO UNCLASSIFIED // EXERCISE ONLY",
+            oper="DYNAMIC GUARD 26",
+            msgid_unit="CTF 410",
+            ref="REF/A/OPORD/COMSTRIKFORNATO/281200ZNOV26//",
+            sequence=8,
+        )
+        self.assertTrue(any(l.startswith("MSGID/SITREP/CTF 410/008/DEC") for l in lines))
+        self.assertTrue(any(l.startswith("ORDOC/") for l in lines))
 
     def test_sanitize_unicode_punctuation(self) -> None:
         raw = "Kiel corridor — increased “contacts”…"
@@ -716,10 +736,10 @@ class TestNatoPdf(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             s = Settings()
             s.artifacts_dir = Path(tmp)
-            report = """**1. Executive Summary**
-**critical** AIS pattern near Kiel.
+            report = """**1. INTELLIGENCE / ENEMY SITUATION (J2):**
+A. MARITIME: **critical** AIS pattern near Kiel.
 
-*Summary Table: contacts*
+**ANNEX A — GEOGRAPHIC HOTSPOTS & ANOMALY MATRIX**
 | Harbour | Submarine | Level |
 |---|---|---|
 | Kiel | Possible | MEDIUM |
@@ -767,7 +787,8 @@ class TestNatoPdf(unittest.TestCase):
                 )
                 self.assertNotIn("**", text)
                 self.assertNotIn("| Harbour |", text)
-                self.assertIn("EXECUTIVE SUMMARY", text.upper())
+                self.assertIn("INTELLIGENCE", text.upper())
+                self.assertIn("MSGID/SITREP", text)
                 self.assertIn("Kiel", text)
             except ImportError:
                 pass
