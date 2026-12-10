@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateReadOnlySql } from "./sql-validator.js";
-import { buildJc3iedmKgSlice } from "./agent-jc3iedm.js";
+import { buildJc3iedmKgSlice, searchJc3iedmClasses } from "./agent-jc3iedm.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = process.env.TRITON_REPO_ROOT
@@ -331,6 +331,169 @@ export function getKgSqlQuery(id) {
   const check = validateReadOnlySql(q.sql);
   if (!check.ok) return { ok: false, error: check.error };
   return { ok: true, query: q, sql: check.sql };
+}
+
+function edgeKey(e, i = 0) {
+  return `${e.from}|${e.relation}|${e.to}|${i}`;
+}
+
+function relationMappingHint(relation) {
+  if (relation === "mapsTo" || relation === "evidenceIn") {
+    return { mapping_source: "cai-workbench/next-best-action/data/baltic_trino_mapping.json" };
+  }
+  if (relation === "alignedWithJC3IEDM" || relation === "subClassOf" || relation === "definedIn") {
+    return { mapping_source: "cai-workbench/next-best-action/data/jc3iedm_triton_bridge.json" };
+  }
+  if (relation === "groundedIn") {
+    return { mapping_source: "cai-workbench/next-best-action/data/kdm_defense_classes.json" };
+  }
+  return {};
+}
+
+/** Full graph nodes/edges (mutable arrays from buildSemanticaKgGraph). */
+export function getSemanticaKgGraphPayload() {
+  const built = buildSemanticaKgGraph();
+  return built.graph ?? { nodes: [], edges: [] };
+}
+
+export function resolveSemanticaKgNode(nodeId) {
+  const id = String(nodeId ?? "");
+  const graph = getSemanticaKgGraphPayload();
+  const node = graph.nodes.find((n) => n.id === id);
+  if (!node) return { ok: false, error: `Unknown node: ${id}` };
+
+  const queries = KG_SQL_QUERIES.filter((q) => {
+    const eid = q.entity_id;
+    if (node.kind === "SemanticEntity" && node.label === eid) return true;
+    if (node.kind === "IncidentConcept" && id === `concept:${eid}`) return true;
+    if (node.id === `entity:${eid}`) return true;
+    return false;
+  }).map(({ id: qid, label, description }) => ({ id: qid, label, description }));
+
+  return {
+    ok: true,
+    node,
+    kg_sql_queries: queries,
+    neighbors: graph.edges
+      .filter((e) => e.from === id || e.to === id)
+      .map((e) => ({ from: e.from, to: e.to, relation: e.relation })),
+  };
+}
+
+export function resolveSemanticaKgEdge(edgeId) {
+  const graph = getSemanticaKgGraphPayload();
+  let found = null;
+  let idx = -1;
+  graph.edges.forEach((e, i) => {
+    const key = edgeKey(e, i);
+    if (key === edgeId || `${e.from}-${e.relation}-${e.to}` === edgeId) {
+      found = e;
+      idx = i;
+    }
+  });
+  if (!found) return { ok: false, error: `Unknown edge: ${edgeId}` };
+  const fromNode = graph.nodes.find((n) => n.id === found.from);
+  const toNode = graph.nodes.find((n) => n.id === found.to);
+  return {
+    ok: true,
+    edge: {
+      id: edgeKey(found, idx),
+      from: found.from,
+      to: found.to,
+      relation: found.relation,
+      metadata: relationMappingHint(found.relation),
+    },
+    from_label: fromNode?.label ?? found.from,
+    to_label: toNode?.label ?? found.to,
+    from_kind: fromNode?.kind,
+    to_kind: toNode?.kind,
+  };
+}
+
+/**
+ * Filtered subgraph: optional text search (JC3IEDM + all labels), optional BFS from center.
+ */
+export function buildSemanticaKgSubgraph({
+  center = "",
+  depth = 2,
+  q = "",
+  limit = 220,
+} = {}) {
+  const graph = getSemanticaKgGraphPayload();
+  const nodes = graph.nodes ?? [];
+  const edges = graph.edges ?? [];
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const query = String(q ?? "")
+    .trim()
+    .toLowerCase();
+
+  let seedIds = new Set();
+
+  if (query) {
+    for (const n of nodes) {
+      const hay = `${n.id} ${n.label ?? ""} ${n.kind ?? ""} ${n.jc3iedm_id ?? ""} ${n.table ?? ""}`.toLowerCase();
+      if (hay.includes(query)) seedIds.add(n.id);
+    }
+    if (seedIds.size === 0 && query.length >= 2) {
+      const jc3 = searchJc3iedmClasses(q, { limit: Math.min(40, limit) });
+      for (const m of jc3.matches ?? []) {
+        const nid = `jc3:${m.id}`;
+        if (nodeById.has(nid)) seedIds.add(nid);
+      }
+    }
+  }
+
+  if (center && nodeById.has(center)) {
+    seedIds.add(center);
+  }
+
+  if (!seedIds.size && !query && !center) {
+    return {
+      ok: true,
+      mode: "full",
+      truncated: false,
+      graph: { nodes, edges, ontology_version: graph.ontology_version, namespace: graph.namespace },
+    };
+  }
+
+  if (!seedIds.size) {
+    return {
+      ok: true,
+      mode: "search",
+      truncated: false,
+      graph: { nodes: [], edges: [], ontology_version: graph.ontology_version, namespace: graph.namespace },
+    };
+  }
+
+  const included = new Set(seedIds);
+  const maxDepth = Math.max(0, Math.min(4, Number(depth) || 2));
+  for (let d = 0; d < maxDepth; d += 1) {
+    const frontier = [...included];
+    for (const e of edges) {
+      if (frontier.includes(e.from) && nodeById.has(e.to)) included.add(e.to);
+      if (frontier.includes(e.to) && nodeById.has(e.from)) included.add(e.from);
+    }
+  }
+
+  let nodeList = [...included].map((id) => nodeById.get(id)).filter(Boolean);
+  const truncated = nodeList.length > limit;
+  if (truncated) nodeList = nodeList.slice(0, limit);
+  const keep = new Set(nodeList.map((n) => n.id));
+  const edgeList = edges.filter((e) => keep.has(e.from) && keep.has(e.to));
+
+  return {
+    ok: true,
+    mode: center ? "ego" : "search",
+    truncated,
+    center: center || null,
+    query: query || null,
+    graph: {
+      nodes: nodeList,
+      edges: edgeList,
+      ontology_version: graph.ontology_version,
+      namespace: graph.namespace,
+    },
+  };
 }
 
 export function buildSemanticaKgGraph() {

@@ -73,7 +73,14 @@ import {
   readBusinessRulesSummary,
   readOntologySummary,
 } from "./agent-chat.js";
-import { buildSemanticaKgGraph, getKgSqlQuery, listKgSqlQueries } from "./agent-kg.js";
+import {
+  buildSemanticaKgGraph,
+  buildSemanticaKgSubgraph,
+  getKgSqlQuery,
+  listKgSqlQueries,
+  resolveSemanticaKgEdge,
+  resolveSemanticaKgNode,
+} from "./agent-kg.js";
 import {
   getJc3iedmSummary,
   lookupJc3iedmPhysicalMap,
@@ -585,8 +592,30 @@ app.get("/api/agents/business-rules", (_req, res) => {
   res.json(readBusinessRulesSummary());
 });
 
-app.get("/api/agents/kg-graph", (_req, res) => {
+app.get("/api/agents/kg-graph", (req, res) => {
+  const center = String(req.query.center ?? "").trim();
+  const q = req.query.q ?? req.query.query ?? "";
+  const depth = Number(req.query.depth);
+  const limit = Number(req.query.limit);
+  if (center || String(q).trim()) {
+    return res.json(
+      buildSemanticaKgSubgraph({
+        center,
+        q,
+        depth: Number.isFinite(depth) ? depth : 2,
+        limit: Number.isFinite(limit) ? limit : 220,
+      })
+    );
+  }
   res.json(buildSemanticaKgGraph());
+});
+
+app.get("/api/agents/kg-graph/node/:nodeId", (req, res) => {
+  res.json(resolveSemanticaKgNode(req.params.nodeId));
+});
+
+app.get("/api/agents/kg-graph/edge/:edgeId", (req, res) => {
+  res.json(resolveSemanticaKgEdge(decodeURIComponent(req.params.edgeId)));
 });
 
 app.get("/api/agents/jc3iedm/summary", (_req, res) => {

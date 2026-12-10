@@ -6,10 +6,11 @@ type GraphVizPayload = Parameters<typeof normalizeTtydGraphViz>[0];
 type Props = {
   graph?: GraphVizPayload | null;
   onSelectNode?: (entity: KgVizEntity) => void;
+  onAskTtyd?: (text: string) => void;
   onOpenFullGraph?: () => void;
 };
 
-export function TtydKnowledgeGraphPanel({ graph, onSelectNode, onOpenFullGraph }: Props) {
+export function TtydKnowledgeGraphPanel({ graph, onSelectNode, onAskTtyd, onOpenFullGraph }: Props) {
   const normalized = normalizeTtydGraphViz(graph);
 
   if (!normalized) {
@@ -54,7 +55,12 @@ export function TtydKnowledgeGraphPanel({ graph, onSelectNode, onOpenFullGraph }
           Vollständigen KG ({">"} Seed)
         </button>
       ) : null}
-      <TtydKgGraphView graph={normalized} layout="evidence" onSelectNode={onSelectNode} />
+      <TtydKgGraphView
+        graph={normalized}
+        layout="evidence"
+        onSelectNode={onSelectNode}
+        onAskTtyd={onAskTtyd}
+      />
     </section>
   );
 }
