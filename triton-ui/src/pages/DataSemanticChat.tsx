@@ -182,7 +182,8 @@ function AssistantCard({ payload }: { payload: TtydAskResponse }) {
           Treffer)
         </summary>
         <p className="text-muted" style={{ fontSize: 10 }}>
-          Training — keine operative Policy. Index via NiFi → pgvector; ohne DB lexical Fallback.
+          Training — keine operative Policy. Index via NiFi → Cloudera Semantic Search (OpenSearch); ohne
+          Index lexical Fallback.
           {payload.rag_search?.fallback_used ? " (pgvector-Fallback aktiv)" : null}
         </p>
         {ragHits.length ? (

@@ -139,6 +139,70 @@ async function embedQuery(text) {
   return vec;
 }
 
+function openSearchAuthHeaders() {
+  const user = process.env.TTYD_RAG_OPENSEARCH_USER;
+  const pass = process.env.TTYD_RAG_OPENSEARCH_PASSWORD;
+  if (!user || !pass) return {};
+  const token = Buffer.from(`${user}:${pass}`, "utf8").toString("base64");
+  return { Authorization: `Basic ${token}` };
+}
+
+async function searchOpenSearch(query, { limit = 6, sourceId = null } = {}) {
+  const base = process.env.TTYD_RAG_OPENSEARCH_URL;
+  if (!base) return null;
+  const vector = await embedQuery(query);
+  if (!vector) {
+    return {
+      ok: false,
+      error: "TTYD_RAG_EMBEDDING_URL required for OpenSearch k-NN",
+      hits: [],
+    };
+  }
+  const index = process.env.TTYD_RAG_OPENSEARCH_INDEX || "triton_ttyd_nato_rag";
+  const vectorField =
+    process.env.TTYD_RAG_OPENSEARCH_VECTOR_FIELD || "vector_embedding";
+  const url = `${base.replace(/\/$/, "")}/${index}/_search`;
+  const knnClause = {
+    [vectorField]: { vector, k: limit },
+  };
+  const body = sourceId
+    ? {
+        size: limit,
+        query: {
+          bool: {
+            filter: [{ term: { source_id: sourceId } }],
+            must: [{ knn: knnClause }],
+          },
+        },
+      }
+    : { size: limit, query: { knn: knnClause } };
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...openSearchAuthHeaders(),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`OpenSearch HTTP ${res.status}`);
+  const payload = await res.json();
+  const hits = (payload.hits?.hits ?? []).map((h) => {
+    const src = h._source ?? {};
+    const meta = src.metadata ?? {};
+    return {
+      chunk_id: meta.chunk_id ?? h._id,
+      source_id: meta.source_id ?? src.source_id ?? "UNKNOWN",
+      text: src.text ?? "",
+      page_start: meta.page_start != null ? Number(meta.page_start) : src.page_start ?? null,
+      page_end: meta.page_end != null ? Number(meta.page_end) : null,
+      score: typeof h._score === "number" ? h._score : 0,
+      retrieval_mode: "opensearch_knn",
+    };
+  });
+  return { ok: true, hits, retrieval_mode: "opensearch_knn" };
+}
+
 async function searchPgVector(query, { limit = 6, sourceId = null } = {}) {
   const dbUrl = process.env.TTYD_RAG_DATABASE_URL;
   if (!dbUrl) return null;
@@ -191,10 +255,12 @@ export function ragCorpusStats() {
   const chunks = buildLocalChunkCorpus();
   return {
     local_chunk_count: chunks.length,
+    opensearch_configured: Boolean(process.env.TTYD_RAG_OPENSEARCH_URL),
+    opensearch_index: process.env.TTYD_RAG_OPENSEARCH_INDEX || "triton_ttyd_nato_rag",
     pgvector_configured: Boolean(process.env.TTYD_RAG_DATABASE_URL),
     embedding_configured: Boolean(process.env.TTYD_RAG_EMBEDDING_URL),
     table: process.env.TTYD_RAG_TABLE || "ttyd_rag_chunks",
-    note: "Local lexical corpus for dev; production uses NiFi → pgvector.",
+    note: "Production: NiFi PutOpenSearchVector → Cloudera Semantic Search; dev: local_lexical.",
   };
 }
 
@@ -207,23 +273,33 @@ export async function searchTtydRag(query, options = {}) {
     return { ok: false, error: "q required", hits: [] };
   }
 
-  if (process.env.TTYD_RAG_DATABASE_URL) {
-    try {
-      const pg = await searchPgVector(q, { limit, sourceId });
-      if (pg?.ok && pg.hits?.length) {
-        return { ok: true, query: q, ...pg, fallback_used: false };
-      }
-    } catch (err) {
-      const lexical = lexicalSearch(q, { limit, sourceId });
-      return {
-        ok: true,
-        query: q,
-        hits: lexical,
-        retrieval_mode: "local_lexical",
-        fallback_used: true,
-        pg_error: String(err.message || err),
-      };
+  const tryVector = async () => {
+    if (process.env.TTYD_RAG_OPENSEARCH_URL) {
+      const os = await searchOpenSearch(q, { limit, sourceId });
+      if (os?.ok && os.hits?.length) return { ...os, fallback_used: false };
     }
+    if (process.env.TTYD_RAG_DATABASE_URL) {
+      const pg = await searchPgVector(q, { limit, sourceId });
+      if (pg?.ok && pg.hits?.length) return { ...pg, fallback_used: false };
+    }
+    return null;
+  };
+
+  try {
+    const vectorHits = await tryVector();
+    if (vectorHits) {
+      return { ok: true, query: q, ...vectorHits };
+    }
+  } catch (err) {
+    const lexical = lexicalSearch(q, { limit, sourceId });
+    return {
+      ok: true,
+      query: q,
+      hits: lexical,
+      retrieval_mode: "local_lexical",
+      fallback_used: true,
+      vector_error: String(err.message || err),
+    };
   }
 
   const hits = lexicalSearch(q, { limit, sourceId });

@@ -38,7 +38,7 @@ Shared **Filter Rail** (multi-select: AIS flag, vessel type, ship name; **DEU / 
 | `GET /api/agents/ttyd/rag/search` | NATO/STANAG chunk retrieval (`q`, `limit`, `source_id`) |
 | `GET /api/agents/ttyd/rag/status` | RAG corpus stats + pgvector/embedding env flags |
 
-Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Override with `TRITON_ONTOLOGY_PATH`. KG/SQL: [`docs/AGENT_SEMANTICA_KG.md`](../../docs/AGENT_SEMANTICA_KG.md). RAG ingest: NiFi → pgvector ([`nifi-processors/docs/NATO_RAG_NIFI.md`](../../nifi-processors/docs/NATO_RAG_NIFI.md)); runtime env: [`server/README_TTYD_RAG.md`](../server/README_TTYD_RAG.md).
+Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Override with `TRITON_ONTOLOGY_PATH`. KG/SQL: [`docs/AGENT_SEMANTICA_KG.md`](../../docs/AGENT_SEMANTICA_KG.md). RAG: NiFi → **Cloudera Semantic Search** ([`nifi-flow/NATO_RAG_CDF_FLOW.md`](../../nifi-flow/NATO_RAG_CDF_FLOW.md)); runtime: [`server/README_TTYD_RAG.md`](../server/README_TTYD_RAG.md).
 
 ---
 
