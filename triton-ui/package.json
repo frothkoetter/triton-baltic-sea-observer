@@ -19,6 +19,7 @@
     "express": "^4.21.2",
     "leaflet": "^1.9.4",
     "milsymbol": "^3.0.6",
+    "pg": "^8.13.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-leaflet": "^5.0.0",
