@@ -11,6 +11,7 @@ from nifiapi.properties import PropertyDescriptor, StandardValidators
 
 from nato_rag_engine import (
     chunks_from_glossary_json,
+    chunks_from_jc3iedm_index,
     chunks_from_pdf,
     chunk_plain_text,
     ndjson_lines,
@@ -125,7 +126,15 @@ class NatoRagChunkExtract(FlowFileTransform):
         else:
             try:
                 parsed = json.loads(body.decode("utf-8"))
-                if isinstance(parsed, dict) and (
+                if isinstance(parsed, dict) and parsed.get("schema", "").startswith(
+                    "triton-jc3iedm-index"
+                ):
+                    chunks = chunks_from_jc3iedm_index(body, source_id=source_id)
+                    for c in chunks:
+                        c.update(
+                            {k: v for k, v in extra.items() if v and k != "source_sha256"}
+                        )
+                elif isinstance(parsed, dict) and (
                     parsed.get("business_rules") or parsed.get("nato_public_sources")
                 ):
                     chunks = []

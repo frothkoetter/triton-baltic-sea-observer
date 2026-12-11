@@ -209,6 +209,39 @@ def chunks_from_glossary_json(data: bytes, source_id: str = "AAP-06") -> list[di
     return rows
 
 
+def chunks_from_jc3iedm_index(
+    data: bytes, source_id: str = "JC3IEDM:index"
+) -> list[dict[str, Any]]:
+    payload = json.loads(data.decode("utf-8"))
+    classes = payload.get("classes") or []
+    rows: list[dict[str, Any]] = []
+    for c in classes:
+        if not isinstance(c, dict):
+            continue
+        label = c.get("label") or c.get("id") or ""
+        comment = c.get("comment") or ""
+        parent = c.get("parent_id")
+        text = f"{label}"
+        if parent:
+            text += f" (parent: {parent})"
+        if comment:
+            text += f": {comment}"
+        rows.append(
+            {
+                "chunk_id": f"{source_id}:class:{c.get('id', label)}",
+                "source_id": source_id,
+                "text": text,
+                "page_start": None,
+                "page_end": None,
+                "classification_max": "NATO_UNCLASSIFIED_TRAINING",
+                "region_tags": [],
+                "kdm_classes": [label] if label else [],
+                "business_rule_ids": [],
+            }
+        )
+    return rows
+
+
 def ndjson_lines(chunks: Iterator[dict[str, Any]] | list[dict[str, Any]]) -> bytes:
     lines = [json.dumps(c, ensure_ascii=False) for c in chunks]
     return ("\n".join(lines) + "\n").encode("utf-8")

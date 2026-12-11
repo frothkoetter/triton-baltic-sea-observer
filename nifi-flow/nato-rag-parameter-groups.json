@@ -1,0 +1,50 @@
+[
+  {
+    "name": "nato_rag",
+    "parameters": [
+      {
+        "name": "nato.rag.manifest.s3.prefix",
+        "assetReferences": [],
+        "value": "s3a://CHANGEME/triton/rag/manifest/",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.raw.s3.prefix",
+        "assetReferences": [],
+        "value": "s3a://CHANGEME/triton/rag/raw/",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.embedding.url",
+        "assetReferences": [],
+        "value": "http://CHANGEME:8080/v1/embeddings",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.embedding.model",
+        "assetReferences": [],
+        "value": "multilingual-e5-base",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.vector.jdbc.url",
+        "assetReferences": [],
+        "value": "jdbc:postgresql://CHANGEME:5432/triton_ttyd",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.vector.table",
+        "assetReferences": [],
+        "value": "ttyd_rag_chunks",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.ingest.cron",
+        "assetReferences": [],
+        "value": "0 0 3 * * ?",
+        "sourceParameterGroupId": null
+      }
+    ],
+    "inheritedParameterGroups": ["proj_triton"]
+  }
+]

@@ -193,8 +193,9 @@ TTYD **Query-Pfad:** `triton-ui` `agent-ttyd-rag.js` liest per JDBC/pg **oder** 
 
 ## 8. Implementierungs-Checkliste (Folge-PRs)
 
-- [ ] Parameter-Gruppe `nato_rag` in `nifi-flow/triton-parameter-groups.json`
-- [ ] PG-Export `nifi-flow/proj_triton_showcase-rag-v1.json` (oder Version-Bump showcase)
+- [x] Parameter-Gruppe `nato_rag` — [`nifi-flow/nato-rag-parameter-groups.json`](../../nifi-flow/nato-rag-parameter-groups.json)
+- [x] Deploy-Anleitung UI-Wiring — [`nifi-flow/NATO_RAG_DEPLOY.md`](../../nifi-flow/NATO_RAG_DEPLOY.md)
+- [ ] PG-Export `nifi-flow/proj_triton_showcase-rag-v1.json` (nach erstem DF-Smoke)
 - [ ] Prozessor deployen + `requirements`: `pypdf` für PDF
 - [ ] pgvector Tabelle + JDBC CS in DF
 - [ ] Smoke: ein `source_id` (z. B. `AAP-06` JSON) → ≥10 Zeilen in VDB
