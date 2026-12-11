@@ -15,3 +15,5 @@ Supporting files:
 - `triton-custom-python-config.json` — Python extension bundle config for DF
 
 Python processors live under `nifi-processors/upload/` (sync to NiFi extensions before starting the flow).
+
+**NATO RAG ingest (proposal):** Process Group `NatoDoctrineRAG` — manifest [`cdw-analyse/ontology/rag/sources.manifest.json`](../cdw-analyse/ontology/rag/sources.manifest.json), flow design [`nifi-processors/docs/NATO_RAG_NIFI.md`](../nifi-processors/docs/NATO_RAG_NIFI.md), processor `NatoRagChunkExtract.py`.

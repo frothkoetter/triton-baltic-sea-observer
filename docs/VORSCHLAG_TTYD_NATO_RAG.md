@@ -23,17 +23,23 @@ Verwandt: [`IMPLEMENTIERUNGSPLAN_ONTOLOGY_AGENTIC_TTYD.md`](./IMPLEMENTIERUNGSPL
 
 ---
 
-## 2. Zielbild Pipeline
+## 2. Zielbild Pipeline (NiFi Ingest)
+
+**Ingest, Chunking, Embeddings und Schreiben in die Vektordatenbank laufen in Cloudera Data Flow / NiFi** (Process Group `NatoDoctrineRAG`). Git/CI hält nur das **Quellenmanifest** und Schema-Validierung; kein paralleles Offline-Python als Produktionspfad im Showcase.
+
+Detail-Flow: [`nifi-processors/docs/NATO_RAG_NIFI.md`](../nifi-processors/docs/NATO_RAG_NIFI.md)
 
 ```mermaid
 flowchart LR
-  subgraph ingest [Ingest offline / CI]
-    SRC[Quellenmanifest]
-    FETCH[Fetch + OCR optional]
-    CHUNK[Chunking + Metadaten]
-    EMB[Embeddings]
-    VDB[(Vektor-DB)]
-    SRC --> FETCH --> CHUNK --> EMB --> VDB
+  subgraph ingest [NiFi DF NatoDoctrineRAG]
+    MAN[Manifest / ListS3]
+    HTTP[InvokeHTTP Fetch PDF]
+    S3[PutCDPObjectStore raw]
+    CHUNK[NatoRagChunkExtract]
+    EMB[InvokeHTTP Embeddings]
+    VDB[(pgvector / Qdrant)]
+    MAN --> HTTP --> S3
+    HTTP --> CHUNK --> EMB --> VDB
   end
 
   subgraph ttyd [TTYD Laufzeit]
@@ -61,8 +67,9 @@ flowchart LR
 
 **Technische Anker im Repo:**
 
-- Neues Bundle: `cdw-analyse/ontology/rag/` (Manifest, Chunk-Schema, Build-Skripte).
-- API: `GET /api/agents/ttyd/rag/search?q=…` · optional `POST /api/agents/ttyd/ask` erweitert um `rag_citations[]`.
+- **NiFi:** `NatoRagChunkExtract.py` + `nato_rag_engine.py`, Schema `nato_rag_chunk.avsc` → [`NATO_RAG_NIFI.md`](../nifi-processors/docs/NATO_RAG_NIFI.md).
+- Manifest (Git): `cdw-analyse/ontology/rag/sources.manifest.json` — von NiFi `GenerateFlowFile` / `ListS3` gelesen.
+- API (Laufzeit, nicht NiFi): `GET /api/agents/ttyd/rag/search?q=…` · optional `POST /api/agents/ttyd/ask` mit `rag_citations[]` (JDBC/pgvector oder Qdrant-HTTP).
 - Wiederverwendung: `scoreKdmFromNatoGlossary()`, `baltic_business_rules.nato_public_sources`, JC3IEDM-Bridge für **Metadaten-Anreicherung**, nicht für Owl-RDF-Embedding en masse.
 
 ---
@@ -89,7 +96,7 @@ flowchart LR
 | **Chroma / Qdrant** lokal auf CML | schneller PoC, Volume &lt;500k Chunks |
 | **Iceberg + Trino** (Embedding-Spalte) | nur wenn RAG sehr groß + Governance zentral |
 
-Empfehlung **Phase 1:** pgvector oder Chroma mit **&lt;100k Chunks**; Manifest in Git, Vektoren als Build-Artefakt (nicht zwingend im Git).
+Empfehlung **Phase 1:** **pgvector** (NiFi `PutDatabaseRecord`) mit **&lt;100k Chunks**; Manifest in Git, Vektoren nur in der DB (optional Iceberg-Metadaten-Tabelle ohne Vektor-Spalte für Audit).
 
 ---
 
@@ -170,29 +177,35 @@ Zum Vergleich **bereits im Repo:**
 
 ---
 
-## 6. Quellensuche & Ingest-Workflow
+## 6. Quellensuche & Ingest-Workflow (NiFi)
 
-**Manifest** (`rag/sources.manifest.yaml`) — ein Eintrag pro Dokument:
+**Manifest** (`cdw-analyse/ontology/rag/sources.manifest.json`) — Array `sources[]`, ein Eintrag pro Dokument (von NiFi gesplittet):
 
-```yaml
-- source_id: NATO:ATP-02.1
-  title: Naval Cooperation and Guidance for Shipping
-  tier: A
-  license: NATO_unclassified
-  fetch:
-    url: https://shipping.nato.int/.../ATP-02.1...pdf
-    sha256: "<pin after first fetch>"
-  region_tags: [maritime, baltic, ncags]
-  kdm_classes: [AISTrackReport, MaritimePlatform, SituationPictureEntry]
-  business_rule_ids: [BR-OPSEC-AIS-001, BR-CUI-PIPE-002]
+```json
+{
+  "sources": [
+    {
+      "source_id": "NATO:ATP-02.1",
+      "title": "Naval Cooperation and Guidance for Shipping",
+      "tier": "A",
+      "fetch": { "url": "https://shipping.nato.int/.../ATP-02.1...pdf", "sha256": null },
+      "region_tags": ["maritime", "baltic"],
+      "kdm_classes": ["AISTrackReport", "MaritimePlatform"],
+      "business_rule_ids": ["BR-OPSEC-AIS-001", "BR-CUI-PIPE-002"]
+    }
+  ]
+}
 ```
 
-**Schritte:**
+**NiFi-Schritte** (siehe [`NATO_RAG_NIFI.md`](../nifi-processors/docs/NATO_RAG_NIFI.md)):
 
-1. `python3 cdw-analyse/ontology/rag/fetch_sources.py --tier A` (idempotent, checksums).
-2. `extract_pdf.py` → normalisiertes Text/Markdown + Seitenmap.
-3. `chunk_and_embed.py` → schreibt `rag/chunks.parquet` + lädt VDB.
-4. CI: kleiner **Eval-Satz** (`evals/ttyd-rag-citations.json`) — Frage muss `source_id` + Snippet enthalten.
+1. **GenerateFlowFile** (Schedule) oder manueller Start → Manifest-FlowFile.
+2. **SplitJson** `$.*` auf `sources[]` → pro Eintrag Attribute `rag.source_id`, `rag.fetch.url`, Tags.
+3. **InvokeHTTP** lädt PDF; **UpdateAttribute** setzt `rag.sha256`; optional **PutCDPObjectStore** Archiv.
+4. **NatoRagChunkExtract** → NDJSON-Chunks; **SplitJson** pro Zeile.
+5. **MergeContent** + **InvokeHTTP** Embedding-Service → Vektor pro Chunk.
+6. **PutDatabaseRecord** → `ttyd_rag_chunks` (pgvector) oder **InvokeHTTP** Qdrant upsert.
+7. CI (optional): Manifest-Lint + Unit-Tests `nato_rag_engine.py`; Eval `evals/ttyd-rag-citations.json` gegen die VDB nach NiFi-Lauf.
 
 **Öffentliche Suchpfade (manuell / halbautomatisch):**
 
@@ -229,9 +242,9 @@ Zum Vergleich **bereits im Repo:**
 
 | Phase | Lieferung | Aufwand (technisch) |
 |-------|-----------|---------------------|
-| **P0** | Manifest Tier A, Ingest der **vier** URLs aus `baltic_business_rules.json` + `NATO_operations.txt` + Glossar + BR JSON | klein — Skripte + VDB lokal |
-| **P1** | `GET /api/agents/ttyd/rag/search`, UI-Panel Zitate, 10 Eval-Fragen | mittel — triton-ui + pipeline hook |
-| **P2** | Tier B: 3–5 NSO-PDFs (STANAG 2019 Auszug, APP-6 Kap. Maritime, AJP-3.4) | mittel — Lizenz/Review |
+| **P0** | NiFi PG `NatoDoctrineRAG`: Manifest Tier A, **NatoRagChunkExtract**, InvokeHTTP Embeddings, pgvector Upsert | mittel — Prozessor + Parameter + JDBC |
+| **P1** | `GET /api/agents/ttyd/rag/search` (VDB read), UI-Panel Zitate, 10 Eval-Fragen | mittel — triton-ui + pipeline hook |
+| **P2** | Tier B NSO-PDFs über S3-Staging + NiFi-Reindex; optional PutIceberg Metadaten | mittel — Lizenz/Review |
 | **P3** | Hybrid-Retriever (BM25 + Vektor), Chunk-Link zu `rulebook_refs` im KG | mittel |
 | **Backlog** | NATOTerm-Live-Lookup (kein Embed), JC3IEDM SPARQL-Subgraph parallel zu Vektor | optional |
 
@@ -255,7 +268,7 @@ Zum Vergleich **bereits im Repo:**
 | Ersetzt RAG OWL/JC3IEDM? | **Nein** — KG/SQL für Daten; RAG für **Prosa-Doktrin und Zitate**. |
 | Welche Dokumente zuerst? | **AJP-3.10.2, ATP-02.1, MC362-1, UNCLOS** + Repo-Glossar/BR + JC3IEDM-**Index**. |
 | Grobe Größe MVP? | **~15–30 MB** Quellen, **~10k Chunks**, **&lt;200 MB** Vektorindex. |
-| Wo im Code ansetzen? | `agent-ttyd-pipeline.js`, neues `agent-ttyd-rag.js`, Bundle unter `cdw-analyse/ontology/rag/`. |
+| Wo im Code ansetzen? | **NiFi** `NatoRagChunkExtract` + Embedding-HTTP + VDB; TTYD: `agent-ttyd-pipeline.js`, `agent-ttyd-rag.js`; Manifest unter `cdw-analyse/ontology/rag/`. |
 
 ---
 
