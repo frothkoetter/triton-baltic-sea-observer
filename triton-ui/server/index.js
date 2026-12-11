@@ -748,7 +748,7 @@ app.post("/api/agents/ttyd/ask", async (req, res) => {
     res.status(code).json(out);
   } catch (err) {
     console.error("[ttyd/ask]", err);
-    res.status(500).json({ ok: false, error: String(err.message || err), schema: "triton-ttyd-ask/2" });
+    res.status(500).json({ ok: false, error: String(err.message || err), schema: "triton-ttyd-ask/3" });
   }
 });
 
