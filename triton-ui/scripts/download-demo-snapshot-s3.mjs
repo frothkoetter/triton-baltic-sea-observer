@@ -74,6 +74,7 @@ Options:
   --max-sitrep N          max SITREP PDFs (default: 12)
   --dry-run               list objects only
   --include-embedded      if no rows match, use sample-data.js URIs
+  --snapshot-sitrep-only  do not load SITREP index from S3 when snapshot has 0 rows
   --profile NAME          AWS CLI profile (sets AWS_PROFILE)
   -h, --help
 `);
@@ -93,6 +94,7 @@ function parseArgs(argv) {
     maxSitrep: 12,
     dryRun: false,
     includeEmbedded: false,
+    snapshotSitrepOnly: false,
     profile: "",
   };
   for (let i = 0; i < argv.length; i++) {
@@ -109,6 +111,7 @@ function parseArgs(argv) {
     else if (a === "--max-sitrep") opts.maxSitrep = Number(argv[++i]);
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--include-embedded") opts.includeEmbedded = true;
+    else if (a === "--snapshot-sitrep-only") opts.snapshotSitrepOnly = true;
     else if (a === "--profile") opts.profile = argv[++i] || "";
     else if (a === "-h" || a === "--help") {
       usage();
@@ -162,6 +165,27 @@ function loadEmbeddedArtifactUris() {
   let m;
   while ((m = re.exec(text))) uris.add(m[1]);
   return [...uris];
+}
+
+function loadSitrepRowsFromBridge() {
+  const bridge = path.join(UI_ROOT, "server", "sitrep-bridge.py");
+  const res = spawnSync("python3", [bridge, "list"], {
+    encoding: "utf8",
+    env: process.env,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  try {
+    const parsed = JSON.parse(res.stdout || "{}");
+    if (!parsed.ok) {
+      return { rows: [], error: parsed.error ?? res.stderr?.trim() ?? "sitrep-bridge list failed" };
+    }
+    return { rows: Array.isArray(parsed.rows) ? parsed.rows : [], source: parsed.source };
+  } catch (e) {
+    return {
+      rows: [],
+      error: res.stderr?.trim() || res.stdout?.trim() || String(e),
+    };
+  }
 }
 
 function sitrepPrefixUri() {
@@ -294,7 +318,35 @@ function main() {
   const filterOpts = { includeUnknown: opts.includeUnknownTs };
   const lidarAll = loadDataset(opts.snapshotDir, manifest, "lidarScans") ?? [];
   const dasAll = loadDataset(opts.snapshotDir, manifest, "dasCableSegments") ?? [];
-  const sitrepAll = loadDataset(opts.snapshotDir, manifest, "sitrepReports") ?? [];
+  let sitrepAll = loadDataset(opts.snapshotDir, manifest, "sitrepReports") ?? [];
+  let sitrepCatalogNote = null;
+  if (sitrepAll.length === 0 && !opts.snapshotSitrepOnly) {
+    const live = loadSitrepRowsFromBridge();
+    if (live.rows.length > 0) {
+      sitrepAll = live.rows;
+      sitrepCatalogNote = `loaded ${live.rows.length} row(s) from sitrep-bridge (${live.source ?? "s3/local"})`;
+      console.log(`\nSITREP catalog: snapshot empty — ${sitrepCatalogNote}`);
+    } else if (live.error) {
+      sitrepCatalogNote = live.error;
+      console.warn(
+        `\nSITREP catalog: snapshot has no sitrepReports — sitrep-bridge: ${live.error}`,
+      );
+      console.warn(
+        "  Fix: export SITREP_S3_PREFIX (or LAGEBILD_S3_PREFIX) + S3 credentials, then re-run;",
+      );
+      console.warn(
+        "  or re-capture: bash scripts/capture-live-snapshot.sh (with same env) so sitrepReports.json is written.",
+      );
+    }
+  } else if (
+    sitrepAll.length === 0 &&
+    manifest &&
+    !manifest.datasets?.sitrepReports
+  ) {
+    console.warn(
+      "\nSITREP catalog: manifest has no sitrepReports dataset — capture skipped sitrep (missing SITREP_S3_PREFIX?).",
+    );
+  }
 
   const lidarRows = filterRowsByRecency(lidarAll, refMs, opts.hours, filterOpts).sort(
     (a, b) => (rowTimestampMs(b) ?? 0) - (rowTimestampMs(a) ?? 0),
@@ -352,6 +404,7 @@ function main() {
         das_rows: [dasAll.length, dasRows.length],
         sitrep_rows: [sitrepAll.length, sitrepRows.length],
       },
+      sitrep_catalog_note: sitrepCatalogNote,
       caps: { max_lidar: opts.maxLidar, max_das: opts.maxDas, max_sitrep: opts.maxSitrep },
     },
     out_dir: opts.outDir,
@@ -415,8 +468,12 @@ function main() {
         if (!result.ok) manifestOut.errors.push(`sitrep ${pdf}: ${result.error}`);
       }
     }
+  } else if (sitrepAll.length === 0) {
+    console.log("\n== SITREP: no catalog rows (see warnings above) ==");
   } else {
-    console.log("\n== SITREP: no rows in time window ==");
+    console.log(
+      `\n== SITREP: ${sitrepAll.length} catalog row(s) but none in ${opts.hours}h window — try --include-unknown-ts or --hours`,
+    );
   }
 
   if (!opts.dryRun) {

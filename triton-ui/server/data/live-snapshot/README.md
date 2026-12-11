@@ -27,7 +27,11 @@ Re-run capture after simulator/warehouse updates; commit snapshot files if you w
 
 ## S3 artifact bytes (LiDAR / DAS / SITREP PDF)
 
-Catalog rows live in the JSON files above; **file content** is still read from S3 (or local SITREP dir). To pull exactly the objects referenced by the snapshot:
+Catalog rows live in the JSON files above; **file content** is still read from S3 (or local SITREP dir).
+
+**SITREP `0→0` in download:** `sitrepReports.json` is only written when capture could list `index.json` (`SITREP_S3_PREFIX` or `LAGEBILD_ARTIFACTS_DIR` set). Re-run capture with the same env as the Application, or run download with S3 credentials set — `download-demo-snapshot-s3.sh` will **fall back** to live `sitrep-bridge list` when the snapshot has zero SITREP rows.
+
+To pull exactly the objects referenced by the snapshot (or live index fallback):
 
 ```bash
 cd ~/triton-ui
