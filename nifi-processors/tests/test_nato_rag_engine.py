@@ -6,7 +6,12 @@ _UP = Path(__file__).resolve().parents[1] / "upload"
 if _UP.as_posix() not in sys.path:
     sys.path.insert(0, _UP.as_posix())
 
-from nato_rag_engine import chunk_plain_text, chunks_from_glossary_json
+from nato_rag_engine import (
+    chunk_plain_text,
+    chunk_to_opensearch_record,
+    chunks_from_glossary_json,
+    ndjson_lines,
+)
 
 _REPO_GLOSSARY = (
     Path(__file__).resolve().parents[2]
@@ -28,6 +33,21 @@ class TestNatoRagEngine(unittest.TestCase):
         rows = chunks_from_glossary_json(data)
         self.assertGreater(len(rows), 0)
         self.assertIn("text", rows[0])
+
+
+    def test_opensearch_jsonl_format(self):
+        row = chunk_to_opensearch_record(
+            {
+                "chunk_id": "T:1",
+                "source_id": "NATO:TEST",
+                "text": "hello",
+                "region_tags": ["baltic"],
+            }
+        )
+        self.assertIn("metadata", row)
+        self.assertEqual(row["metadata"]["region_tags"], "baltic")
+        out = ndjson_lines([row], opensearch_format=False)
+        self.assertIn(b"hello", out)
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ class NatoRagChunkExtract(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.0"
+        version = "1.1.0"
         description = (
             "Extract NATO/STANAG source documents into RAG chunks for TTYD. "
             "Output NDJSON (one chunk per line). Pair with InvokeHTTP embedding "
@@ -61,12 +61,20 @@ class NatoRagChunkExtract(FlowFileTransform):
         description="If set, overrides flowfile attribute rag.source_id.",
         required=False,
     )
+    OUTPUT_FORMAT = PropertyDescriptor(
+        name="Output Format",
+        description="triton_ndjson = full chunk objects; opensearch_jsonl = PutOpenSearchVector ({text, metadata}).",
+        allowable_values=["triton_ndjson", "opensearch_jsonl"],
+        default_value="opensearch_jsonl",
+        required=True,
+    )
 
     property_descriptors = [
         CHUNK_MAX_TOKENS,
         CHUNK_OVERLAP_RATIO,
         PDF_MAX_PAGES,
         SOURCE_ID,
+        OUTPUT_FORMAT,
     ]
 
     def transform(self, context, flowfile):
@@ -170,8 +178,9 @@ class NatoRagChunkExtract(FlowFileTransform):
             "rag.chunk.count": str(len(chunks)),
             "mime.type": "application/x-ndjson",
         }
+        out_fmt = context.getProperty(self.OUTPUT_FORMAT).getValue()
         return FlowFileTransformResult(
             "success",
             attributes=out_attrs,
-            contents=ndjson_lines(chunks),
+            contents=ndjson_lines(chunks, opensearch_format=out_fmt == "opensearch_jsonl"),
         )

@@ -242,8 +242,39 @@ def chunks_from_jc3iedm_index(
     return rows
 
 
-def ndjson_lines(chunks: Iterator[dict[str, Any]] | list[dict[str, Any]]) -> bytes:
-    lines = [json.dumps(c, ensure_ascii=False) for c in chunks]
+def chunk_to_opensearch_record(chunk: dict[str, Any]) -> dict[str, Any]:
+    """Format for Cloudera NiFi PutOpenSearchVector (text + metadata with string values)."""
+    meta: dict[str, str] = {
+        "chunk_id": str(chunk.get("chunk_id") or ""),
+        "source_id": str(chunk.get("source_id") or ""),
+        "classification_max": str(
+            chunk.get("classification_max") or "NATO_UNCLASSIFIED_TRAINING"
+        ),
+    }
+    if chunk.get("page_start") is not None:
+        meta["page_start"] = str(chunk["page_start"])
+    if chunk.get("page_end") is not None:
+        meta["page_end"] = str(chunk["page_end"])
+    if chunk.get("source_sha256"):
+        meta["source_sha256"] = str(chunk["source_sha256"])
+    if chunk.get("region_tags"):
+        meta["region_tags"] = ",".join(str(t) for t in chunk["region_tags"])
+    if chunk.get("kdm_classes"):
+        meta["kdm_classes"] = ",".join(str(t) for t in chunk["kdm_classes"])
+    if chunk.get("business_rule_ids"):
+        meta["business_rule_ids"] = ",".join(str(t) for t in chunk["business_rule_ids"])
+    return {"text": chunk.get("text") or "", "metadata": meta}
+
+
+def ndjson_lines(
+    chunks: Iterator[dict[str, Any]] | list[dict[str, Any]],
+    *,
+    opensearch_format: bool = False,
+) -> bytes:
+    rows = chunks if isinstance(chunks, list) else list(chunks)
+    if opensearch_format:
+        rows = [chunk_to_opensearch_record(c) for c in rows]
+    lines = [json.dumps(c, ensure_ascii=False) for c in rows]
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 

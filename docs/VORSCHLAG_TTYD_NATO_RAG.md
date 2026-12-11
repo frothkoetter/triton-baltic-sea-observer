@@ -35,11 +35,15 @@ flowchart LR
     MAN[Manifest / ListS3]
     HTTP[InvokeHTTP Fetch PDF]
     S3[PutCDPObjectStore raw]
-    CHUNK[NatoRagChunkExtract]
-    EMB[InvokeHTTP Embeddings]
-    VDB[(pgvector / Qdrant)]
+    PART[PartitionPdf ChunkData]
+    NRE[NatoRagChunkExtract JSON]
+    EMB[EmbedData]
+    PUT[PutOpenSearchVector]
+    CSS[(Cloudera Semantic Search)]
     MAN --> HTTP --> S3
-    HTTP --> CHUNK --> EMB --> VDB
+    HTTP --> PART --> EMB
+    NRE --> EMB
+    EMB --> PUT --> CSS
   end
 
   subgraph ttyd [TTYD Laufzeit]
@@ -55,7 +59,7 @@ flowchart LR
     SQL --> SYN
   end
 
-  VDB --> RET
+  CSS --> RET
 ```
 
 **Prinzipien (Showcase):**
@@ -69,7 +73,7 @@ flowchart LR
 
 - **NiFi:** `NatoRagChunkExtract.py` + `nato_rag_engine.py`, Schema `nato_rag_chunk.avsc` → [`NATO_RAG_NIFI.md`](../nifi-processors/docs/NATO_RAG_NIFI.md).
 - Manifest (Git): `cdw-analyse/ontology/rag/sources.manifest.json` — von NiFi `GenerateFlowFile` / `ListS3` gelesen.
-- API (Laufzeit, nicht NiFi): `GET /api/agents/ttyd/rag/search?q=…` · optional `POST /api/agents/ttyd/ask` mit `rag_citations[]` (JDBC/pgvector oder Qdrant-HTTP).
+- API (Laufzeit): `GET /api/agents/ttyd/rag/search` gegen **Semantic Search** (OpenSearch k-NN); NiFi nur Ingest ([`NATO_RAG_CDF_FLOW.md`](../nifi-flow/NATO_RAG_CDF_FLOW.md)).
 - Wiederverwendung: `scoreKdmFromNatoGlossary()`, `baltic_business_rules.nato_public_sources`, JC3IEDM-Bridge für **Metadaten-Anreicherung**, nicht für Owl-RDF-Embedding en masse.
 
 ---
@@ -88,15 +92,15 @@ flowchart LR
 
 **Embedding-Modell:** multilingual (DE/EN NATO-Texte), z. B. kleines Open-Modell auf CML CPU oder API — **ein** Modell für Index und Query. Dimensionen und Indexgröße siehe §5.
 
-**Vektor-Speicher (Showcase-Optionen):**
+**Vektor-Speicher (Showcase):**
 
 | Option | Eignung |
 |--------|---------|
-| **pgvector** in bestehender App-DB / Postgres | einfach ops, Metadata-Filter SQL |
-| **Chroma / Qdrant** lokal auf CML | schneller PoC, Volume &lt;500k Chunks |
-| **Iceberg + Trino** (Embedding-Spalte) | nur wenn RAG sehr groß + Governance zentral |
+| **Cloudera Semantic Search** (OpenSearch, k-NN) | **Empfohlen** — NiFi `PutOpenSearchVector`, Hybrid/Neural, CDP Data Gravity |
+| **pgvector** | Nur Dev-Fallback / TTYD lexical ohne CSS |
+| **Iceberg** | optionale Audit-Kopie von Chunk-Metadaten ohne Vektor |
 
-Empfehlung **Phase 1:** **pgvector** (NiFi `PutDatabaseRecord`) mit **&lt;100k Chunks**; Manifest in Git, Vektoren nur in der DB (optional Iceberg-Metadaten-Tabelle ohne Vektor-Spalte für Audit).
+Empfehlung **Phase 1:** CSS-Index `triton_ttyd_nato_rag` + CDF-Prozessoren **PartitionPdf → ChunkData → EmbedData → PutOpenSearchVector**; ReadyFlow-Vorlage S3→OpenSearch für PDF-Staging.
 
 ---
 
@@ -160,7 +164,7 @@ Empfehlung: als `region_tags: baltic` in Metadata, **Tier A NATO zuerst**.
 
 Annahmen: **768-dim** oder **1024-dim** Embeddings, **~600 Token** Mittel-chunk.
 
-| Corpus-Szenario | Chunks | Vektor-RAM (pgvector) | Build-Zeit (CPU) |
+| Corpus-Szenario | Chunks | Index-Größe (OpenSearch, grob) | NiFi-Ingest |
 |-----------------|--------|------------------------|------------------|
 | **MVP (Tier A nur)** | 8k–15k | **~50–120 MB** | Minuten |
 | **MVP + 3 Tier-B PDFs** | 25k–40k | **~150–300 MB** | 10–30 min |
@@ -202,10 +206,10 @@ Zum Vergleich **bereits im Repo:**
 1. **GenerateFlowFile** (Schedule) oder manueller Start → Manifest-FlowFile.
 2. **SplitJson** `$.*` auf `sources[]` → pro Eintrag Attribute `rag.source_id`, `rag.fetch.url`, Tags.
 3. **InvokeHTTP** lädt PDF; **UpdateAttribute** setzt `rag.sha256`; optional **PutCDPObjectStore** Archiv.
-4. **NatoRagChunkExtract** → NDJSON-Chunks; **SplitJson** pro Zeile.
-5. **MergeContent** + **InvokeHTTP** Embedding-Service → Vektor pro Chunk.
-6. **PutDatabaseRecord** → `ttyd_rag_chunks` (pgvector) oder **InvokeHTTP** Qdrant upsert.
-7. CI (optional): Manifest-Lint + Unit-Tests `nato_rag_engine.py`; Eval `evals/ttyd-rag-citations.json` gegen die VDB nach NiFi-Lauf.
+4. **PDF:** **PartitionPdf** → **ChunkData**; **Repo/JSON:** **NatoRagChunkExtract** (`opensearch_jsonl`).
+5. **EmbedData** (ein Modell für Index + Query, CSS-RAG-Workflow).
+6. **PutOpenSearchVector** → Index `triton_ttyd_nato_rag` in **Cloudera Semantic Search**.
+7. CI: Manifest-Lint + `nato_rag_engine` Tests; Eval gegen OpenSearch nach NiFi-Lauf.
 
 **Öffentliche Suchpfade (manuell / halbautomatisch):**
 
@@ -242,8 +246,8 @@ Zum Vergleich **bereits im Repo:**
 
 | Phase | Lieferung | Aufwand (technisch) |
 |-------|-----------|---------------------|
-| **P0** | NiFi PG `NatoDoctrineRAG`: Manifest Tier A, **NatoRagChunkExtract**, InvokeHTTP Embeddings, pgvector Upsert | mittel — Prozessor + Parameter + JDBC |
-| **P1** | `GET /api/agents/ttyd/rag/search` (VDB read), UI-Panel Zitate, 10 Eval-Fragen | mittel — triton-ui + pipeline hook |
+| **P0** | NiFi 2 PG: Manifest Tier A, **PartitionPdf/ChunkData/EmbedData/PutOpenSearchVector**, CSS-Index | mittel — CDF + Parameter |
+| **P1** | `GET /api/agents/ttyd/rag/search` (OpenSearch k-NN), UI-Panel Zitate (#332) | mittel — triton-ui |
 | **P2** | Tier B NSO-PDFs über S3-Staging + NiFi-Reindex; optional PutIceberg Metadaten | mittel — Lizenz/Review |
 | **P3** | Hybrid-Retriever (BM25 + Vektor), Chunk-Link zu `rulebook_refs` im KG | mittel |
 | **Backlog** | NATOTerm-Live-Lookup (kein Embed), JC3IEDM SPARQL-Subgraph parallel zu Vektor | optional |

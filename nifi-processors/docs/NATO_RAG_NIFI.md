@@ -1,202 +1,143 @@
-# NATO / STANAG RAG — NiFi Ingest (Chunking, Embeddings, Vektor-DB)
+# NATO / STANAG RAG — NiFi Ingest (Cloudera DF → Semantic Search)
 
-Showcase **Cloudera Data Flow / NiFi** als **einzige operative Ingest-Pipeline** für TTYD-Doktrin-Corpus (ergänzt [`docs/VORSCHLAG_TTYD_NATO_RAG.md`](../../docs/VORSCHLAG_TTYD_NATO_RAG.md)).
+Showcase **Cloudera Data Flow (NiFi 2)** für TTYD-Doktrin: laden → chunken → embedden → **PutOpenSearchVector** in **Cloudera Semantic Search** (OpenSearch-basierter Vektorindex / „Context Search“).
 
-**Ziele:** URLs und Repo-Stammdaten laden → PDF/Text normalisieren → chunken → embedden → **upsert** in Vektordatenbank (+ optional Roh-PDF + Chunk-Metadaten in S3/Iceberg für Audit).
+- Architektur-Kurzfassung: [`nifi-flow/NATO_RAG_CDF_FLOW.md`](../../nifi-flow/NATO_RAG_CDF_FLOW.md)
+- Vorschlag: [`docs/VORSCHLAG_TTYD_NATO_RAG.md`](../../docs/VORSCHLAG_TTYD_NATO_RAG.md)
 
 ---
 
-## 1. Process Group `NatoDoctrineRAG`
-
-Empfohlener Ort: eigene PG im Flow **`proj_triton_showcase`** (neben Simulatoren), oder separater DF-Flow `proj_triton_rag_ingest`.
+## 1. Ziel-Architektur (CDF-konform)
 
 ```mermaid
 flowchart TB
-  subgraph catalog [Quellen-Katalog]
-    GF[GenerateFlowFile / ListS3 Manifest]
-    ROUTE[RouteOnAttribute source_id]
+  subgraph sources [Quellen TRITON]
+    MAN[Manifest S3]
+    HTTP[InvokeHTTP PDF]
+    REPO[Repo JSON/txt]
   end
 
-  subgraph fetch [Fetch]
-    HTTP[InvokeHTTP GET PDF]
-    GET[GetCDPObjectStore optional]
-    PUTRAW[PutCDPObjectStore raw PDF]
+  subgraph cdf_pdf [CDF Pfad PDF]
+    PART[PartitionPdf]
+    CHUNK[ChunkData]
   end
 
-  subgraph transform [Chunk]
-    ATTR[UpdateAttribute tier tags kdm]
-    CHUNK[NatoRagChunkExtract Python]
-    SPLIT[SplitJson path chunks]
+  subgraph cdf_repo [TRITON Pfad JSON]
+    NRE[NatoRagChunkExtract opensearch_jsonl]
   end
 
-  subgraph embed [Embed]
-    MERGE[MergeContent batch 32]
-    EMB[InvokeHTTP Embedding API]
-    PARSE[EvaluateJsonPath vector]
+  subgraph embed_store [Embedding + Vector DB]
+    EMB[EmbedData]
+    PUT[PutOpenSearchVector]
+    CSS[(Cloudera Semantic Search / OpenSearch)]
   end
 
-  subgraph store [Store]
-    VDB[PutDatabaseRecord pgvector]
-    ALT[InvokeHTTP Qdrant upsert]
-    ICE[PutIceberg rag_chunk_metadata optional]
-  end
-
-  GF --> ROUTE
-  ROUTE --> HTTP
-  HTTP --> PUTRAW
-  HTTP --> ATTR
-  GET --> ATTR
-  ATTR --> CHUNK --> SPLIT
-  SPLIT --> MERGE --> EMB --> PARSE
-  PARSE --> VDB
-  PARSE --> ALT
-  PARSE --> ICE
+  MAN --> HTTP
+  HTTP --> PART --> CHUNK --> EMB
+  REPO --> NRE --> EMB
+  EMB --> PUT --> CSS
 ```
 
----
+**Warum OpenSearch / CSS statt pgvector im Showcase:** CDP-native k-NN, Hybrid/Neural Search, Data Gravity (Dokumente bleiben im Estate). NiFi liefert dafür **PutOpenSearchVector** / **QueryOpenSearchVector** (CDF 2.9+). Referenz-ReadyFlow: [S3 to OpenSearch](https://docs.cloudera.com/dataflow/cloud/readyflow-overview-s3-opensearch/topics/cdf-readyflow-s3-opensearch.html).
 
-## 2. Quellen laden
-
-| Pfad | NiFi-Bausteine | Hinweis |
-|------|----------------|---------|
-| **Manifest-gesteuert** | `GenerateFlowFile` (CRON `0 0 3 * * ?`) liest `rag/sources.manifest.json` aus Parameter **`{#nato.rag.manifest.uri}`** oder S3 | Ein FlowFile pro `source_id` (SplitJson auf `sources[]`) |
-| **HTTP PDFs** | `InvokeHTTP` mit URL aus Attribut `rag.fetch.url` | URLs aus `baltic_business_rules.json` (`NATO:AJP-3.10.2`, `ATP-02.1`, …) |
-| **Repo-Text** | `ListS3` / `GetCDPObjectStore` auf Prefix `triton/rag/repo/` | `NATO_operations.txt`, `nato_aap06_glossary.json`, `baltic_business_rules.json`, `jc3iedm_class_index.json` |
-| **NSO Tier B** | manuell in S3 abgelegt + Manifest-Eintrag | kein unkontrolliertes Crawling |
-
-**Attribute (pro Dokument-FlowFile):**
-
-| Attribut | Beispiel |
-|----------|----------|
-| `rag.source_id` | `NATO:ATP-02.1` |
-| `rag.mime` | `application/pdf` |
-| `rag.sha256` | pin nach erstem Fetch |
-| `rag.classification_max` | `NATO_UNCLASSIFIED_TRAINING` |
-| `rag.region_tags` | `maritime,baltic` |
-| `rag.kdm_classes` | `AISTrackReport,MaritimePlatform` |
-
-**Provenance:** Nach erfolgreichem Fetch → `PutCDPObjectStore` unter `s3a://…/triton/rag/raw/{source_id}/{sha256}.pdf` (wie LiDAR-Rohdaten, nicht im NiFi Content Repo langfristig).
+**Fallback Dev:** TTYD `local_lexical` ohne Index; pgvector nur als optionale Abkürzung außerhalb CSS (nicht CDP-Standard).
 
 ---
 
-## 3. Chunking (`NatoRagChunkExtract`)
+## 2. Process Group `NatoDoctrineRAG`
 
-Python-Prozessor im Upload-Bundle (siehe `upload/NatoRagChunkExtract.py`, Logik `nato_rag_engine.py`):
+Ort: **`proj_triton_showcase`** oder eigener Flow `proj_triton_rag_ingest`. NiFi **2.x** Test Session mit Python-AI-Prozessoren aktivieren.
 
-| Property | Default | Beschreibung |
-|----------|---------|--------------|
-| Chunk Max Tokens | `600` | Zielgröße (Wort-Schätzung) |
-| Chunk Overlap Ratio | `0.12` | Überlappung |
-| PDF Max Pages | `0` | `0` = alle Seiten (MVP Tier A &lt;500 Seiten) |
+### 2.1 Quellen laden
 
-**Output:** ein FlowFile **NDJSON**, je Zeile:
+| Pfad | Bausteine |
+|------|-----------|
+| Manifest | `GetCDPObjectStore` → `SplitJson` auf `sources[]` aus [`sources.manifest.json`](../../cdw-analyse/ontology/rag/sources.manifest.json) |
+| HTTP PDF | `InvokeHTTP` → optional `PutCDPObjectStore` unter `{#nato.rag.raw.s3.prefix}` |
+| Repo-Dateien | `GetCDPObjectStore` mit `repo_path` aus Manifest |
+
+FlowFile-Attribute: `rag.source_id`, `rag.sha256`, `rag.classification_max`, `rag.region_tags`, `rag.kdm_classes`.
+
+### 2.2 Chunking
+
+| Inhalt | Processor |
+|--------|-----------|
+| **PDF** | **PartitionPdf** → **ChunkData** (Cloudera-Doku) |
+| **JSON / TXT / Glossar / BR / JC3IEDM-Index** | **NatoRagChunkExtract** (`Output Format` = **`opensearch_jsonl`**) |
+
+`opensearch_jsonl` — eine Zeile pro Chunk:
 
 ```json
 {
-  "chunk_id": "NATO:ATP-02.1:page:42:seq:3",
-  "source_id": "NATO:ATP-02.1",
   "text": "…",
-  "page_start": 42,
-  "page_end": 42,
-  "classification_max": "NATO_UNCLASSIFIED_TRAINING",
-  "region_tags": ["maritime", "baltic"],
-  "kdm_classes": ["AISTrackReport"],
-  "business_rule_ids": ["BR-OPSEC-AIS-001"]
+  "metadata": {
+    "chunk_id": "NATO:ATP-02.1:page:42:seq:3",
+    "source_id": "NATO:ATP-02.1",
+    "page_start": "42",
+    "classification_max": "NATO_UNCLASSIFIED_TRAINING",
+    "region_tags": "maritime,baltic",
+    "kdm_classes": "AISTrackReport",
+    "business_rule_ids": "BR-OPSEC-AIS-001"
+  }
 }
 ```
 
-**Record-Schema:** `schemas/nato_rag_chunk.avsc` (für `SplitRecord` / `PutDatabaseRecord`).
+Vollständiges TRITON-NDJSON (ohne OpenSearch-Hülle): Property `triton_ndjson` + Schema [`nato_rag_chunk.avsc`](../schemas/nato_rag_chunk.avsc) nur für Audit/Iceberg.
 
-**JSON/Glossar:** gleicher Prozessor — 1 Begriff/Regel/JC3IEDM-Klasse = 1 Zeile NDJSON (kein PDF-Pfad).
+### 2.3 Embeddings
 
----
+**Empfohlen (CDF):** **EmbedData** — ein Modell für Index und Query (CSS-RAG-Workflow).
 
-## 4. Embeddings in NiFi
+Alternative (wie ReadyFlow): OpenAI-kompatibles Embedding über Parameter + InvokeHTTP; dann Vektorfeld vor `PutOpenSearchVector` per `UpdateRecord` setzen — nur wenn EmbedData nicht verfügbar.
 
-Showcase-empfehlung: **kein** schweres Modell im Python-Prozessor, sondern:
+### 2.4 Schreiben: PutOpenSearchVector
 
-1. `SplitJson` → ein FlowFile pro Chunk (oder `SplitRecord`).
-2. `MergeContent` (z. B. 16–32 Texte) → Body = JSON-Array `texts[]`.
-3. **`InvokeHTTP`** → `POST {#nato.rag.embedding.url}` (OpenAI-kompatibel, TEI, oder interner `triton-embedding` Service auf CML).
-4. `EvaluateJsonPath` → Attribut `rag.embedding` (JSON-Array floats) + Dimension `rag.embedding_dim`.
+| Einstellung | TRITON-Default |
+|-------------|----------------|
+| Host | `{#nato.rag.opensearch.host}` |
+| Index | `{#nato.rag.opensearch.index}` → `triton_ttyd_nato_rag` |
+| Text field | `text` |
+| Vector field | `vector_embedding` (`knn_vector`) |
 
-Einzelchunk-Alternative für kleine MVP-Corpus: Python `dependencies = ['httpx']` im Prozessor — weniger flexibel für Skalierung.
+Index-Mapping: [`nifi-flow/opensearch/triton_ttyd_nato_rag_index.json`](../../nifi-flow/opensearch/triton_ttyd_nato_rag_index.json) — **engine: lucene** (CSS: kein Faiss).
 
-**Parameter Context** (`triton-parameter-groups.json` erweitern):
-
-| Parameter | Beispiel |
-|-----------|----------|
-| `nato.rag.embedding.url` | `http://embedding-svc:8080/v1/embeddings` |
-| `nato.rag.embedding.model` | `multilingual-e5-base` |
-| `nato.rag.vector.jdbc.url` | JDBC für Postgres+pgvector |
-| `nato.rag.vector.table` | `ttyd_rag_chunks` |
+TTYD-Laufzeit: k-NN `_search` gegen denselben Index (Env `TTYD_RAG_OPENSEARCH_URL`), kein NiFi im Request-Pfad.
 
 ---
 
-## 5. Vektordatenbank schreiben
+## 3. Parameter Group `nato_rag`
 
-### Option A — **pgvector** (empfohlen MVP)
+Datei: [`nifi-flow/nato-rag-parameter-groups.json`](../../nifi-flow/nato-rag-parameter-groups.json). Erbt `proj_triton` (`CDP Workload User`, `CDPEnvironment`).
 
-| Schritt | Processor |
-|---------|-----------|
-| Convert | `AttributesToJSON` + Record Reader `JsonTreeReader` + Schema `nato_rag_chunk.avsc` |
-| Upsert | `PutDatabaseRecord` mit **Merge**-Statement oder vorher `ExecuteSQL` `DELETE … WHERE source_id AND sha256` (Full-Reindex pro Dokument) |
-
-Tabelle (Vorschlag):
-
-```sql
-CREATE TABLE ttyd_rag_chunks (
-  chunk_id TEXT PRIMARY KEY,
-  source_id TEXT NOT NULL,
-  text TEXT NOT NULL,
-  embedding vector(768),
-  page_start INT,
-  metadata JSONB,
-  indexed_at TIMESTAMPTZ DEFAULT now()
-);
-CREATE INDEX ON ttyd_rag_chunks USING hnsw (embedding vector_cosine_ops);
-CREATE INDEX ON ttyd_rag_chunks (source_id);
-```
-
-TTYD **Query-Pfad:** `triton-ui` `agent-ttyd-rag.js` liest per JDBC/pg **oder** dedizierte kleine Retrieval-API — **kein** NiFi zur Laufzeit.
-
-### Option B — **Qdrant / Weaviate**
-
-`InvokeHTTP` Upsert mit Payload = Chunk-Metadaten; API-Key über **Parameter** / **Controller Service**, nicht im Flow committen.
-
-### Option C — **Iceberg + externer Vektorindex**
-
-`PutIceberg` Tabelle `iceberg.defense.nato_rag_chunks` (Text + Metadaten); Embeddings in pgvector — für Ranger-Audit und Trino-Joins auf `source_id`.
+| Parameter | Beschreibung |
+|-----------|--------------|
+| `nato.rag.opensearch.host` | Semantic Search / OpenSearch HTTPS URL |
+| `nato.rag.opensearch.index` | Zielindex |
+| `nato.rag.opensearch.username` / `password` | Auth (Secret / Parameter Provider) |
+| `nato.rag.opensearch.text.field` | Default `text` |
+| `nato.rag.opensearch.vector.field` | Default `vector_embedding` |
+| `nato.rag.manifest.s3.prefix` | Manifest + Repo-Staging |
+| `nato.rag.raw.s3.prefix` | Archiv-PDFs |
+| `nato.rag.ingest.cron` | Schedule GenerateFlowFile |
 
 ---
 
-## 6. Betrieb & Backpressure
+## 4. Betrieb
 
-| Risiko | Maßnahme |
-|--------|----------|
-| Große PDFs füllen Content Repo | Roh-PDF schnell nach S3; Chunk-NDJSON klein halten; siehe [`LIDAR_NIFI_DISK.md`](./LIDAR_NIFI_DISK.md) |
-| Embedding-HTTP langsam | `MergeContent` + begrenzte Concurrent Tasks auf `InvokeHTTP` (2–4) |
-| Re-Index bei neuer Edition | Manifest `sha256` ändert sich → Route „reindex“ → `ExecuteSQL` delete by `source_id` |
-| Egress | `shipping.nato.int`, UK Archive, `un.org` in CDP-Allowlist (wie andere externe Feeds) |
-
----
-
-## 7. Abgrenzung zu CI-Skripten
-
-| Aufgabe | Wo |
-|---------|-----|
-| Manifest validieren, SHA pinnen | Git / optional CI lint |
-| **Laden, Chunk, Embed, VDB** | **NiFi** (produktionsnah im Showcase) |
-| TTYD Retrieval + Synthesizer | `triton-ui` |
+| Thema | Maßnahme |
+|-------|----------|
+| Content Repo voll | PDFs nach S3; siehe [`LIDAR_NIFI_DISK.md`](./LIDAR_NIFI_DISK.md) |
+| Fehlgeschlagene Writes | KPI auf `PutOpenSearchVector` failure (ReadyFlow-Muster) |
+| Re-Index | Neues `sha256` im Manifest → Delete-by-query `source_id` im Index, dann erneut ingest |
+| Egress | `shipping.nato.int`, Archive, `un.org` freischalten |
 
 ---
 
-## 8. Implementierungs-Checkliste (Folge-PRs)
+## 5. Checkliste
 
-- [x] Parameter-Gruppe `nato_rag` — [`nifi-flow/nato-rag-parameter-groups.json`](../../nifi-flow/nato-rag-parameter-groups.json)
-- [x] Deploy-Anleitung UI-Wiring — [`nifi-flow/NATO_RAG_DEPLOY.md`](../../nifi-flow/NATO_RAG_DEPLOY.md)
-- [ ] PG-Export `nifi-flow/proj_triton_showcase-rag-v1.json` (nach erstem DF-Smoke)
-- [ ] Prozessor deployen + `requirements`: `pypdf` für PDF
-- [ ] pgvector Tabelle + JDBC CS in DF
-- [ ] Smoke: ein `source_id` (z. B. `AAP-06` JSON) → ≥10 Zeilen in VDB
-- [ ] End-to-end: TTYD Eval-Frage mit Zitat aus VDB
+- [x] CDF-Flow-Beschreibung [`NATO_RAG_CDF_FLOW.md`](../../nifi-flow/NATO_RAG_CDF_FLOW.md)
+- [x] OpenSearch-Index-Vorlage
+- [x] `NatoRagChunkExtract` → `opensearch_jsonl`
+- [ ] Flow-Export `proj_triton_showcase-rag-v1.json` nach DF-Smoke
+- [ ] Index in Semantic Search anlegen (Dimension = EmbedData-Modell)
+- [ ] TTYD: `TTYD_RAG_OPENSEARCH_*` gesetzt (#332)

@@ -15,27 +15,51 @@
         "sourceParameterGroupId": null
       },
       {
+        "name": "nato.rag.opensearch.host",
+        "assetReferences": [],
+        "value": "https://CHANGEME-opensearch.cdp.local:9200",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.index",
+        "assetReferences": [],
+        "value": "triton_ttyd_nato_rag",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.username",
+        "assetReferences": [],
+        "value": "CHANGEME",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.password",
+        "assetReferences": [],
+        "value": "CHANGEME_USE_SECRET",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.text.field",
+        "assetReferences": [],
+        "value": "text",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.vector.field",
+        "assetReferences": [],
+        "value": "vector_embedding",
+        "sourceParameterGroupId": null
+      },
+      {
         "name": "nato.rag.embedding.url",
         "assetReferences": [],
-        "value": "http://CHANGEME:8080/v1/embeddings",
+        "value": "",
         "sourceParameterGroupId": null
       },
       {
         "name": "nato.rag.embedding.model",
         "assetReferences": [],
         "value": "multilingual-e5-base",
-        "sourceParameterGroupId": null
-      },
-      {
-        "name": "nato.rag.vector.jdbc.url",
-        "assetReferences": [],
-        "value": "jdbc:postgresql://CHANGEME:5432/triton_ttyd",
-        "sourceParameterGroupId": null
-      },
-      {
-        "name": "nato.rag.vector.table",
-        "assetReferences": [],
-        "value": "ttyd_rag_chunks",
         "sourceParameterGroupId": null
       },
       {
