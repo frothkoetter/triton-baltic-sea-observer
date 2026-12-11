@@ -85,6 +85,10 @@ TTYD nutzt zur Laufzeit normalerweise **HTTP k-NN** gegen Semantic Search (siehe
 
 ---
 
+## Flow-Designer-Stub (kein Registry-Export)
+
+Maschinenlesbare Checkliste zum Nachbauen in der UI: [`proj_triton_nato_rag-flow-spec.json`](./proj_triton_nato_rag-flow-spec.json) (`triton-nifi-flow-spec/1`). Nach dem ersten Smoke als echten Export versionieren: `proj_triton_nato_rag-v1.json`.
+
 ## NiFi-Version & Deployment
 
 1. **Flow Draft mit NiFi 2.0** (CDF Flow Designer).

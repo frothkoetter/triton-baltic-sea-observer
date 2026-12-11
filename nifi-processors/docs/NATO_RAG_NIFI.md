@@ -138,6 +138,7 @@ Datei: [`nifi-flow/nato-rag-parameter-groups.json`](../../nifi-flow/nato-rag-par
 - [x] CDF-Flow-Beschreibung [`NATO_RAG_CDF_FLOW.md`](../../nifi-flow/NATO_RAG_CDF_FLOW.md)
 - [x] OpenSearch-Index-Vorlage
 - [x] `NatoRagChunkExtract` → `opensearch_jsonl`
-- [ ] Flow-Export `proj_triton_showcase-rag-v1.json` nach DF-Smoke
+- [x] Designer-Stub [`proj_triton_nato_rag-flow-spec.json`](../../nifi-flow/proj_triton_nato_rag-flow-spec.json)
+- [ ] Flow-Export `proj_triton_nato_rag-v1.json` nach DF-Smoke
 - [ ] Index in Semantic Search anlegen (Dimension = EmbedData-Modell)
 - [ ] TTYD: `TTYD_RAG_OPENSEARCH_*` gesetzt (#332)
