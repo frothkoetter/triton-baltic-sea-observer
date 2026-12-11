@@ -1,0 +1,50 @@
+{
+  "schema": "triton-ttyd-rag-eval/1",
+  "description": "Post-ingest checks: each case should return at least one hit with expected source_id (OpenSearch or local_lexical).",
+  "cases": [
+    {
+      "id": "eval-ncags-ais-emcon",
+      "query_de": "Was sagt NCAGS zu AIS-Einschränkung bei EMCON?",
+      "query_en": "NCAGS AIS restriction EMCON maritime",
+      "expected_source_ids": ["NATO:ATP-02.1"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-opsec-ais-dark",
+      "query_de": "OPSEC und vorübergehendes AIS-Aus — allied doctrine?",
+      "query_en": "OPSEC temporary AIS deactivation maritime",
+      "expected_source_ids": ["NATO:AJP-3.10.2", "BR-OPSEC-AIS-001"],
+      "min_hits": 1,
+      "match_any_source": true
+    },
+    {
+      "id": "eval-unclos-innocent-passage",
+      "query_de": "Innocent passage UNCLOS merchant shipping",
+      "query_en": "innocent passage territorial sea UNCLOS",
+      "expected_source_ids": ["UNCLOS", "NATO:ATP-02.1"],
+      "min_hits": 1,
+      "match_any_source": true
+    },
+    {
+      "id": "eval-jc3iedm-unit",
+      "query_de": "JC3IEDM UNIT Flotten Tabellen",
+      "query_en": "JC3IEDM UNIT organization",
+      "expected_source_ids": ["JC3IEDM:index"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-roe-extract",
+      "query_de": "ROE Warnungen Training Extract NATO",
+      "query_en": "rules of engagement warning minimum force",
+      "expected_source_ids": ["NATO:MC362-1-EXTRACT"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-aap06-c2",
+      "query_de": "Was bedeutet Command and Control in NATO?",
+      "query_en": "Command and Control C2 definition NATO",
+      "expected_source_ids": ["AAP-06"],
+      "min_hits": 1
+    }
+  ]
+}

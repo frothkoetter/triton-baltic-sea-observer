@@ -278,6 +278,8 @@ Zum Vergleich **bereits im Repo:**
 
 ## Anhang A — Eval-Fragen (Beispiele Ostsee)
 
+Maschinenlesbar: [`cdw-analyse/ontology/rag/evals/ttyd-rag-citations.json`](../cdw-analyse/ontology/rag/evals/ttyd-rag-citations.json) — ausführen mit `node cdw-analyse/ontology/rag/run_rag_eval.mjs --base=http://localhost:3001` (nach Ingest oder im `local_lexical`-Modus).
+
 1. „Was sagt NCAGS zu AIS-Einschränkung bei EMCON?“ → `NATO:ATP-02.1`
 2. „OPSEC und vorübergehendes AIS-Aus — allied doctrine?“ → `NATO:AJP-3.10.2` + `BR-OPSEC-AIS-001`
 3. „Innocent passage — UN vs NATO shipping guidance?“ → `UNCLOS` + `NATO:ATP-02.1`
