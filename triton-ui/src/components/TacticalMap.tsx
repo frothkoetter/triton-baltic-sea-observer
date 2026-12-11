@@ -186,7 +186,8 @@ export function TacticalMap({
     <div className={`map-wrap${routePickable ? " map-wrap--route-pick" : ""}`}>
       {showWeatherMap && wxSummary ? (
         <div className="map-weather-legend" role="status">
-          DWD ICON · Ø Wolken {wxSummary.cloud_cover_mean_pct?.toFixed(0) ?? "—"}% · Wind p90{" "}
+          DWD ICON · Kachelfarbe: Wolken (Theater-Spanne), Wind, Niederschlag, Sicht · Ø Wolken{" "}
+          {wxSummary.cloud_cover_mean_pct?.toFixed(0) ?? "—"}% · Wind p90{" "}
           {wxSummary.wind_speed_10m_p90_ms?.toFixed(1) ?? "—"} m/s
           {weatherMap?.valid_time ? (
             <span className="mono"> · {weatherMap.valid_time}</span>

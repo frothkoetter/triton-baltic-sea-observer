@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import {
-  cloudColor,
   cloudCoverPct,
+  computeWeatherMapStats,
   type WeatherMapCell,
   type WeatherMapData,
+  weatherCellFillStyle,
 } from "../lib/nba-weather-map";
 
 type WeatherMapPayload = WeatherMapData & {
@@ -50,6 +51,7 @@ export function NbaWeatherMapPanel({ flowUuid }: { flowUuid: string }) {
 
   const th = data.theater_summary;
   const cells = data.cells;
+  const weatherStats = computeWeatherMapStats(cells);
   const lats = [...new Set(cells.map((c) => c.lat))].sort((a, b) => b - a);
   const lons = [...new Set(cells.map((c) => c.lon))].sort((a, b) => a - b);
 
@@ -76,11 +78,12 @@ export function NbaWeatherMapPanel({ flowUuid }: { flowUuid: string }) {
             {lons.map((lon) => {
               const cell = cells.find((c) => c.lat === lat && c.lon === lon);
               const cc = cell ? cloudCoverPct(cell) : 0;
+              const fill = cell ? weatherCellFillStyle(cell, weatherStats).fillColor : "transparent";
               return (
                 <span
                   key={`${lat}-${lon}`}
                   className="nba-weather-cell"
-                  style={{ background: cloudColor(cc) }}
+                  style={{ background: fill }}
                   title={cellTooltip(cell, lat, lon, cc)}
                 />
               );
@@ -88,7 +91,10 @@ export function NbaWeatherMapPanel({ flowUuid }: { flowUuid: string }) {
           </div>
         ))}
       </div>
-      <p className="nba-hint">Farbcodierung: Gesamtbewölkung ICON · auch als Layer im Lagebild aktivierbar.</p>
+      <p className="nba-hint">
+        Farbcodierung: Wolken (relativ im Theater), Wind, Niederschlag, Sicht — ICON-Raster · auch Layer
+        im Lagebild.
+      </p>
     </section>
   );
 }
