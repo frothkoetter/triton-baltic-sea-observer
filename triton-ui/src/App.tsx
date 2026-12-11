@@ -13,6 +13,7 @@ import { DcsDiagnosticsPage } from "./pages/DcsDiagnostics";
 import { DcsIdentityPage } from "./pages/DcsIdentity";
 import { DasCablePage } from "./pages/DasCable";
 import { TrinoConsolePage } from "./pages/TrinoConsole";
+import { TrinoLoginScreen } from "./components/TrinoLoginScreen";
 import { SitrepPage } from "./pages/Sitrep";
 import { SocmintPage } from "./pages/Socmint";
 import { introAlreadySeen, TritonIntroSplash } from "./components/TritonIntroSplash";
@@ -60,10 +61,21 @@ function isLiveFeed(source: string | undefined) {
   return source === "impala" || source === "trino";
 }
 
+type TrinoSessionMeta = {
+  envConfigured?: boolean;
+  catalog?: string;
+  schema?: string;
+};
+
 export default function App() {
-  const [showIntro, setShowIntro] = useState(() => !introAlreadySeen());
+  const [showIntro, setShowIntro] = useState(() => {
+    const initial = zoneFromLocationHash(window.location.hash);
+    return !introAlreadySeen() && initial !== "trino";
+  });
   const [zone, setZone] = useState<Zone>(() => zoneFromHash());
   const [dcsSubview, setDcsSubview] = useState(() => dcsSubviewFromLocationHash(window.location.hash));
+  const [trinoAuth, setTrinoAuth] = useState<boolean | null>(null);
+  const [trinoSessionMeta, setTrinoSessionMeta] = useState<TrinoSessionMeta | null>(null);
 
   useEffect(() => {
     const onHash = () => {
@@ -73,6 +85,22 @@ export default function App() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  useEffect(() => {
+    if (zone !== "trino") {
+      setTrinoAuth(null);
+      return;
+    }
+    setTrinoAuth(null);
+    void fetchJson<TrinoSessionMeta & { loggedIn?: boolean }>("/api/trino/session").then((s) => {
+      setTrinoSessionMeta({
+        envConfigured: s.envConfigured,
+        catalog: s.catalog,
+        schema: s.schema,
+      });
+      setTrinoAuth(Boolean(s.loggedIn));
+    });
+  }, [zone]);
 
   function navigate(next: Zone) {
     setZone(next);
@@ -166,6 +194,26 @@ export default function App() {
     <span className="status-warn">SAMPLE DATA</span>
   );
 
+  if (zone === "trino" && trinoAuth !== true) {
+    return (
+      <div className="app-root app-root--trino-gate">
+        {trinoAuth === null ? (
+          <div className="trino-gate trino-gate--loading">
+            <div className="classification-banner">
+              NATO UNCLASSIFIED // TRAINING — TRITON BALTIC SEA OBSERVER
+            </div>
+            <p className="panel-sub">Trino-Session wird geladen…</p>
+          </div>
+        ) : (
+          <TrinoLoginScreen
+            sessionMeta={trinoSessionMeta}
+            onLoggedIn={() => setTrinoAuth(true)}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="app-root">
       {showIntro ? <TritonIntroSplash onEnter={() => setShowIntro(false)} /> : null}
@@ -238,7 +286,7 @@ export default function App() {
           {zone === "socmint" && <SocmintPage />}
           {zone === "sitrep" && <SitrepPage />}
           {zone === "agents" && <DataSemanticChatPage />}
-          {zone === "trino" && <TrinoConsolePage />}
+          {zone === "trino" && <TrinoConsolePage onAuthChange={setTrinoAuth} />}
           {zone === "nba" && <NbaHitlPage />}
           {zone === "dcs" && dcsSubview === "diagnostik" ? (
             <DcsDiagnosticsPage />
