@@ -33,8 +33,12 @@ Shared **Filter Rail** (multi-select: AIS flag, vessel type, ship name; **DEU / 
 | `POST /api/agents/kg-sql/:id/run` | Run one curated SELECT (Trino or sample) |
 | `POST /api/agents/chat` | `{ app_id, messages[] }` → Python `chat_bridge.py` (CrewAI / LLM / offline) |
 | `GET /api/agents/business-rules` | NATO business rules + `baltic_trino_mapping.json` entity map |
+| `GET /api/agents/ttyd` | Golden examples + TTYD catalog |
+| `POST /api/agents/ttyd/ask` | 3-agent pipeline (mapper → SQL → synthesizer); `rag_citations` when RAG enabled |
+| `GET /api/agents/ttyd/rag/search` | NATO/STANAG chunk retrieval (`q`, `limit`, `source_id`) |
+| `GET /api/agents/ttyd/rag/status` | RAG corpus stats + pgvector/embedding env flags |
 
-Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Override with `TRITON_ONTOLOGY_PATH`. KG/SQL: [`docs/AGENT_SEMANTICA_KG.md`](../../docs/AGENT_SEMANTICA_KG.md).
+Ontology path: `cai-workbench/next-best-action/data/baltic_ontology.json`. Override with `TRITON_ONTOLOGY_PATH`. KG/SQL: [`docs/AGENT_SEMANTICA_KG.md`](../../docs/AGENT_SEMANTICA_KG.md). RAG ingest: NiFi → pgvector ([`nifi-processors/docs/NATO_RAG_NIFI.md`](../../nifi-processors/docs/NATO_RAG_NIFI.md)); runtime env: [`server/README_TTYD_RAG.md`](../server/README_TTYD_RAG.md).
 
 ---
 
