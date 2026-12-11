@@ -1,0 +1,136 @@
+{
+  "schema": "triton-nifi-flow-spec/1",
+  "purpose": "Designer checklist for NatoDoctrineRAG — not a Registry export. Build in CDF Flow Designer (NiFi 2.x), then export as proj_triton_nato_rag-v1.json.",
+  "parameter_contexts": ["proj_triton", "nato_rag"],
+  "process_group": {
+    "name": "NatoDoctrineRAG",
+    "comments": "TTYD NATO/STANAG RAG → Cloudera Semantic Search. See NATO_RAG_CDF_FLOW.md."
+  },
+  "processors": [
+    {
+      "id": "sched_manifest",
+      "name": "TriggerIngest",
+      "type": "org.apache.nifi.processors.standard.GenerateFlowFile",
+      "scheduling": "CRON: {#nato.rag.ingest.cron}",
+      "notes": "Or manual run only in showcase."
+    },
+    {
+      "id": "get_manifest",
+      "name": "GetManifest",
+      "type": "GetCDPObjectStore",
+      "properties_hint": { "object_key": "triton/rag/manifest/sources.manifest.json" }
+    },
+    {
+      "id": "split_sources",
+      "name": "SplitSources",
+      "type": "SplitJson",
+      "properties_hint": { "json_path": "$.sources" }
+    },
+    {
+      "id": "attr_source",
+      "name": "SetRagAttributes",
+      "type": "UpdateAttribute",
+      "properties_hint": {
+        "rag.source_id": "${source_id}",
+        "rag.fetch.url": "${fetch.url}",
+        "rag.region_tags": "${region_tags:join(',')}"
+      }
+    },
+    {
+      "id": "route_kind",
+      "name": "RoutePdfOrRepo",
+      "type": "RouteOnAttribute",
+      "routes": [
+        { "name": "pdf_url", "when": "rag.fetch.url matches .*\\.pdf|.*pdf" },
+        { "name": "repo", "when": "fetch.repo_path is present" }
+      ]
+    },
+    {
+      "id": "http_pdf",
+      "name": "FetchPdf",
+      "type": "InvokeHTTP",
+      "on_route": "pdf_url"
+    },
+    {
+      "id": "put_raw_pdf",
+      "name": "ArchiveRawPdf",
+      "type": "PutCDPObjectStore",
+      "on_route": "pdf_url",
+      "optional": true
+    },
+    {
+      "id": "get_repo",
+      "name": "GetRepoFile",
+      "type": "GetCDPObjectStore",
+      "on_route": "repo"
+    },
+    {
+      "id": "partition_pdf",
+      "name": "PartitionPdf",
+      "type": "PartitionPdf",
+      "bundle": "python-extensions (Cloudera AI)",
+      "on_route": "pdf_url",
+      "success_to": "chunk_pdf"
+    },
+    {
+      "id": "chunk_pdf",
+      "name": "ChunkData",
+      "type": "ChunkData",
+      "bundle": "python-extensions (Cloudera AI)"
+    },
+    {
+      "id": "chunk_repo",
+      "name": "NatoRagChunkExtract",
+      "type": "NatoRagChunkExtract",
+      "bundle": "triton upload/extensions",
+      "on_route": "repo",
+      "properties_hint": { "Output Format": "opensearch_jsonl" }
+    },
+    {
+      "id": "embed",
+      "name": "EmbedData",
+      "type": "EmbedData",
+      "bundle": "python-extensions (Cloudera AI)",
+      "notes": "Same model as TTYD query (TTYD_RAG_EMBEDDING_URL / EmbedData config)."
+    },
+    {
+      "id": "put_os",
+      "name": "PutOpenSearchVector",
+      "type": "PutOpenSearchVector",
+      "bundle": "python-extensions (Cloudera AI)",
+      "properties_hint": {
+        "host": "{#nato.rag.opensearch.host}",
+        "index": "{#nato.rag.opensearch.index}",
+        "text_field": "{#nato.rag.opensearch.text.field}",
+        "vector_field": "{#nato.rag.opensearch.vector.field}"
+      },
+      "kpi": "failure relationship → alert (ReadyFlow pattern)"
+    },
+    {
+      "id": "query_smoke",
+      "name": "QueryOpenSearchVector_Smoke",
+      "type": "QueryOpenSearchVector",
+      "optional": true,
+      "notes": "Manual branch: test query OPSEC AIS after ingest."
+    }
+  ],
+  "connections": [
+    ["TriggerIngest", "GetManifest"],
+    ["GetManifest", "SplitSources"],
+    ["SplitSources", "SetRagAttributes"],
+    ["SetRagAttributes", "RoutePdfOrRepo"],
+    ["FetchPdf", "ArchiveRawPdf"],
+    ["FetchPdf", "PartitionPdf"],
+    ["GetRepoFile", "NatoRagChunkExtract"],
+    ["PartitionPdf", "ChunkData"],
+    ["ChunkData", "EmbedData"],
+    ["NatoRagChunkExtract", "EmbedData"],
+    ["EmbedData", "PutOpenSearchVector"]
+  ],
+  "opensearch_index_template": "opensearch/triton_ttyd_nato_rag_index.json",
+  "related_docs": [
+    "NATO_RAG_CDF_FLOW.md",
+    "NATO_RAG_DEPLOY.md",
+    "nifi-processors/docs/NATO_RAG_NIFI.md"
+  ]
+}

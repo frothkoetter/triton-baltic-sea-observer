@@ -15,3 +15,5 @@ Supporting files:
 - `triton-custom-python-config.json` — Python extension bundle config for DF
 
 Python processors live under `nifi-processors/upload/` (sync to NiFi extensions before starting the flow).
+
+**NATO RAG ingest (proposal):** CDF NiFi 2 → **Cloudera Semantic Search** (OpenSearch): [`NATO_RAG_CDF_FLOW.md`](./NATO_RAG_CDF_FLOW.md), Designer-Stub [`proj_triton_nato_rag-flow-spec.json`](./proj_triton_nato_rag-flow-spec.json), [`NATO_RAG_DEPLOY.md`](./NATO_RAG_DEPLOY.md), [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json), index [`opensearch/triton_ttyd_nato_rag_index.json`](./opensearch/triton_ttyd_nato_rag_index.json).

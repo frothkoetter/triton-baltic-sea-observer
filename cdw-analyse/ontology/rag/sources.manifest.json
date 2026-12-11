@@ -1,0 +1,86 @@
+{
+  "version": "2026-12",
+  "classification_note": "NATO UNCLASSIFIED training sources only. NiFi NatoDoctrineRAG reads this file.",
+  "sources": [
+    {
+      "source_id": "NATO:AJP-3.10.2",
+      "tier": "A",
+      "fetch": {
+        "url": "https://assets.publishing.service.gov.uk/media/69ccfbd59b2e6e135502d04a/ARCHIVE-AJP_3_10_2_Ops_and_Deception_EdA-O.pdf",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "baltic", "opsec"],
+      "kdm_classes": ["MaritimeAnomaly", "AISTrackReport"],
+      "business_rule_ids": ["BR-OPSEC-AIS-001"]
+    },
+    {
+      "source_id": "NATO:ATP-02.1",
+      "tier": "A",
+      "fetch": {
+        "url": "https://shipping.nato.int/resources/site58/General/Documents/ATP-02.1%20EDB%20V1%20E.pdf",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "baltic", "ncags"],
+      "kdm_classes": ["AISTrackReport", "MaritimePlatform"],
+      "business_rule_ids": ["BR-OPSEC-AIS-001", "BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO:MC362-1-EXTRACT",
+      "tier": "A",
+      "fetch": {
+        "url": "https://archives.nato.int/uploads/r/nato-archives-online/d/c/1/dc1dc4cf3a21721d83155cd5446d11b6a97d982a935659b2051a6f4769eaa1c0/MC_0362_1_FINAL_EXTRACT_ENG_NHQO03009291E.pdf",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "training"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "UNCLOS",
+      "tier": "A",
+      "fetch": {
+        "url": "https://www.un.org/depts/los/convention_agreements/texts/unclos/unclos_e.pdf",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-INNOCENT-PASSAGE-003"]
+    },
+    {
+      "source_id": "AAP-06",
+      "tier": "A",
+      "fetch": { "repo_path": "cdw-analyse/ontology/nato_aap06_glossary.json" },
+      "region_tags": [],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "BALTIC:BUSINESS-RULES",
+      "tier": "A",
+      "fetch": {
+        "repo_path": "cai-workbench/next-best-action/data/baltic_business_rules.json"
+      },
+      "region_tags": ["baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "AJP-3:operations-excerpt",
+      "tier": "A",
+      "fetch": { "repo_path": "cai-rag/doc/NATO_operations.txt" },
+      "region_tags": ["maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "JC3IEDM:index",
+      "tier": "A",
+      "fetch": {
+        "repo_path": "cdw-analyse/ontology/data/jc3iedm_class_index.json"
+      },
+      "region_tags": [],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    }
+  ]
+}
