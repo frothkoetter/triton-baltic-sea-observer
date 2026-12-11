@@ -19,7 +19,7 @@ From `upload/LidarSimulator.py`:
 
 So: **no intentional local LAS archive in the Python processor**; disk pressure is **NiFi repo + Python extension venvs + other flows**.
 
-## Showcase flow (`LiDar Simulation` in `nifi-flow/proj_triton_showcase-version-2.json`)
+## Showcase flow (`LiDar Simulation` in `nifi-flow/proj_triton_showcase-version-10.json`)
 
 | Step | Processor | Content on the wire |
 |------|-----------|---------------------|

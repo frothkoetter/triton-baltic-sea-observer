@@ -82,4 +82,4 @@ nearest_land_km          = ${dcs.nearest_land_km}
 hadoop_file_url,center_lat,center_lon,classification,filename,heading_deg,point_count,vessel_name,vessel_type,predicted_vessel_type,model_confidence,row_classification_level,row_releasable_to,row_near_country,nearest_land_km,ingested_at
 ```
 
-Repo flow export: `nifi-flow/proj_triton_showcase-version-2.json` (apply the same in the live NiFi UI if the export was not re-imported).
+Repo flow export: `nifi-flow/proj_triton_showcase-version-10.json` (apply the same in the live NiFi UI if the export was not re-imported).

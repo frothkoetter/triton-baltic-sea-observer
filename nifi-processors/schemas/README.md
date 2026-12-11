@@ -12,7 +12,7 @@ Field names match **UpdateAttribute** column names and **AttributesToJSON** list
 
 ### Path A — LiDAR (`lidar_simulation_metadata.avsc`, formatted timestamp string)
 
-From **`JsonTreeReader-lidar`** in `proj_triton_showcase-version-2.json`:
+From **`JsonTreeReader-lidar`** in `proj_triton_showcase-version-10.json`:
 
 | Property | Value |
 |----------|--------|
