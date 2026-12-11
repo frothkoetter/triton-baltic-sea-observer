@@ -12,6 +12,7 @@ import { LidarPage } from "./pages/Lidar";
 import { DcsDiagnosticsPage } from "./pages/DcsDiagnostics";
 import { DcsIdentityPage } from "./pages/DcsIdentity";
 import { DasCablePage } from "./pages/DasCable";
+import { TrinoConsolePage } from "./pages/TrinoConsole";
 import { SitrepPage } from "./pages/Sitrep";
 import { SocmintPage } from "./pages/Socmint";
 import { introAlreadySeen, TritonIntroSplash } from "./components/TritonIntroSplash";
@@ -30,6 +31,7 @@ const ZONE_HASH: Record<Zone, string> = {
   socmint: "socmint",
   sitrep: "sitrep",
   agents: "agents",
+  trino: "trino",
   nba: "nba",
   dcs: "dcs",
 };
@@ -196,6 +198,7 @@ export default function App() {
               ["socmint", "SOCMINT"],
               ["sitrep", "SITREP"],
               ["agents", "Agent TTYD"],
+              ["trino", "Trino"],
               ["nba", "COA HITL"],
             ] as const
           ).map(([id, label]) => (
@@ -215,14 +218,18 @@ export default function App() {
         </div>
       </header>
 
-      <div className={`app-body ${filterRailExpanded ? "" : "app-body--filter-mini"}`}>
-        <FilterRail
-          {...filterOptions}
-          filters={lagebildFilters}
-          onFiltersChange={setLagebildFilters}
-          expanded={filterRailExpanded}
-          onExpandedChange={setFilterRailExpandedPersist}
-        />
+      <div
+        className={`app-body ${filterRailExpanded ? "" : "app-body--filter-mini"}${zone === "trino" ? " app-body--no-filter" : ""}`}
+      >
+        {zone !== "trino" ? (
+          <FilterRail
+            {...filterOptions}
+            filters={lagebildFilters}
+            onFiltersChange={setLagebildFilters}
+            expanded={filterRailExpanded}
+            onExpandedChange={setFilterRailExpandedPersist}
+          />
+        ) : null}
         <main className="main-pane">
           {zone === "lagebild" && <LagebildPage filters={lagebildFilters} />}
           {zone === "analysen" && <AnalysenPage filters={lagebildFilters} />}
@@ -231,6 +238,7 @@ export default function App() {
           {zone === "socmint" && <SocmintPage />}
           {zone === "sitrep" && <SitrepPage />}
           {zone === "agents" && <DataSemanticChatPage />}
+          {zone === "trino" && <TrinoConsolePage />}
           {zone === "nba" && <NbaHitlPage />}
           {zone === "dcs" && dcsSubview === "diagnostik" ? (
             <DcsDiagnosticsPage />

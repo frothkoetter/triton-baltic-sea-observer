@@ -16,7 +16,7 @@ const ANALYSEN_TAB_IDS = [
 function zoneFromLocationHash(rawHash) {
   const h = rawHash.replace(/^#/, "");
   if (h === "proximity") return "lagebild";
-  if (h === "sql") return "agents";
+  if (h === "sql" || h === "trino") return "trino";
   if (h === "analysen" || h.startsWith("analysen/")) return "analysen";
   if (h === "lidar") return "lidar";
   if (h === "das") return "das";
@@ -52,6 +52,15 @@ for (const tab of ANALYSEN_TAB_IDS) {
 
 if (zoneFromLocationHash("#analysen") !== "analysen") {
   console.error("FAIL #analysen zone");
+  failed++;
+}
+
+if (zoneFromLocationHash("#sql") !== "trino") {
+  console.error("FAIL #sql should open trino zone");
+  failed++;
+}
+if (zoneFromLocationHash("#trino") !== "trino") {
+  console.error("FAIL #trino zone");
   failed++;
 }
 if (analysenTabFromLocationHash("#analysen") !== null) {

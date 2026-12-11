@@ -7,6 +7,7 @@ export type AppZone =
   | "socmint"
   | "sitrep"
   | "agents"
+  | "trino"
   | "nba"
   | "dcs";
 
@@ -30,7 +31,7 @@ const ANALYSEN_TAB_SET = new Set<string>(ANALYSEN_TAB_IDS);
 export function zoneFromLocationHash(rawHash: string): AppZone {
   const h = rawHash.replace(/^#/, "");
   if (h === "proximity") return "lagebild";
-  if (h === "sql") return "agents";
+  if (h === "sql" || h === "trino") return "trino";
   if (h === "analysen" || h.startsWith("analysen/")) return "analysen";
   if (h === "lidar") return "lidar";
   if (h === "das") return "das";

@@ -55,10 +55,18 @@ export function qualifyDefenseSql(sql) {
   return out;
 }
 
-export function runTrino(sql, mode = "query") {
+/**
+ * @param {{ user?: string, password?: string } | null} creds Override Application TRINO_* for this query.
+ */
+export function runTrino(sql, mode = "query", creds = null) {
   return new Promise((resolve, reject) => {
+    const env = { ...process.env };
+    if (creds?.user && creds?.password) {
+      env.TRINO_USER = creds.user;
+      env.TRINO_PASSWORD = creds.password;
+    }
     const child = spawn("python3", [BRIDGE, sql, mode], {
-      env: { ...process.env },
+      env,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";

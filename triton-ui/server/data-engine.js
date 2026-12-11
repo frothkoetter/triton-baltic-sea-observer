@@ -23,8 +23,8 @@ export function lagebildEnginePreference() {
   return null;
 }
 
-export async function queryTrinoDefense(sql) {
-  return runTrino(qualifyDefenseSql(sql));
+export async function queryTrinoDefense(sql, creds = null) {
+  return runTrino(qualifyDefenseSql(sql), "query", creds);
 }
 
 export { getTrinoState, trinoConfigured };

@@ -104,7 +104,16 @@ import {
   runWithDataMode,
   shouldUseSampleData,
 } from "./data-mode.js";
+import { queryTrinoDefense } from "./data-engine.js";
 import { runTrino, trinoConfigured, trinoEnvDiagnostics } from "./trino-client.js";
+import {
+  clearTrinoSessionCookie,
+  createTrinoSession,
+  destroyTrinoSessionFromRequest,
+  formatTrinoSessionCookie,
+  getTrinoSessionCreds,
+  getTrinoSessionUser,
+} from "./trino-session.js";
 import { getDataQualitySummary } from "./dq-score.js";
 import { effectiveWorkloadUser, getDcsUserContext } from "./dcs-user-context.js";
 import {
@@ -742,20 +751,87 @@ app.post("/api/agents/chat", async (req, res) => {
   }
 });
 
+app.get("/api/trino/session", (req, res) => {
+  const user = getTrinoSessionUser(req);
+  const envConfigured = trinoConfigured();
+  res.json({
+    ok: true,
+    loggedIn: Boolean(user),
+    user,
+    envConfigured,
+    catalog: process.env.TRINO_CATALOG || "iceberg",
+    schema: process.env.TRINO_SCHEMA || "defense",
+  });
+});
+
+app.post("/api/trino/login", async (req, res) => {
+  const user = String(req.body?.user ?? "").trim();
+  const password = String(req.body?.password ?? "");
+  if (!user || !password) {
+    return res.status(400).json({ ok: false, error: "user und password erforderlich" });
+  }
+  const probe = await runTrino("SELECT 1 AS ok", "query", { user, password });
+  if (!probe.ok) {
+    return res.status(401).json({
+      ok: false,
+      error: probe.error ?? "Trino-Anmeldung fehlgeschlagen",
+    });
+  }
+  const token = createTrinoSession(user, password);
+  res.setHeader("Set-Cookie", formatTrinoSessionCookie(token));
+  res.json({ ok: true, user });
+});
+
+app.post("/api/trino/logout", (req, res) => {
+  destroyTrinoSessionFromRequest(req);
+  res.setHeader("Set-Cookie", clearTrinoSessionCookie());
+  res.json({ ok: true });
+});
+
+/** SQL console — requires browser session login (not Application env alone). */
+app.post("/api/trino/query", async (req, res) => {
+  const creds = getTrinoSessionCreds(req);
+  if (!creds) {
+    return res.status(401).json({
+      ok: false,
+      error: "Nicht angemeldet — User/Password im Trino-Tab eingeben",
+    });
+  }
+  const { sql } = req.body ?? {};
+  const check = validateReadOnlySql(sql);
+  if (!check.ok) {
+    return res.status(400).json({ ok: false, error: check.error });
+  }
+  const result = await queryTrinoDefense(check.sql, creds);
+  if (result.ok) {
+    return res.json({ ...result, session_user: creds.user });
+  }
+  return res.status(503).json({
+    ok: false,
+    error: result.error,
+    session_user: creds.user,
+  });
+});
+
 app.post("/api/query", async (req, res) => {
   const { sql } = req.body ?? {};
   const check = validateReadOnlySql(sql);
   if (!check.ok) {
     return res.status(400).json({ ok: false, error: check.error });
   }
-  const result = await queryWarehouse(check.sql);
+  const sessionCreds = getTrinoSessionCreds(req);
+  const result = sessionCreds
+    ? await queryTrinoDefense(check.sql, sessionCreds)
+    : await queryWarehouse(check.sql);
   if (result.ok) {
     return res.json(result);
   }
   return res.status(503).json({
     ok: false,
     error: result.error,
-    hint: "Set TRINO_USER/TRINO_PASSWORD (preferred) or IMPALA_* in Application env",
+    hint: sessionCreds
+      ? "Trino-Fehler mit Session-User"
+      : "Set TRINO_USER/TRINO_PASSWORD (preferred) or IMPALA_* in Application env",
   });
 });
 

@@ -348,6 +348,10 @@ a {
   grid-template-columns: 52px 1fr;
 }
 
+.app-body--no-filter {
+  grid-template-columns: 1fr;
+}
+
 .filter-rail {
   border-right: 1px solid var(--border-subtle);
   background: var(--bg-panel);
@@ -2861,6 +2865,94 @@ body.lagebild-map-fs-active {
 .btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.trino-console {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0 24px;
+  max-width: 1200px;
+}
+
+.trino-console-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trino-console-session {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trino-login-form {
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trino-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.trino-input {
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  padding: 8px 10px;
+  border-radius: 4px;
+}
+
+.trino-sql-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trino-sql-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.trino-starter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trino-sql-editor {
+  width: 100%;
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  padding: 10px;
+  border-radius: 4px;
+  resize: vertical;
+  min-height: 160px;
+  line-height: 1.45;
+}
+
+.trino-sql-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.trino-result-scroll {
+  overflow: auto;
+  max-height: min(480px, 55vh);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
 }
 
 .catalog-item {
