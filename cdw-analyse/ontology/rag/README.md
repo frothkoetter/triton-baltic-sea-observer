@@ -5,11 +5,16 @@
 | [`sources.manifest.json`](./sources.manifest.json) | NiFi `NatoDoctrineRAG` source catalog (Tier A) |
 | [`evals/ttyd-rag-citations.json`](./evals/ttyd-rag-citations.json) | Post-ingest retrieval eval cases |
 
-Validate manifest:
+Validate manifest and **external NATO PDF URLs** (Lage/RAG ingest):
 
 ```bash
 python3 cdw-analyse/ontology/rag/validate_manifest.py
+python3 cdw-analyse/ontology/rag/validate_source_urls.py
 ```
+
+Stand Cloud-Agent (Europe/Berlin): **AJP-3.10.2** und **UNCLOS** liefern `application/pdf`; **ATP-02.1** (`shipping.nato.int`) oft **403** ohne NATO/CDP-Egress; **MC362-Archiv-Link** aktuell **HTML** (~831 B), kein direktes PDF — für NiFi PDFs nach S3 stagen und `sha256` im Manifest pinnen.
+
+Cloudera-Docs (NiFi RAG / Semantic Search) aus [`NATO_RAG_CDF_FLOW.md`](../../../nifi-flow/NATO_RAG_CDF_FLOW.md): alle **HTTP 200** (HTML-Doku).
 
 After TTYD API is up (PR #332), run eval against search (local or OpenSearch):
 
