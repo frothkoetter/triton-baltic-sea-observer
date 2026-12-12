@@ -3,6 +3,7 @@
 | File | Role |
 |------|------|
 | [`sources.manifest.json`](./sources.manifest.json) | NiFi `NatoDoctrineRAG` source catalog (Tier A) |
+| [`STAGING.md`](./STAGING.md) | S3-Keys für ATP-02.1 / MC362 (wenn HTTP blockiert) |
 | [`evals/ttyd-rag-citations.json`](./evals/ttyd-rag-citations.json) | Post-ingest retrieval eval cases |
 
 Validate manifest and **external NATO PDF URLs** (Lage/RAG ingest):

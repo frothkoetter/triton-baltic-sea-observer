@@ -41,6 +41,7 @@
       "name": "RoutePdfOrRepo",
       "type": "RouteOnAttribute",
       "routes": [
+        { "name": "s3_staged", "when": "fetch.s3_object_key is present" },
         { "name": "pdf_url", "when": "rag.fetch.url matches .*\\.pdf|.*pdf" },
         { "name": "repo", "when": "fetch.repo_path is present" }
       ]
@@ -57,6 +58,13 @@
       "type": "PutCDPObjectStore",
       "on_route": "pdf_url",
       "optional": true
+    },
+    {
+      "id": "get_staged_pdf",
+      "name": "GetStagedPdf",
+      "type": "GetCDPObjectStore",
+      "on_route": "s3_staged",
+      "properties_hint": { "object_key": "${fetch.s3_object_key}" }
     },
     {
       "id": "get_repo",
@@ -121,6 +129,7 @@
     ["SetRagAttributes", "RoutePdfOrRepo"],
     ["FetchPdf", "ArchiveRawPdf"],
     ["FetchPdf", "PartitionPdf"],
+    ["GetStagedPdf", "PartitionPdf"],
     ["GetRepoFile", "NatoRagChunkExtract"],
     ["PartitionPdf", "ChunkData"],
     ["ChunkData", "EmbedData"],

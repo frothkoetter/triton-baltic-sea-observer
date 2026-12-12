@@ -32,8 +32,13 @@ def main() -> int:
             errors.append(f"duplicate source_id: {sid}")
         seen.add(sid)
         fetch = src.get("fetch") or {}
-        if not fetch.get("url") and not fetch.get("repo_path"):
-            errors.append(f"{sid}: fetch needs url or repo_path")
+        if not fetch.get("url") and not fetch.get("repo_path") and not fetch.get(
+            "s3_object_key"
+        ):
+            errors.append(f"{sid}: fetch needs url, repo_path, or s3_object_key")
+        mode = fetch.get("fetch_mode")
+        if mode and mode not in ("http", "s3_preferred", "s3_required", "repo"):
+            errors.append(f"{sid}: invalid fetch_mode {mode}")
 
     report(errors)
     return 1 if errors else 0

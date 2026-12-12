@@ -1,6 +1,10 @@
 {
   "version": "2026-12",
   "classification_note": "NATO UNCLASSIFIED training sources only. NiFi NatoDoctrineRAG reads this file.",
+  "staging": {
+    "s3_prefix_param": "nato.rag.raw.s3.prefix",
+    "docs": "cdw-analyse/ontology/rag/STAGING.md"
+  },
   "sources": [
     {
       "source_id": "NATO:AJP-3.10.2",
@@ -18,6 +22,9 @@
       "tier": "A",
       "fetch": {
         "url": "https://shipping.nato.int/resources/site58/General/Documents/ATP-02.1%20EDB%20V1%20E.pdf",
+        "s3_object_key": "triton/rag/raw/NATO-ATP-02.1/ATP-02.1_EDB_V1_E.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "InvokeHTTP often 403 off CDP egress; stage PDF to S3 then GetCDPObjectStore",
         "sha256": null
       },
       "region_tags": ["maritime", "baltic", "ncags"],
@@ -29,6 +36,9 @@
       "tier": "A",
       "fetch": {
         "url": "https://archives.nato.int/uploads/r/nato-archives-online/d/c/1/dc1dc4cf3a21721d83155cd5446d11b6a97d982a935659b2051a6f4769eaa1c0/MC_0362_1_FINAL_EXTRACT_ENG_NHQO03009291E.pdf",
+        "s3_object_key": "triton/rag/raw/NATO-MC362-1-EXTRACT/MC_0362_1_FINAL_EXTRACT_ENG.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "Archive URL may return HTML shell; upload PDF bytes to S3",
         "sha256": null
       },
       "region_tags": ["maritime", "training"],
