@@ -16,6 +16,11 @@ Parameter `{#nato.rag.raw.s3.prefix}` — z. B. `s3a://YOUR-BUCKET/triton/rag/
 | `RUSI:maritime-MDA-brief` | `triton/rag/raw/RUSI-maritime-MDA/maritime-domain-awareness-policy-brief-web.pdf` | RUSI static (oft 403) |
 | `NATO:MARCOM-at-a-glance-2025` | `triton/rag/raw/NATO-MARCOM/MARCOM_at-a-glance_20250724.pdf` | mc.nato.int (oft 403) |
 | `NATO-PA:CMI-undersea-2023` | `triton/rag/raw/NATO-PA/CMI_FRIDBERTSSON_2023.pdf` | nato-pa.int download (oft 403) |
+| `IFRI:baltic-challenges-2023` | `triton/rag/raw/IFRI/ifri_baev_russia_challenges_baltic_2023.pdf` | ifri.org (oft 403) |
+| `IFRI:return-to-east-baltic-2024` | `triton/rag/raw/IFRI/ifri_return_to_the_east_2024.pdf` | ifri.org (oft 403) |
+| `RAND:RR2779-baltic-resilience` | `triton/rag/raw/RAND/RAND_RR2779.pdf` | rand.org Bot-UA 403 |
+| `CEPA:coming-storm-2015` | `triton/rag/raw/CEPA/2015-CEPA-The_Coming_Storm.pdf` | cepa.org Rate limit |
+| `SIPRI:CESM-not-nato-lake-2025` | `triton/rag/raw/SIPRI-CESM/20250526_RM_03_MerBaltique.pdf` | defense.gouv.fr (HTML ohne Session) |
 
 Optional auch direkt per Internet ladbar — gleicher Key-Pattern möglich:
 

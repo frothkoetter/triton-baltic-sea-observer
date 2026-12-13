@@ -76,6 +76,25 @@ Heuristik (wie in `VORSCHLAG_TTYD_NATO_RAG.md`):
 
 Neue Manifest-IDs: `NATO:ACT-TFX-Baltic`, `FIN:Gov-Defence-Report-2024`, `EU:Strategic-Compass-progress-2024/2026`, `DE:NSS-2023`, `DE:VPR-BMVg-2023`, `DE:BSI-Lagebericht-2024`, `EU:FRONTEX-ARA-2024-2025`, `DIIS:NB8-undersea-brief-2026`, plus Staging für MARCOM/ NATO-PA.
 
+### NATO STO / Think Tanks / Universitäten (13.12.2026, 09:35 Uhr)
+
+| ID / Herausgeber | HTTP (VM) | PDF | Bytes | Seiten | Chunks (≈) | Manifest |
+|------------------|-----------|-----|-------|--------|------------|----------|
+| **NATO STO** Book of Abstracts 2025 | 200 | ja | 1,0 MB | 33 | 50 | `NATO:STO-CPO-abstracts-2025` |
+| NATO STO NURC SR-404 (CMRE) | **404** | — | — | — | — | nicht aufgenommen (URL tot) |
+| **IFRI** Baltic challenges 2023 | **403** | — | — | — | — | `s3_preferred` |
+| **IFRI** Return to the East 2024 (Baltic-Kapitel) | **403** | — | — | — | — | `s3_preferred` |
+| **RAND** PEA2111-1 Baltic naval | **403**\* | ja\* | ~214 KB\* | — | ~15 | Browser-UA; AES-PDF |
+| **RAND** RR2779 / RR2402 | **403** | — | — | — | — | RR2779 `s3_preferred` |
+| **ISPK** Kiel PB 19/20, Conf 2015, KISS22 | **200** | ja | 0,4–3,4 MB | 10–54 | **~154** | 4× `ISPK:*` |
+| **CEPA** Close to the Wind ES 2021 | **200** | ja | ~2,2 MB | — | ~30 | `CEPA:close-to-wind-ES-2021` |
+| CEPA Coming Storm 2015 | **429** | — | — | — | — | `s3_preferred` |
+| **SIPRI** via CESM „Not a NATO lake“ | HTML | — | — | ~8 | ~12 | `s3_preferred` |
+
+\*RAND mit `Mozilla/5.0` User-Agent: **HTTP 200**, PDF lädt; NiFi `InvokeHTTP` mit Browser-UA statt Bot-String.
+
+Weitere Kandidaten (nur HTML / kein stabiles PDF): RUSI Commentary „NATO lake“, Chatham expert comment, US AWC SSI Artikel, SIPRI topical essays.
+
 ## Empfohlene Tier-B-Einträge (RAG-tauglich)
 
 Details und `source_id` für optionales Manifest [`sources.catalog.tier-b.json`](../cdw-analyse/ontology/rag/sources.catalog.tier-b.json).

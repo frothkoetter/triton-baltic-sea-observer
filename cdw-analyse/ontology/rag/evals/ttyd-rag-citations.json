@@ -139,6 +139,21 @@
       "query_en": "BSI IT security situation Germany 2024 cyber threats critical infrastructure",
       "expected_source_ids": ["DE:BSI-Lagebericht-2024"],
       "min_hits": 1
+    },
+    {
+      "id": "eval-rand-baltic-not-lake-nato",
+      "query_de": "RAND Baltic Sea not Lake NATO sea denial naval overview",
+      "query_en": "RAND perspective Baltic Sea region naval not Lake NATO sea denial",
+      "expected_source_ids": ["RAND:PEA2111-1-baltic-naval"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-ispk-baltic-hybrid-cui",
+      "query_de": "ISPK Kiel Policy Brief Baltic hybrid maritime critical infrastructure",
+      "query_en": "ISPK Re-Thinking War Baltic Sea hybrid threats maritime",
+      "expected_source_ids": ["ISPK:pb19-baltic-war", "ISPK:pb20-maritime-CUI"],
+      "min_hits": 1,
+      "match_any_source": true
     }
   ]
 }
