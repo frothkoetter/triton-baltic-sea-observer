@@ -16,6 +16,12 @@
 
 **Hinweis:** „Direkt-PDF“ bedeutet HTTP-Download ohne Login; Scribd/ResearchGate können trotz 200 einen Login-Gate nach dem ersten Byte haben. HyDRA-Kartensätze sind laut Dossier nicht öffentlich als Druckmaterial.
 
+### ResearchGate (Nr. 93, 97, 104) — Login-Test Cloud-Agent
+
+Vom Cloud-VM-Egress (`52.x` Datacenter-IP) liefert ResearchGate **keine** Login-Maske, sondern **„Access restricted – unusual activity from your network“** (vgl. Ray-ID auf der Sperrseite). Ein Anmeldeversuch mit gültigen Kontodaten ist in dieser Umgebung daher **technisch nicht möglich**; der PDF-Download nach Login wurde **nicht verifiziert**.
+
+**Empfehlung:** PDFs von einem **Nicht-Datacenter-Netz** (Büro/Laptop) laden und wie in [`STAGING.md`](../cdw-analyse/ontology/rag/STAGING.md) nach S3 legen. Für Nr. **104** existiert zusätzlich eine offene Journal-HTML-URL (Dossier Nr. **105**, `ejournals.eu`).
+
 ## Bewertung der Dossier-Behauptungen (Download vs. Spielbarkeit)
 
 | Behauptung im Dossier | Prüfergebnis (VM, Browser-UA-Fallback) |
