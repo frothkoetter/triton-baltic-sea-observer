@@ -1,6 +1,7 @@
 {
   "version": "2026-12",
-  "description": "Optional Tier B public sources for TRITON TTYD RAG (not loaded by default NiFi manifest).",
+  "description": "Tier B mirror / sizing metadata — canonical ingest list is sources.manifest.json (Tier B entries merged 2026-12).",
+  "manifest_canonical": "sources.manifest.json",
   "chunk_heuristic": "prose PDF: ~1.5 chunks per page at ~600 tokens; see docs/PUBLIC_SOURCES_TRITON_RAG_CATALOG.md",
   "probed_at": "see catalog_probe_results.json",
   "sources": [

@@ -45,6 +45,64 @@
       "query_en": "Command and Control C2 definition NATO",
       "expected_source_ids": ["AAP-06"],
       "min_hits": 1
+    },
+    {
+      "id": "eval-helcom-baltic-maritime",
+      "query_de": "HELCOM Bewertung maritimer Aktivitäten Ostsee Schifffahrt",
+      "query_en": "HELCOM Baltic Sea maritime assessment shipping BSEP",
+      "expected_source_ids": ["HELCOM:BSEP152"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-emsafe-accidents",
+      "query_de": "EMSAFE Unfälle Schifffahrt EU maritime safety report",
+      "query_en": "EMSAFE European Maritime Safety Report accidents shipping EU",
+      "expected_source_ids": ["EMSA:EMSAFE-2022", "EMSA:EMSAFE-2025"],
+      "min_hits": 1,
+      "match_any_source": true
+    },
+    {
+      "id": "eval-eumss-undersea-cables",
+      "query_de": "EU Maritime Security Strategy Unterseekabel Baltic hybrid",
+      "query_en": "EU maritime security strategy undersea cables Baltic Sea hybrid threats",
+      "expected_source_ids": ["EU:JOIN-2023-8-EUMSS", "EU:Council-EUMSS-2023-st14280"],
+      "min_hits": 1,
+      "match_any_source": true
+    },
+    {
+      "id": "eval-swp-cui-pipelines",
+      "query_de": "Spionage Sabotage Offshore Pipelines Ostsee Küste",
+      "query_en": "SWP sabotage espionage offshore pipelines Baltic coast critical infrastructure",
+      "expected_source_ids": ["SWP:2024S08-CUI-coast"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-nato-strategic-concept-maritime",
+      "query_de": "NATO Strategic Concept 2022 Abschreckung Verteidigung maritime 360",
+      "query_en": "NATO 2022 strategic concept deterrence defence 360 maritime",
+      "expected_source_ids": ["NATO:Strategic-Concept-2022"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-diis-baltic-nato",
+      "query_de": "DIIS Northern Horizon Baltic Sea Finland Sweden NATO accession defence",
+      "query_en": "DIIS Northern Horizon Baltic Sea region NATO Finland Sweden Denmark Germany security",
+      "expected_source_ids": ["DIIS:2025-05-Northern-Horizon"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-hf-envship-readme",
+      "query_de": "Hugging Face envship AIS dataset README Norway shipping",
+      "query_en": "envship v2 datasets AIS Hugging Face README",
+      "expected_source_ids": ["HF:envship_v2-dataset-card"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-chatham-baltic-deterrence",
+      "query_de": "Enhanced Forward Presence Baltic deterrence Russia NATO",
+      "query_en": "what deters Russia Baltic enhanced forward presence NATO",
+      "expected_source_ids": ["CHATHAM:what-deters-russia-2021"],
+      "min_hits": 1
     }
   ]
 }

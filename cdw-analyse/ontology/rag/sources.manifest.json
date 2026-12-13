@@ -1,6 +1,6 @@
 {
   "version": "2026-12",
-  "classification_note": "NATO UNCLASSIFIED training sources only. NiFi NatoDoctrineRAG reads this file.",
+  "classification_note": "NATO UNCLASSIFIED training + public Tier B (HELCOM, EMSA, EU, think tanks). NiFi NatoDoctrineRAG reads this file.",
   "staging": {
     "s3_prefix_param": "nato.rag.raw.s3.prefix",
     "docs": "cdw-analyse/ontology/rag/STAGING.md"
@@ -90,6 +90,169 @@
       },
       "region_tags": [],
       "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "HELCOM:BSEP152",
+      "tier": "B",
+      "fetch": {
+        "url": "https://helcom.fi/wp-content/uploads/2019/08/BSEP152.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "maritime", "environment"],
+      "kdm_classes": ["MaritimeAnomaly"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EMSA:EMSAFE-2022",
+      "tier": "B",
+      "fetch": {
+        "url": "https://emsa.europa.eu/publications/download/7207/4735/23.html",
+        "sha256": null
+      },
+      "region_tags": ["eu", "maritime", "safety", "baltic"],
+      "kdm_classes": ["AISTrackReport", "MaritimeAnomaly"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EMSA:EMSAFE-2025",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.emsa.europa.eu/publications/download/8398/5596/23.html",
+        "sha256": null,
+        "ingest_note": "EMSAFE F&F edition; check EMSA for separate FULL REPORT if needed"
+      },
+      "region_tags": ["eu", "maritime", "safety"],
+      "kdm_classes": ["AISTrackReport"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:JOIN-2023-8-EUMSS",
+      "tier": "B",
+      "fetch": {
+        "url": "https://oceans-and-fisheries.ec.europa.eu/system/files/2023-03/join-2023-8_en.pdf",
+        "sha256": null
+      },
+      "region_tags": ["eu", "maritime", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO:Strategic-Concept-2022",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/strategic-concepts/2022/290622-strategic-concept.pdf",
+        "sha256": null
+      },
+      "region_tags": ["nato", "strategy", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:Strategic-Compass-2022",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.eeas.europa.eu/sites/default/files/documents/strategic_compass_en3_web.pdf",
+        "sha256": null
+      },
+      "region_tags": ["eu", "defence", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "SWP:2023C09-Baltic",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.swp-berlin.org/publications/products/comments/2023C09_GeopoliticsBalticSeaRegion_Web.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "geopolitics"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "SWP:2024S08-CUI-coast",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.swp-berlin.org/publications/products/studien/2024S08_spionage_sabotage_europas_kuesten.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "cui", "hybrid"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "SWP:2025C37-Ladoga",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.swp-berlin.org/publications/products/comments/2025C37_russia_lake_ladoga.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "geopolitics"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "DIIS:2025-05-Northern-Horizon",
+      "tier": "B",
+      "fetch": {
+        "url": "https://pure.diis.dk/ws/files/27199451/Strengthening_security_the_Baltic_Sea_region_DIIS_Report_2025_05.pdf",
+        "sha256": null,
+        "ingest_note": "Publisher PDF may be AES-encrypted; decrypt or re-export before PartitionPdf"
+      },
+      "region_tags": ["baltic", "nato", "total-defence"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "CHATHAM:what-deters-russia-2021",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.chathamhouse.org/sites/default/files/2021-10/21-09-23-what-deters-russia-giles.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "deterrence"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "HF:envship_v2-dataset-card",
+      "tier": "B",
+      "fetch": {
+        "url": "https://huggingface.co/datasets/mark000071/envship_v2_datasets/resolve/main/README.md",
+        "sha256": null,
+        "ingest_note": "dataset_card only — do not ingest multi-TB AIS shards into doctrine index"
+      },
+      "region_tags": ["ais", "ml"],
+      "kdm_classes": ["AISTrackReport"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:Council-EUMSS-2023-st14280",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.consilium.europa.eu/media/67499/st14280-en23.pdf",
+        "s3_object_key": "triton/rag/raw/EU-Council-EUMSS-2023/st14280-en23.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "consilium.europa.eu often 403; stage PDF to S3",
+        "sha256": null
+      },
+      "region_tags": ["eu", "maritime", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "RUSI:maritime-MDA-brief",
+      "tier": "B",
+      "fetch": {
+        "url": "https://static.rusi.org/maritime-domain-awareness-policy-brief-web.pdf",
+        "s3_object_key": "triton/rag/raw/RUSI-maritime-MDA/maritime-domain-awareness-policy-brief-web.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "static.rusi.org often 403; stage PDF to S3",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "mda", "baltic"],
+      "kdm_classes": ["MaritimeAnomaly", "AISTrackReport"],
       "business_rule_ids": []
     }
   ]

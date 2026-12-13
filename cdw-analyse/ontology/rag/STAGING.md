@@ -12,6 +12,8 @@ Parameter `{#nato.rag.raw.s3.prefix}` — z. B. `s3a://YOUR-BUCKET/triton/rag/
 |-------------|--------------------------------|----------|
 | `NATO:ATP-02.1` | `triton/rag/raw/NATO-ATP-02.1/ATP-02.1_EDB_V1_E.pdf` | [NCAGS ATP-02.1](https://shipping.nato.int/) |
 | `NATO:MC362-1-EXTRACT` | `triton/rag/raw/NATO-MC362-1-EXTRACT/MC_0362_1_FINAL_EXTRACT_ENG.pdf` | NATO Archives (PDF lokal beschaffen) |
+| `EU:Council-EUMSS-2023-st14280` | `triton/rag/raw/EU-Council-EUMSS-2023/st14280-en23.pdf` | [Council st14280-en23](https://www.consilium.europa.eu/) (oft 403) |
+| `RUSI:maritime-MDA-brief` | `triton/rag/raw/RUSI-maritime-MDA/maritime-domain-awareness-policy-brief-web.pdf` | RUSI static (oft 403) |
 
 Optional auch direkt per Internet ladbar — gleicher Key-Pattern möglich:
 
