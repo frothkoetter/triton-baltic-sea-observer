@@ -1,0 +1,188 @@
+{
+  "version": "2026-12",
+  "description": "Optional Tier B public sources for TRITON TTYD RAG (not loaded by default NiFi manifest).",
+  "chunk_heuristic": "prose PDF: ~1.5 chunks per page at ~600 tokens; see docs/PUBLIC_SOURCES_TRITON_RAG_CATALOG.md",
+  "probed_at": "see catalog_probe_results.json",
+  "sources": [
+    {
+      "source_id": "HELCOM:BSEP152",
+      "tier": "B",
+      "domain": "maritime_civilian",
+      "fetch": {
+        "url": "https://helcom.fi/wp-content/uploads/2019/08/BSEP152.pdf",
+        "probe_ok": true,
+        "bytes_est": 13035865,
+        "pages_est": 256,
+        "chunks_est": 384
+      },
+      "region_tags": ["baltic", "maritime", "environment"],
+      "rag_role": "doctrine",
+      "license_note": "HELCOM publication; check redistribution"
+    },
+    {
+      "source_id": "EMSA:EMSAFE-2022",
+      "tier": "B",
+      "domain": "maritime_civilian",
+      "fetch": {
+        "url": "https://emsa.europa.eu/publications/download/7207/4735/23.html",
+        "probe_ok": true,
+        "bytes_est": 12300013,
+        "pages_est": 286,
+        "chunks_est": 429
+      },
+      "region_tags": ["eu", "maritime", "safety", "baltic"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "EMSA:EMSAFE-2025",
+      "tier": "B",
+      "domain": "maritime_civilian",
+      "fetch": {
+        "url": "https://www.emsa.europa.eu/publications/download/8398/5596/23.html",
+        "probe_ok": true,
+        "bytes_est": 2188855,
+        "pages_est": 24,
+        "chunks_est": 36,
+        "ingest_note": "Verify on EMSA site whether separate FULL REPORT PDF exists beyond F&F edition"
+      },
+      "region_tags": ["eu", "maritime", "safety"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "EU:JOIN-2023-8-EUMSS",
+      "tier": "B",
+      "domain": "eu_strategy",
+      "fetch": {
+        "url": "https://oceans-and-fisheries.ec.europa.eu/system/files/2023-03/join-2023-8_en.pdf",
+        "probe_ok": true,
+        "bytes_est": 453281,
+        "pages_est": 16,
+        "chunks_est": 24
+      },
+      "region_tags": ["eu", "maritime", "baltic"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "NATO:Strategic-Concept-2022",
+      "tier": "B",
+      "domain": "nato_strategy",
+      "fetch": {
+        "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/strategic-concepts/2022/290622-strategic-concept.pdf",
+        "probe_ok": true,
+        "bytes_est": 217391,
+        "pages_est": 13,
+        "chunks_est": 20
+      },
+      "region_tags": ["nato", "strategy"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "EU:Strategic-Compass-2022",
+      "tier": "B",
+      "domain": "eu_strategy",
+      "fetch": {
+        "url": "https://www.eeas.europa.eu/sites/default/files/documents/strategic_compass_en3_web.pdf",
+        "probe_ok": true,
+        "bytes_est": 3351740,
+        "pages_est": 64,
+        "chunks_est": 96
+      },
+      "region_tags": ["eu", "defence"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "SWP:2023C09-Baltic",
+      "tier": "B",
+      "domain": "think_tank",
+      "fetch": {
+        "url": "https://www.swp-berlin.org/publications/products/comments/2023C09_GeopoliticsBalticSeaRegion_Web.pdf",
+        "probe_ok": true,
+        "pages_est": 8,
+        "chunks_est": 12
+      },
+      "region_tags": ["baltic", "geopolitics"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "SWP:2024S08-CUI-coast",
+      "tier": "B",
+      "domain": "think_tank",
+      "fetch": {
+        "url": "https://www.swp-berlin.org/publications/products/studien/2024S08_spionage_sabotage_europas_kuesten.pdf",
+        "probe_ok": true,
+        "pages_est": 29,
+        "chunks_est": 44
+      },
+      "region_tags": ["baltic", "cui", "hybrid"],
+      "rag_role": "doctrine",
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "DIIS:2025-05-Northern-Horizon",
+      "tier": "B",
+      "domain": "think_tank",
+      "fetch": {
+        "url": "https://pure.diis.dk/ws/files/27199451/Strengthening_security_the_Baltic_Sea_region_DIIS_Report_2025_05.pdf",
+        "probe_ok": true,
+        "bytes_est": 1196094,
+        "pages_est": 70,
+        "chunks_est": 105,
+        "ingest_note": "Publisher PDF may use AES encryption; decrypt or re-export before NiFi PartitionPdf"
+      },
+      "region_tags": ["baltic", "nato", "total-defence"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "CHATHAM:what-deters-russia-2021",
+      "tier": "B",
+      "domain": "think_tank",
+      "fetch": {
+        "url": "https://www.chathamhouse.org/sites/default/files/2021-10/21-09-23-what-deters-russia-giles.pdf",
+        "probe_ok": true,
+        "pages_est": 73,
+        "chunks_est": 110
+      },
+      "region_tags": ["baltic", "deterrence"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "HF:envship_v2-dataset-card",
+      "tier": "B",
+      "domain": "hf_reference",
+      "fetch": {
+        "url": "https://huggingface.co/datasets/mark000071/envship_v2_datasets/resolve/main/README.md",
+        "probe_ok": true,
+        "chunks_est": 15,
+        "ingest_note": "Reference only; do not embed multi-TB AIS shards in doctrine index"
+      },
+      "region_tags": ["ais", "ml"],
+      "rag_role": "dataset_card"
+    },
+    {
+      "source_id": "EU:Council-EUMSS-2023-st14280",
+      "tier": "B",
+      "domain": "eu_strategy",
+      "fetch": {
+        "url": "https://www.consilium.europa.eu/media/67499/st14280-en23.pdf",
+        "probe_ok": false,
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "HTTP 403 from CDP egress; stage manually"
+      },
+      "region_tags": ["eu", "maritime"],
+      "rag_role": "doctrine"
+    },
+    {
+      "source_id": "RUSI:maritime-MDA-brief",
+      "tier": "B",
+      "domain": "think_tank",
+      "fetch": {
+        "url": "https://static.rusi.org/maritime-domain-awareness-policy-brief-web.pdf",
+        "probe_ok": false,
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "HTTP 403 from probe host"
+      },
+      "region_tags": ["maritime", "mda"],
+      "rag_role": "doctrine"
+    }
+  ]
+}

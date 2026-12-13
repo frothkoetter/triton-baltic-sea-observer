@@ -3,6 +3,9 @@
 | File | Role |
 |------|------|
 | [`sources.manifest.json`](./sources.manifest.json) | NiFi `NatoDoctrineRAG` source catalog (Tier A) |
+| [`sources.catalog.tier-b.json`](./sources.catalog.tier-b.json) | Optionale öffentliche Quellen (HELCOM, SWP, EMSA, …) |
+| [`../../docs/PUBLIC_SOURCES_TRITON_RAG_CATALOG.md`](../../docs/PUBLIC_SOURCES_TRITON_RAG_CATALOG.md) | Erreichbarkeit, Größen, Embedding-Schätzungen |
+| [`catalog_probe_results.json`](./catalog_probe_results.json) | Letzter Lauf von `probe_catalog_urls.py` |
 | [`STAGING.md`](./STAGING.md) | S3-Keys für ATP-02.1 / MC362 (wenn HTTP blockiert) |
 | [`evals/ttyd-rag-citations.json`](./evals/ttyd-rag-citations.json) | Post-ingest retrieval eval cases |
 
