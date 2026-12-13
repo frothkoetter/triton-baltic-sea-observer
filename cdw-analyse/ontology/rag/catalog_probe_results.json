@@ -1,5 +1,5 @@
 {
-  "probed_at_utc": "2026-12-13T08:03:17Z",
+  "probed_at_utc": "2026-12-13T08:22:36Z",
   "agent": "TritonRagCatalogProbe/1.0",
   "results": [
     {
@@ -9,7 +9,7 @@
       "bytes_read": 65536,
       "content_length": 13035865,
       "pdf_magic": true,
-      "ms": 581,
+      "ms": 573,
       "id": "TIER-A-HELCOM-BSEP152",
       "url": "https://helcom.fi/wp-content/uploads/2019/08/BSEP152.pdf",
       "category": "helcom"
@@ -21,7 +21,7 @@
       "bytes_read": 65536,
       "content_length": 230749,
       "pdf_magic": true,
-      "ms": 592,
+      "ms": 579,
       "id": "SWP-2023C09-Baltic",
       "url": "https://www.swp-berlin.org/publications/products/comments/2023C09_GeopoliticsBalticSeaRegion_Web.pdf",
       "category": "think_tank"
@@ -33,7 +33,7 @@
       "bytes_read": 65536,
       "content_length": 695824,
       "pdf_magic": true,
-      "ms": 599,
+      "ms": 577,
       "id": "SWP-2024S08-CUI",
       "url": "https://www.swp-berlin.org/publications/products/studien/2024S08_spionage_sabotage_europas_kuesten.pdf",
       "category": "think_tank"
@@ -45,7 +45,7 @@
       "bytes_read": 65536,
       "content_length": 187900,
       "pdf_magic": true,
-      "ms": 579,
+      "ms": 590,
       "id": "SWP-2025C37-Ladoga",
       "url": "https://www.swp-berlin.org/publications/products/comments/2025C37_russia_lake_ladoga.pdf",
       "category": "think_tank"
@@ -57,7 +57,7 @@
       "bytes_read": 65536,
       "content_length": null,
       "pdf_magic": true,
-      "ms": 306,
+      "ms": 363,
       "id": "DIIS-2025-05-Baltic",
       "url": "https://pure.diis.dk/ws/files/27199451/Strengthening_security_the_Baltic_Sea_region_DIIS_Report_2025_05.pdf",
       "category": "think_tank"
@@ -69,7 +69,7 @@
       "bytes_read": 65536,
       "content_length": null,
       "pdf_magic": true,
-      "ms": 27,
+      "ms": 40,
       "id": "CHATHAM-what-deters-russia",
       "url": "https://www.chathamhouse.org/sites/default/files/2021-10/21-09-23-what-deters-russia-giles.pdf",
       "category": "think_tank"
@@ -78,7 +78,7 @@
       "ok": false,
       "error": "HTTP Error 403: Forbidden",
       "pdf_magic": false,
-      "ms": 309,
+      "ms": 331,
       "id": "RUSI-maritime-MDA",
       "url": "https://static.rusi.org/maritime-domain-awareness-policy-brief-web.pdf",
       "category": "think_tank"
@@ -90,7 +90,7 @@
       "bytes_read": 65536,
       "content_length": 217391,
       "pdf_magic": true,
-      "ms": 68,
+      "ms": 655,
       "id": "NATO-Strategic-Concept-2022",
       "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/strategic-concepts/2022/290622-strategic-concept.pdf",
       "category": "nato_strategy"
@@ -102,7 +102,7 @@
       "bytes_read": 65536,
       "content_length": 3351740,
       "pdf_magic": true,
-      "ms": 18,
+      "ms": 108,
       "id": "EU-Strategic-Compass-2022",
       "url": "https://www.eeas.europa.eu/sites/default/files/documents/strategic_compass_en3_web.pdf",
       "category": "eu_strategy"
@@ -112,9 +112,9 @@
       "status": 200,
       "content_type": "application/pdf",
       "bytes_read": 65536,
-      "content_length": 453281,
+      "content_length": null,
       "pdf_magic": true,
-      "ms": 17,
+      "ms": 300,
       "id": "EU-JOIN-2023-8-EUMSS",
       "url": "https://oceans-and-fisheries.ec.europa.eu/system/files/2023-03/join-2023-8_en.pdf",
       "category": "eu_strategy"
@@ -123,7 +123,7 @@
       "ok": false,
       "error": "HTTP Error 403: Forbidden",
       "pdf_magic": false,
-      "ms": 59,
+      "ms": 22,
       "id": "EU-Council-EUMSS-2023",
       "url": "https://www.consilium.europa.eu/media/67499/st14280-en23.pdf",
       "category": "eu_strategy"
@@ -132,7 +132,7 @@
       "ok": false,
       "error": "HTTP Error 404: Not Found",
       "pdf_magic": false,
-      "ms": 16,
+      "ms": 279,
       "id": "EEAS-EUMSS-2014-pdf",
       "url": "https://www.eeas.europa.eu/sites/default/files/eu_maritime_security_strategy.pdf",
       "category": "eu_strategy"
@@ -144,7 +144,7 @@
       "bytes_read": 65536,
       "content_length": null,
       "pdf_magic": true,
-      "ms": 729,
+      "ms": 722,
       "id": "EMSA-EMSAFE-2025",
       "url": "https://www.emsa.europa.eu/publications/download/8398/5596/23.html",
       "category": "maritime_civilian"
@@ -156,7 +156,7 @@
       "bytes_read": 65536,
       "content_length": null,
       "pdf_magic": true,
-      "ms": 735,
+      "ms": 721,
       "id": "EMSA-EMSAFE-2022",
       "url": "https://emsa.europa.eu/publications/download/7207/4735/23.html",
       "category": "maritime_civilian"
@@ -165,7 +165,7 @@
       "ok": false,
       "error": "HTTP Error 404: Not Found",
       "pdf_magic": false,
-      "ms": 371,
+      "ms": 357,
       "id": "BBK-lagebild-kritis",
       "url": "https://www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/Kritische-Infrastrukturen/lagebericht-kritis-2023.pdf",
       "category": "zivilschutz"
@@ -177,18 +177,21 @@
       "bytes_read": 65536,
       "content_length": null,
       "pdf_magic": false,
-      "ms": 546,
+      "ms": 851,
       "id": "BBK-PiB-risiko",
       "url": "https://www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/PiB/PiB-22-10-jahre-risikoanalyse.pdf",
       "category": "zivilschutz"
     },
     {
-      "ok": false,
-      "error": "HTTP Error 404: Not Found",
-      "pdf_magic": false,
-      "ms": 339,
+      "ok": true,
+      "status": 200,
+      "content_type": "application/pdf;charset=UTF-8",
+      "bytes_read": 65536,
+      "content_length": null,
+      "pdf_magic": true,
+      "ms": 556,
       "id": "BSI-Lagebericht-2024",
-      "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/Lageberichte/BSI-Lagebericht-2024.pdf",
+      "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/Lageberichte/Lagebericht2024.pdf?__blob=publicationFile&v=5",
       "category": "zivilschutz"
     },
     {
@@ -198,7 +201,7 @@
       "bytes_read": 12436,
       "content_length": 12436,
       "pdf_magic": false,
-      "ms": 58,
+      "ms": 52,
       "id": "HF-envship-readme",
       "url": "https://huggingface.co/datasets/mark000071/envship_v2_datasets/resolve/main/README.md",
       "category": "hf_reference"
@@ -210,7 +213,7 @@
       "bytes_read": 65536,
       "content_length": 650960,
       "pdf_magic": false,
-      "ms": 129,
+      "ms": 43,
       "id": "HF-ais-metadata",
       "url": "https://huggingface.co/api/datasets/mark000071/envship_v2_datasets",
       "category": "hf_reference"
@@ -219,10 +222,154 @@
       "ok": false,
       "error": "HTTP Error 404: NOT FOUND",
       "pdf_magic": false,
-      "ms": 535,
+      "ms": 579,
       "id": "Zenodo-CMRE-AIS-sample",
       "url": "https://zenodo.org/records/5034707/files/AIS.csv?download=1",
       "category": "zenodo_structured"
+    },
+    {
+      "ok": false,
+      "error": "HTTP Error 403: Forbidden",
+      "pdf_magic": false,
+      "ms": 62,
+      "id": "NATO-MARCOM-at-a-glance-2025",
+      "url": "https://mc.nato.int/resources/site1/General/at-a-glance/20250724_NU_MC_N10_Welcome_To_Marcom_digital.pdf",
+      "category": "nato_maritime"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "application/pdf",
+      "bytes_read": 65536,
+      "content_length": 1187146,
+      "pdf_magic": true,
+      "ms": 68,
+      "id": "NATO-ACT-TFX-Baltic",
+      "url": "https://www.act.nato.int/wp-content/uploads/2026/10/beacon-projects_tfx-b_v3.pdf",
+      "category": "nato_maritime"
+    },
+    {
+      "ok": false,
+      "error": "HTTP Error 403: Forbidden",
+      "pdf_magic": false,
+      "ms": 151,
+      "id": "NATO-PA-CMI-undersea-2023",
+      "url": "https://www.nato-pa.int/download-file?filename=%2Fsites%2Fdefault%2Ffiles%2F2023-04%2F032+STC+23+E+-+CRITICAL+MARITIME+INFRASTRUCTURE+-+FRIDBERTSSON+REPORT.pdf",
+      "category": "nato_maritime"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "application/pdf;charset=UTF-8",
+      "bytes_read": 65536,
+      "content_length": null,
+      "pdf_magic": true,
+      "ms": 1017,
+      "id": "FIN-Gov-Defence-Report-2024-EN",
+      "url": "https://julkaisut.valtioneuvosto.fi/server/api/core/bitstreams/277ab3c9-ebfe-40a7-89af-4a2faa60c042/content",
+      "category": "gov_strategy"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "application/pdf",
+      "bytes_read": 65536,
+      "content_length": 2401977,
+      "pdf_magic": true,
+      "ms": 103,
+      "id": "EEAS-Strategic-Compass-progress-2024",
+      "url": "https://www.eeas.europa.eu/sites/default/files/documents/2024/StrategicCompass_2ndYear_Report_0.pdf",
+      "category": "eu_strategy"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "application/pdf",
+      "bytes_read": 65536,
+      "content_length": 9552813,
+      "pdf_magic": true,
+      "ms": 114,
+      "id": "EEAS-Strategic-Compass-progress-2026",
+      "url": "https://www.eeas.europa.eu/sites/default/files/2026/documents/2026-05-StrategicCompass_4th-Year_Report_V2.pdf",
+      "category": "eu_strategy"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "application/pdf",
+      "bytes_read": 65536,
+      "content_length": 5382549,
+      "pdf_magic": true,
+      "ms": 866,
+      "id": "DE-NSS-2023",
+      "url": "https://www.nationalesicherheitsstrategie.de/Sicherheitsstrategie-DE.pdf",
+      "category": "de_strategy"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "application/pdf",
+      "bytes_read": 65536,
+      "content_length": 2065285,
+      "pdf_magic": true,
+      "ms": 696,
+      "id": "DE-VPR-BMVg-2023",
+      "url": "https://www.publikationen-bundesregierung.de/resource/blob/2277952/2285444/1718a350b46d537d63896241123ea26f/verteidigungspolitische-richtlinien-2023-download-bmvg-data.pdf?download=1",
+      "category": "de_strategy"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "application/pdf",
+      "bytes_read": 65536,
+      "content_length": 3949026,
+      "pdf_magic": true,
+      "ms": 1057,
+      "id": "FRONTEX-ARA-2024-2025",
+      "url": "https://www.eumylaw.eu/wp-content/uploads/go-x/u/373907ab-16f8-4170-8f9f-50b47a53d6b4/Annual_Risk_Analysis_2024-2025.pdf",
+      "category": "eu_border"
+    },
+    {
+      "ok": false,
+      "error": "HTTP Error 404: Not Found",
+      "pdf_magic": false,
+      "ms": 1336,
+      "id": "DIIS-NB8-undersea-CUI",
+      "url": "https://www.diis.dk/files/media/document/protecting-critical-undersea-infrastructure-enhancing-nb8-maritime-security-cooperation.pdf",
+      "category": "think_tank"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "text/html",
+      "bytes_read": 277,
+      "content_length": 277,
+      "pdf_magic": false,
+      "ms": 471,
+      "id": "FR-RM-not-NATO-lake-2025",
+      "url": "https://www.defense.gouv.fr/sites/default/files/cesm/20250526_RM_03_MerBaltique.pdf",
+      "category": "think_tank"
+    },
+    {
+      "ok": false,
+      "error": "HTTP Error 404: Not Found",
+      "pdf_magic": false,
+      "ms": 694,
+      "id": "IMO-ISPS-Code-2021",
+      "url": "https://www.imo.org/en/OurWork/Security/Guide_to_Maritime_Security/Documents/ISPS%20Code%202021%20English%20Edition%20-%20new%20ISBN%20(Website).pdf",
+      "category": "imo_civilian"
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 2,
+      "content_length": 2,
+      "pdf_magic": false,
+      "ms": 33,
+      "id": "HF-baltic-ais-grep",
+      "url": "https://huggingface.co/api/datasets?search=baltic+AIS",
+      "category": "hf_reference"
     }
   ]
 }

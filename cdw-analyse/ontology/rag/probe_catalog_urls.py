@@ -35,11 +35,25 @@ CANDIDATES: list[tuple[str, str, str]] = [
     # Civil protection / cyber Lage (DE)
     ("BBK-lagebild-kritis", "https://www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/Kritische-Infrastrukturen/lagebericht-kritis-2023.pdf", "zivilschutz"),
     ("BBK-PiB-risiko", "https://www.bbk.bund.de/SharedDocs/Downloads/DE/Mediathek/Publikationen/PiB/PiB-22-10-jahre-risikoanalyse.pdf", "zivilschutz"),
-    ("BSI-Lagebericht-2024", "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/Lageberichte/BSI-Lagebericht-2024.pdf", "zivilschutz"),
+    ("BSI-Lagebericht-2024", "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/Lageberichte/Lagebericht2024.pdf?__blob=publicationFile&v=5", "zivilschutz"),
     # Hugging Face / Zenodo (metadata or sample — not full TB AIS ingest)
     ("HF-envship-readme", "https://huggingface.co/datasets/mark000071/envship_v2_datasets/resolve/main/README.md", "hf_reference"),
     ("HF-ais-metadata", "https://huggingface.co/api/datasets/mark000071/envship_v2_datasets", "hf_reference"),
     ("Zenodo-CMRE-AIS-sample", "https://zenodo.org/records/5034707/files/AIS.csv?download=1", "zenodo_structured"),
+    # Expansion 2026-12 — additional TRITON-relevant public sources
+    ("NATO-MARCOM-at-a-glance-2025", "https://mc.nato.int/resources/site1/General/at-a-glance/20250724_NU_MC_N10_Welcome_To_Marcom_digital.pdf", "nato_maritime"),
+    ("NATO-ACT-TFX-Baltic", "https://www.act.nato.int/wp-content/uploads/2026/10/beacon-projects_tfx-b_v3.pdf", "nato_maritime"),
+    ("NATO-PA-CMI-undersea-2023", "https://www.nato-pa.int/download-file?filename=%2Fsites%2Fdefault%2Ffiles%2F2023-04%2F032+STC+23+E+-+CRITICAL+MARITIME+INFRASTRUCTURE+-+FRIDBERTSSON+REPORT.pdf", "nato_maritime"),
+    ("FIN-Gov-Defence-Report-2024-EN", "https://julkaisut.valtioneuvosto.fi/server/api/core/bitstreams/277ab3c9-ebfe-40a7-89af-4a2faa60c042/content", "gov_strategy"),
+    ("EEAS-Strategic-Compass-progress-2024", "https://www.eeas.europa.eu/sites/default/files/documents/2024/StrategicCompass_2ndYear_Report_0.pdf", "eu_strategy"),
+    ("EEAS-Strategic-Compass-progress-2026", "https://www.eeas.europa.eu/sites/default/files/2026/documents/2026-05-StrategicCompass_4th-Year_Report_V2.pdf", "eu_strategy"),
+    ("DE-NSS-2023", "https://www.nationalesicherheitsstrategie.de/Sicherheitsstrategie-DE.pdf", "de_strategy"),
+    ("DE-VPR-BMVg-2023", "https://www.publikationen-bundesregierung.de/resource/blob/2277952/2285444/1718a350b46d537d63896241123ea26f/verteidigungspolitische-richtlinien-2023-download-bmvg-data.pdf?download=1", "de_strategy"),
+    ("FRONTEX-ARA-2024-2025", "https://www.eumylaw.eu/wp-content/uploads/go-x/u/373907ab-16f8-4170-8f9f-50b47a53d6b4/Annual_Risk_Analysis_2024-2025.pdf", "eu_border"),
+    ("DIIS-NB8-undersea-CUI", "https://www.diis.dk/files/media/document/protecting-critical-undersea-infrastructure-enhancing-nb8-maritime-security-cooperation.pdf", "think_tank"),
+    ("FR-RM-not-NATO-lake-2025", "https://www.defense.gouv.fr/sites/default/files/cesm/20250526_RM_03_MerBaltique.pdf", "think_tank"),
+    ("IMO-ISPS-Code-2021", "https://www.imo.org/en/OurWork/Security/Guide_to_Maritime_Security/Documents/ISPS%20Code%202021%20English%20Edition%20-%20new%20ISBN%20(Website).pdf", "imo_civilian"),
+    ("HF-baltic-ais-grep", "https://huggingface.co/api/datasets?search=baltic+AIS", "hf_reference"),
 ]
 
 

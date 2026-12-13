@@ -103,6 +103,42 @@
       "query_en": "what deters Russia Baltic enhanced forward presence NATO",
       "expected_source_ids": ["CHATHAM:what-deters-russia-2021"],
       "min_hits": 1
+    },
+    {
+      "id": "eval-tfx-baltic-sentry",
+      "query_de": "Task Force X-Baltic uncrewed Baltic Sentry critical undersea infrastructure",
+      "query_en": "NATO Task Force X-Baltic autonomous maritime security Baltic Sentry",
+      "expected_source_ids": ["NATO:ACT-TFX-Baltic"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-finland-maritime-defence-2024",
+      "query_de": "Finland maritime defence Baltic Sea domain awareness NATO",
+      "query_en": "Finnish Government Defence Report 2024 maritime defence Baltic Sea",
+      "expected_source_ids": ["FIN:Gov-Defence-Report-2024"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-compass-baltic-cables-2024",
+      "query_de": "Strategic Compass Baltic Sea gas pipelines data cables hybrid",
+      "query_en": "Strategic Compass progress report Baltic Sea underwater pipelines data cables hybrid",
+      "expected_source_ids": ["EU:Strategic-Compass-progress-2024", "EU:Strategic-Compass-progress-2026"],
+      "min_hits": 1,
+      "match_any_source": true
+    },
+    {
+      "id": "eval-diis-nb8-undersea",
+      "query_de": "NB8 critical undersea infrastructure maritime security cooperation",
+      "query_en": "Nordic Baltic Eight protecting critical undersea infrastructure maritime",
+      "expected_source_ids": ["DIIS:NB8-undersea-brief-2026"],
+      "min_hits": 1
+    },
+    {
+      "id": "eval-bsi-cyber-lage-2024",
+      "query_de": "BSI Lage IT-Sicherheit Deutschland 2024 KRITIS Cyber",
+      "query_en": "BSI IT security situation Germany 2024 cyber threats critical infrastructure",
+      "expected_source_ids": ["DE:BSI-Lagebericht-2024"],
+      "min_hits": 1
     }
   ]
 }

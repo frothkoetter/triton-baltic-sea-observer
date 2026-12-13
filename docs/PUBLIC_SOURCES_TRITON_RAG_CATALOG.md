@@ -1,6 +1,6 @@
 # Öffentliche Quellen für TRITON / TTYD-RAG (Erweiterungskatalog)
 
-Stand der **Erreichbarkeitsprüfung:** 13.12.2026 (Europe/Berlin), ausgeführt vom Cloud-Agent (`TritonRagCatalogProbe/1.0`). Rohdaten: [`catalog_probe_results.json`](../cdw-analyse/ontology/rag/catalog_probe_results.json).
+Stand der **Erreichbarkeitsprüfung:** 13.12.2026, 09:23 Uhr (Europe/Berlin), Cloud-Agent (`TritonRagCatalogProbe/1.0`). Rohdaten: [`catalog_probe_results.json`](../cdw-analyse/ontology/rag/catalog_probe_results.json) (inkl. Expansion-Batch).
 
 ## Zweck und Abgrenzung
 
@@ -28,9 +28,10 @@ Heuristik (wie in `VORSCHLAG_TTYD_NATO_RAG.md`):
 | **Tier B „Baltic pack“** | HELCOM, SWP×3, DIIS, EU JOIN+EUMSS-Kontext, NATO SC, EMSAFE 2025 | ~350 | **~550** | ~20 MB |
 | **Tier B optional groß** | EMSAFE 2022 Vollbericht | **286** | **~430** | **~12 MB** |
 | **Tier B Think Tank Extra** | Chatham „What deters Russia“, EU Strategic Compass | **137** | **~205** | ~4,7 MB |
+| **Tier B Expansion (neu)** | FIN Defence Report, NSS/VPR, BSI LB24, SC Progress 24/26, TFX-Baltic, DIIS NB8, FRONTEX ARA | **~330** | **~490** | ~28 MB |
 | **HF/Zenodo** | README + API-Metadaten | — | **< 50** | < 1 MB |
 
-**Summe erweitert (Tier A + Baltic pack + optional EMSAFE 2022 + Think-Tank-Extra):** grob **9 000–16 000** Chunks — vor allem durch Tier-A-STANAG-PDFs dominiert, nicht durch Think Tanks.
+**Summe erweitert (Tier A + Baltic pack + EMSAFE 2022 optional + Think-Tank + Expansion):** grob **9 500–17 000** Chunks — dominiert weiterhin durch Tier-A-STANAG-PDFs.
 
 ## Ergebnis Online-Probe (Kurz)
 
@@ -50,10 +51,30 @@ Heuristik (wie in `VORSCHLAG_TTYD_NATO_RAG.md`):
 | EMSAFE 2022 | EMSA | 200 | ja | ~12 MiB, **286** Seiten |
 | BBK KRITIS-Lagebericht (getestete URL) | Zivilschutz | **404** | — | URL auf bbk.bund.de aktualisieren |
 | BBK PiB Risikoanalyse (getestete URL) | Zivilschutz | 200 | **HTML** | Kein direktes PDF — Landing Page scrapen oder neue PDF-URL |
-| BSI Lagebericht 2024 (direkter PDF-Link) | Cyber-Lage | **404** | — | BSI liefert oft Redirect/`__blob`-Links → Manifest mit finalem PDF pinnen |
+| BSI Lagebericht 2024 (`Lagebericht2024.pdf?__blob=…`) | Cyber-Lage | **200** | ja | ~**4 MB** (Publisher; ~**100+** S. → **~150** Chunks geschätzt) |
 | HF `envship_v2_datasets` README | HF Referenz | 200 | nein | 12 KiB Markdown |
 | HF Dataset API | HF Referenz | 200 | JSON | Metadaten ~635 KiB |
 | Zenodo CMRE AIS (Legacy record) | Daten | **404** | — | Datensatz-ID/URL prüfen; **nicht** als Doctrine-RAG |
+
+### Expansion-Batch (13.12.2026)
+
+| ID | HTTP | PDF | Bytes | Seiten | Chunks (≈) | Anmerkung |
+|----|------|-----|-------|--------|------------|-----------|
+| NATO ACT **TFX-Baltic** | 200 | ja | 1,1 MB | 2 | 3 | Factsheet; Baltic Sentry / uncrewed CUI |
+| **FIN** Gov Defence Report 2024 (EN) | 200 | ja | 2,6 MB | 120 | 180 | Maritime defence / total defence |
+| EEAS **Strategic Compass** Progress 2024 | 200 | ja | 2,3 MB | 32 | 48 | Baltic pipelines/cables hybrid |
+| EEAS Strategic Compass Progress 2026 | 200 | ja | 9,1 MB | 36 | 54 | Baltic Cable Hub, MARSEC exercise |
+| **DE** Nationale Sicherheitsstrategie 2023 | 200 | ja | 5,1 MB | 76 | 114 | integrierte Sicherheit |
+| **DE** Verteidigungspolitische Richtlinien 2023 | 200 | ja | 2,0 MB | 36 | 54 | Zeitenwende / Bündnis |
+| **FRONTEX** ARA 2024/2025 (Mirror) | 200 | ja | 3,8 MB | 20 | 30 | See-Außengrenzen (EU-weit) |
+| DIIS **NB8** Undersea brief 2026 | 200 | ja | 261 KB | 4 | 6 | KRITIS Unterseekabel NB8 |
+| NATO **MARCOM** at-a-glance | **403** | — | — | — | — | `s3_preferred` im Manifest |
+| NATO **PA** CMI Undersea 2023 | **403** | — | — | — | — | `s3_preferred` |
+| **FR** CESM „Not a NATO lake“ | 200 | **nein** (HTML) | 277 B | — | — | PDF manuell von defense.gouv.fr |
+| **IMO** ISPS Code 2021 (getestete URL) | **404** | — | — | — | — | IMO-Dokumentpfad wechselt häufig |
+| HF API `?search=baltic+AIS` | 200 | JSON | 2 B | — | 0 | leeres Suchergebnis (kein dediziertes Baltic-Dataset) |
+
+Neue Manifest-IDs: `NATO:ACT-TFX-Baltic`, `FIN:Gov-Defence-Report-2024`, `EU:Strategic-Compass-progress-2024/2026`, `DE:NSS-2023`, `DE:VPR-BMVg-2023`, `DE:BSI-Lagebericht-2024`, `EU:FRONTEX-ARA-2024-2025`, `DIIS:NB8-undersea-brief-2026`, plus Staging für MARCOM/ NATO-PA.
 
 ## Empfohlene Tier-B-Einträge (RAG-tauglich)
 

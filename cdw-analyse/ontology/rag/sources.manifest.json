@@ -254,6 +254,135 @@
       "region_tags": ["maritime", "mda", "baltic"],
       "kdm_classes": ["MaritimeAnomaly", "AISTrackReport"],
       "business_rule_ids": []
+    },
+    {
+      "source_id": "NATO:ACT-TFX-Baltic",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.act.nato.int/wp-content/uploads/2026/10/beacon-projects_tfx-b_v3.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "nato", "maritime", "cui"],
+      "kdm_classes": ["MaritimeAnomaly"],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "FIN:Gov-Defence-Report-2024",
+      "tier": "B",
+      "fetch": {
+        "url": "https://julkaisut.valtioneuvosto.fi/server/api/core/bitstreams/277ab3c9-ebfe-40a7-89af-4a2faa60c042/content",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "nato", "maritime", "total-defence"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:Strategic-Compass-progress-2024",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.eeas.europa.eu/sites/default/files/documents/2024/StrategicCompass_2ndYear_Report_0.pdf",
+        "sha256": null
+      },
+      "region_tags": ["eu", "baltic", "hybrid"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "EU:Strategic-Compass-progress-2026",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.eeas.europa.eu/sites/default/files/2026/documents/2026-05-StrategicCompass_4th-Year_Report_V2.pdf",
+        "sha256": null
+      },
+      "region_tags": ["eu", "baltic", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "DE:NSS-2023",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.nationalesicherheitsstrategie.de/Sicherheitsstrategie-DE.pdf",
+        "sha256": null
+      },
+      "region_tags": ["de", "strategy", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "DE:VPR-BMVg-2023",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.publikationen-bundesregierung.de/resource/blob/2277952/2285444/1718a350b46d537d63896241123ea26f/verteidigungspolitische-richtlinien-2023-download-bmvg-data.pdf?download=1",
+        "sha256": null
+      },
+      "region_tags": ["de", "nato", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "DE:BSI-Lagebericht-2024",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/Lageberichte/Lagebericht2024.pdf?__blob=publicationFile&v=5",
+        "sha256": null,
+        "ingest_note": "~4 MB; BSI publish page lists PDF; occasional TLS flakiness off some egress"
+      },
+      "region_tags": ["de", "cyber", "kritis"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:FRONTEX-ARA-2024-2025",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.eumylaw.eu/wp-content/uploads/go-x/u/373907ab-16f8-4170-8f9f-50b47a53d6b4/Annual_Risk_Analysis_2024-2025.pdf",
+        "sha256": null,
+        "ingest_note": "Mirror copy; canonical on frontex.europa.eu publications page"
+      },
+      "region_tags": ["eu", "maritime", "border"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "DIIS:NB8-undersea-brief-2026",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.diis.dk/files/media/document/the-nordicbaltic-eight-institute-series-of-topical-briefs-4.2026.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "nb8", "cui"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO:MARCOM-at-a-glance-2025",
+      "tier": "B",
+      "fetch": {
+        "url": "https://mc.nato.int/resources/site1/General/at-a-glance/20250724_NU_MC_N10_Welcome_To_Marcom_digital.pdf",
+        "s3_object_key": "triton/rag/raw/NATO-MARCOM/MARCOM_at-a-glance_20250724.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "mc.nato.int often 403; stage PDF to S3",
+        "sha256": null
+      },
+      "region_tags": ["nato", "maritime", "baltic", "cui"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO-PA:CMI-undersea-2023",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.nato-pa.int/download-file?filename=%2Fsites%2Fdefault%2Ffiles%2F2023-04%2F032+STC+23+E+-+CRITICAL+MARITIME+INFRASTRUCTURE+-+FRIDBERTSSON+REPORT.pdf",
+        "s3_object_key": "triton/rag/raw/NATO-PA/CMI_FRIDBERTSSON_2023.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "nato-pa.int download often 403; stage PDF to S3",
+        "sha256": null
+      },
+      "region_tags": ["nato", "maritime", "cui", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
     }
   ]
 }
