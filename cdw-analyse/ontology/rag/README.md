@@ -6,6 +6,8 @@
 | [`sources.catalog.tier-b.json`](./sources.catalog.tier-b.json) | Tier-B-Metadaten (Spiegel; kanonisch: Manifest) |
 | [`../../docs/PUBLIC_SOURCES_TRITON_RAG_CATALOG.md`](../../docs/PUBLIC_SOURCES_TRITON_RAG_CATALOG.md) | Erreichbarkeit, Größen, Embedding-Schätzungen |
 | [`catalog_probe_results.json`](./catalog_probe_results.json) | Letzter Lauf von `probe_catalog_urls.py` |
+| [`hybrid_dossier_urls.json`](./hybrid_dossier_urls.json) | 138-URL-Dossier (Hybrid-Wargaming, Dez. 2026) |
+| [`../../docs/MARITIME_HYBRID_WARGAMING_URL_AUDIT.md`](../../docs/MARITIME_HYBRID_WARGAMING_URL_AUDIT.md) | Download-Prüfung des Dossiers |
 | [`STAGING.md`](./STAGING.md) | S3-Keys für ATP-02.1 / MC362 (wenn HTTP blockiert) |
 | [`evals/ttyd-rag-citations.json`](./evals/ttyd-rag-citations.json) | Post-ingest retrieval eval cases |
 

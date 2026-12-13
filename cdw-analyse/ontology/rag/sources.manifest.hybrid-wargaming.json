@@ -1,0 +1,119 @@
+{
+  "version": "2026-12",
+  "description": "Verified direct-PDF subset from hybrid_dossier_urls.json (probe 2026-12-13). Optional NiFi ingest beyond sources.manifest.json.",
+  "audit": "docs/MARITIME_HYBRID_WARGAMING_URL_AUDIT.md",
+  "probed_at": "hybrid_dossier_probe_results.json",
+  "sources": [
+    {
+      "source_id": "HYBRIDCOE:Handbook-maritime-2020",
+      "dossier_nr": 1,
+      "tier": "C",
+      "fetch": {
+        "url": "https://www.hybridcoe.fi/wp-content/uploads/2020/07/NEW_Handbook-on-maritime-threats_RGB.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "hybrid", "maritime", "ttx"],
+      "rag_role": "wargaming_scenario"
+    },
+    {
+      "source_id": "HYBRIDCOE:Paper-16-handbook-2023",
+      "dossier_nr": 2,
+      "tier": "C",
+      "fetch": {
+        "url": "https://www.hybridcoe.fi/wp-content/uploads/2023/03/NEW_web_Hybrid_CoE_Paper-16_rgb.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "hybrid", "maritime", "legal_scan"],
+      "rag_role": "wargaming_scenario"
+    },
+    {
+      "source_id": "HYBRIDCOE:Paper-32-vol2-2026",
+      "dossier_nr": 3,
+      "tier": "C",
+      "fetch": {
+        "url": "https://www.hybridcoe.fi/wp-content/uploads/2026/09/Hybrid-CoE-Paper-32-Handbook-on-maritime-hybrid-threats-vol-2_corrected.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "hybrid", "cui", "shadow_fleet"],
+      "rag_role": "wargaming_scenario"
+    },
+    {
+      "source_id": "HYBRIDCOE:Paper-25-TTX-lessons-2025",
+      "dossier_nr": 5,
+      "tier": "C",
+      "fetch": {
+        "url": "https://www.hybridcoe.fi/wp-content/uploads/2025/08/Hybrid-CoE-Paper-25-Turning-strategy-into-praxis-web.pdf",
+        "sha256": null
+      },
+      "region_tags": ["hybrid", "ttx"],
+      "rag_role": "wargaming_method"
+    },
+    {
+      "source_id": "BW:Wargaming-Handbook-DE-2024",
+      "dossier_nr": 7,
+      "tier": "C",
+      "fetch": {
+        "url": "https://www.bundeswehr.de/resource/blob/5872302/f33665313cbbf07c098ed7e3769530ae/handbuch-wargaming-bundeswehr-data.pdf",
+        "sha256": null
+      },
+      "region_tags": ["de", "wargaming", "hydra"],
+      "rag_role": "wargaming_method"
+    },
+    {
+      "source_id": "BW:Wargaming-Handbook-EN-2024",
+      "dossier_nr": 8,
+      "tier": "C",
+      "fetch": {
+        "url": "https://www.bundeswehr.de/resource/blob/5834032/9b940ee3d268b1a08b6b205b600bf155/en-handbuch-wargame24-data.pdf",
+        "sha256": null
+      },
+      "region_tags": ["de", "wargaming", "hydra"],
+      "rag_role": "wargaming_method"
+    },
+    {
+      "source_id": "USNWC:CNCS-2025-syllabus",
+      "dossier_nr": 19,
+      "tier": "C",
+      "fetch": {
+        "url": "https://usnwc.edu/_images/portals/0/NWCDepartments/Joint-Military-Operations-Department/CNCS-2025-Syllabusc46b.pdf",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "ttx", "us"],
+      "rag_role": "wargaming_method"
+    },
+    {
+      "source_id": "USNWC:SLC-2024-syllabus",
+      "dossier_nr": 20,
+      "tier": "C",
+      "fetch": {
+        "url": "https://usnwc.edu/_images/portals/0/NWCDepartments/Joint-Military-Operations-Department/SLC-2024-FINAL-COMBINED-SYLLABUS5e85.pdf",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "ttx", "us"],
+      "rag_role": "wargaming_method"
+    },
+    {
+      "source_id": "DGAP:Policy-Brief-Hybrid-3-2025",
+      "dossier_nr": 74,
+      "tier": "C",
+      "fetch": {
+        "url": "https://dgap.org/system/files/article_pdfs/15_DGAP%20Policy%20Brief%20Hybride%20Kriegsf%C3%BChrung%203.pdf",
+        "sha256": null
+      },
+      "region_tags": ["de", "baltic", "hybrid", "cui"],
+      "rag_role": "doctrine",
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "HYBRIDCOE:Research-Report-14-2025",
+      "dossier_nr": 31,
+      "tier": "C",
+      "fetch": {
+        "url": "https://www.hybridcoe.fi/wp-content/uploads/2025/03/20250306-Hybrid-CoE-Research-Report-14-web.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "cui", "legal"],
+      "rag_role": "wargaming_scenario"
+    }
+  ]
+}
