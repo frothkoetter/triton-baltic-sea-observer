@@ -124,6 +124,8 @@ Priorität nach **Use-Case-Fit** (Lagebild, AIS, OPSEC, Pipelines, ROE-Showcase,
 
 **Tier A Summe (Volltext-PDFs + Indexe):** grob **15–30 MB Roh-PDF**, **~5k–15k Chunks** nach Chunking (ohne gesamtes JC3IEDM-OWL).
 
+Öffentliche **Tier-B-Erweiterung** (HELCOM, EMSA, SWP, EU/NATO-Strategie, HF-Metadaten): siehe [`PUBLIC_SOURCES_TRITON_RAG_CATALOG.md`](./PUBLIC_SOURCES_TRITON_RAG_CATALOG.md) und [`sources.catalog.tier-b.json`](../cdw-analyse/ontology/rag/sources.catalog.tier-b.json).
+
 ### Tier B — hoch relevant, Beschaffung über NSO / NATOTerm (nicht voll im Repo)
 
 | ID | Dokument | Relevanz TRITON | Größe (typ.) | Bezug |
