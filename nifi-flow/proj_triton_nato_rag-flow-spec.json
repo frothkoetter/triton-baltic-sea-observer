@@ -84,9 +84,9 @@
     },
     {
       "id": "chunk_pdf",
-      "name": "ChunkData",
-      "type": "ChunkData",
-      "bundle": "python-extensions (Cloudera AI)"
+      "name": "ChunkDocument",
+      "type": "ChunkDocument",
+      "bundle": "org.apache.nifi python-extensions @ NiFi NAR version (e.g. 2.11.0.4.13.0.2-1); alternate ChunkData"
     },
     {
       "id": "chunk_repo",
@@ -133,8 +133,8 @@
     ["FetchPdf", "PartitionPdf"],
     ["FetchStagedPdf", "PartitionPdf"],
     ["FetchRepoFile", "NatoRagChunkExtract"],
-    ["PartitionPdf", "ChunkData"],
-    ["ChunkData", "EmbedData"],
+    ["PartitionPdf", "ChunkDocument"],
+    ["ChunkDocument", "EmbedData"],
     ["NatoRagChunkExtract", "EmbedData"],
     ["EmbedData", "PutOpenSearchVector"]
   ],
