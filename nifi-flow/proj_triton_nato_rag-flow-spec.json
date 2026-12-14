@@ -17,9 +17,10 @@
     },
     {
       "id": "get_manifest",
-      "name": "GetManifest",
-      "type": "GetCDPObjectStore",
-      "properties_hint": { "object_key": "triton/rag/manifest/sources.manifest.json" }
+      "name": "FetchManifest",
+      "type": "FetchCDPObjectStore",
+      "bundle": "com.cloudera | nifi-cdf-objectstore-nar",
+      "properties_hint": { "cdp-storage-location": "#{nato.rag.manifest.s3.prefix}", "filename": "sources.manifest.json" }
     },
     {
       "id": "split_sources",
@@ -62,15 +63,15 @@
     },
     {
       "id": "get_staged_pdf",
-      "name": "GetStagedPdf",
-      "type": "GetCDPObjectStore",
+      "name": "FetchStagedPdf",
+      "type": "FetchCDPObjectStore",
       "on_route": "s3_staged",
-      "properties_hint": { "object_key": "${fetch.s3_object_key}" }
+      "properties_hint": { "filename": "${fetch.s3_object_key}" }
     },
     {
       "id": "get_repo",
-      "name": "GetRepoFile",
-      "type": "GetCDPObjectStore",
+      "name": "FetchRepoFile",
+      "type": "FetchCDPObjectStore",
       "on_route": "repo"
     },
     {
@@ -124,14 +125,14 @@
     }
   ],
   "connections": [
-    ["TriggerIngest", "GetManifest"],
-    ["GetManifest", "SplitSources"],
+    ["TriggerIngest", "FetchManifest"],
+    ["FetchManifest", "SplitSources"],
     ["SplitSources", "SetRagAttributes"],
     ["SetRagAttributes", "RoutePdfOrRepo"],
     ["FetchPdf", "ArchiveRawPdf"],
     ["FetchPdf", "PartitionPdf"],
-    ["GetStagedPdf", "PartitionPdf"],
-    ["GetRepoFile", "NatoRagChunkExtract"],
+    ["FetchStagedPdf", "PartitionPdf"],
+    ["FetchRepoFile", "NatoRagChunkExtract"],
     ["PartitionPdf", "ChunkData"],
     ["ChunkData", "EmbedData"],
     ["NatoRagChunkExtract", "EmbedData"],

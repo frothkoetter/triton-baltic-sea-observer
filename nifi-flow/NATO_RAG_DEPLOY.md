@@ -4,7 +4,8 @@ CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). Primär: **PartitionPdf / C
 
 ## Voraussetzungen
 
-- Cloudera Data Flow Deployment mit **NiFi 2.x** und AI-Prozessoren ([CDF 2.9 Release Notes](https://docs.cloudera.com/dataflow/cloud/release-notes/topics/cdf-whats-new-290.html))
+- Cloudera Data Flow Deployment mit **NiFi 2.x** (z. B. **2.11**) und AI-Prozessoren ([CDF 2.9 Release Notes](https://docs.cloudera.com/dataflow/cloud/release-notes/topics/cdf-whats-new-290.html))
+- Object Store: **FetchCDPObjectStore** / **PutCDPObjectStore** (`com.cloudera` · `nifi-cdf-objectstore-nar`) — nicht **GetCDPObjectStore** (NiFi 2 Legacy-Bundle `2.6…`)
 - **Cloudera Semantic Search** (OpenSearch) Index angelegt — Mapping [`opensearch/triton_ttyd_nato_rag_index.json`](./opensearch/triton_ttyd_nato_rag_index.json) (Lucene HNSW)
 - Parameter: [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) + `proj_triton`
 - Optional: `NatoRagChunkExtract.py` für Repo-JSON/TXT ([`nifi-processors/upload/`](../nifi-processors/upload/README.md))
@@ -57,10 +58,10 @@ Falls kein Import: UI nach [`proj_triton_nato_rag-flow-spec.json`](./proj_triton
 
 | # | Processor | Hinweis |
 |---|-----------|---------|
-| 1 | GetCDPObjectStore | `sources.manifest.json` |
+| 1 | **FetchCDPObjectStore** (`com.cloudera` / `nifi-cdf-objectstore-nar`) | `filename` = `sources.manifest.json` |
 | 2 | SplitJson | `sources[]` |
 | 3 | RouteOnAttribute | PDF vs `repo_path` |
-| 4 | InvokeHTTP / GetCDPObjectStore | Fetch |
+| 4 | InvokeHTTP / FetchCDPObjectStore | Fetch |
 | 5 | PartitionPdf **oder** NatoRagChunkExtract | JSON → `Output Format: opensearch_jsonl` |
 | 6 | EmbedData → PutOpenSearchVector | wie oben |
 
