@@ -55,7 +55,8 @@ def nifi_instance_id() -> str:
     return f"{uuid.uuid4().hex[:8]}-019a-1000-ffff-ffff{uuid.uuid4().hex[:12]}"
 
 
-SHOWCASE_PG_NULLS = {
+# Top-level flowContents only (proj_triton_showcase root); nested PGs use groupIdentifier = parent id.
+ROOT_FLOW_NULLS = {
     "versionedFlowCoordinates": None,
     "groupIdentifier": None,
     "logFileSuffix": None,
@@ -459,12 +460,22 @@ def build_flow_contents() -> dict:
 
     spec_comments = json.loads(SPEC.read_text())["process_group"]["comments"]
 
-    def pg_shell(*, name: str, identifier: str, instance_id: str, position: dict, processors: list, connections: list) -> dict:
-        return {
+    def pg_shell(
+        *,
+        name: str,
+        identifier: str,
+        instance_id: str,
+        position: dict,
+        processors: list,
+        connections: list,
+        parent_group_id: str | None,
+        comments: str,
+    ) -> dict:
+        pg = {
             "identifier": identifier,
             "instanceIdentifier": instance_id,
             "name": name,
-            "comments": spec_comments if name == "NatoDoctrineRAG" else "CDF flow wrapper for TTYD RAG ingest",
+            "comments": comments,
             "position": position,
             "processGroups": [],
             "remoteProcessGroups": [],
@@ -483,9 +494,12 @@ def build_flow_contents() -> dict:
             "componentType": "PROCESS_GROUP",
             "parameterContextName": "nato_rag",
             **PG_LAYOUT,
-            **SHOWCASE_PG_NULLS,
         }
+        if parent_group_id is not None:
+            pg["groupIdentifier"] = parent_group_id
+        return pg
 
+    root_id = uid()
     inner = pg_shell(
         name="NatoDoctrineRAG",
         identifier=gid,
@@ -493,8 +507,9 @@ def build_flow_contents() -> dict:
         position={"x": 400.0, "y": 200.0},
         processors=procs,
         connections=conns,
+        parent_group_id=root_id,
+        comments=spec_comments,
     )
-    root_id = uid()
     root = pg_shell(
         name="proj_triton_nato_rag",
         identifier=root_id,
@@ -502,18 +517,24 @@ def build_flow_contents() -> dict:
         position={"x": 0.0, "y": 0.0},
         processors=[],
         connections=[],
+        parent_group_id=None,
+        comments="CDF catalog import (root PG + NatoDoctrineRAG child).",
     )
     root["processGroups"] = [inner]
-    root["comments"] = "Deploy as standalone CDF flow (wrapper + NatoDoctrineRAG PG)."
-    return root
+    return {**root, **ROOT_FLOW_NULLS}
 
 
 def build_single_pg_flow_contents() -> dict:
-    """NiFi 'Download flow definition' on one process group only (processors at root)."""
+    """NiFi download on one PG: processors at flowContents root (alternate import)."""
     nested = build_flow_contents()
     inner = nested["processGroups"][0]
-    single = {**inner, "name": "proj_triton_nato_rag"}
-    return single
+    single = {
+        **inner,
+        "name": "proj_triton_nato_rag",
+        "groupIdentifier": None,
+        "processGroups": [],
+    }
+    return {**single, **ROOT_FLOW_NULLS}
 
 
 def build_flow() -> dict:
@@ -534,7 +555,7 @@ def build_flow() -> dict:
         },
         "flow": None,
         "bucket": None,
-        "flowContents": {**flow_contents, **SHOWCASE_PG_NULLS},
+        "flowContents": flow_contents,
         "externalControllerServices": {},
         "parameterContexts": load_parameter_context(),
         "flowEncodingVersion": "1.0",

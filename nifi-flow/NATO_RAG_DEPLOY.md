@@ -25,9 +25,9 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
 ## 3. Flow import (empfohlen)
 
 1. CDF **Catalog → Import Flow Definition** (nicht Flow-Designer-Draft, nicht `flow-spec.json`). Probiert in dieser Reihenfolge:
-   - [`proj_triton_nato_rag_flow_definition.json`](./proj_triton_nato_rag_flow_definition.json) — Showcase-Struktur (Root-PG + `NatoDoctrineRAG` mit `instanceIdentifier`)
-   - [`proj_triton_nato_rag_pg_flow_definition.json`](./proj_triton_nato_rag_pg_flow_definition.json) — einzelne PG (wie NiFi *Download flow definition* auf einer PG)
+   - [`proj_triton_nato_rag_flow_definition.json`](./proj_triton_nato_rag_flow_definition.json) — wie `Triton_Data_Simulator_V2.json` (Root + Kind-PG `NatoDoctrineRAG`, `groupIdentifier` am Kind gesetzt)
    - [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json) — vollständiger Registry-Snapshot
+   - [`proj_triton_nato_rag_pg_flow_definition.json`](./proj_triton_nato_rag_pg_flow_definition.json) — nur wenn die ersten scheitern (alle Prozessoren auf Root; manche CDF-Backends melden dann *versioned process group*)
 
 Fehler *„must contain a versioned process group“* kommt oft von **falscher Datei** (`flow-spec.json`) oder vom **Flow Designer**-Import statt Catalog — die generierten JSONs sind für **Catalog → Import Flow Definition** gedacht.
 
