@@ -34,7 +34,14 @@ SCHED = {
     "bulletinLevel": "WARN",
     "annotationData": None,
     "style": {},
-    "scheduledState": "STOPPED",
+    "scheduledState": "ENABLED",
+}
+
+PG_LAYOUT = {
+    "executionEngine": "INHERITED",
+    "maxConcurrentTasks": 1,
+    "scheduledState": "ENABLED",
+    "statelessFlowTimeout": "1 min",
 }
 
 
@@ -62,14 +69,14 @@ def processor(
     auto_terminated: list[str] | None = None,
 ) -> dict:
     pid = uid()
-    props = properties or {}
+    props = {k: v for k, v in (properties or {}).items() if v is not None}
     desc = {k: {"name": k, "displayName": k, "identifiesControllerService": False, "sensitive": False, "dynamic": True, "resourceDefinition": None} for k in props}
     for fixed in ("Routing Strategy", "JSONPath Expression", "Destination", "Return Type", "Null Value Representation", "Path Not Found Behavior", "Max String Length", "HTTP Method", "HTTP URL"):
         if fixed in props and fixed in desc:
             desc[fixed]["dynamic"] = False
     p = {
         "identifier": pid,
-        "instanceIdentifier": None,
+        "instanceIdentifier": nifi_instance_id(),
         "name": name,
         "comments": comments,
         "position": {"x": x, "y": y},
@@ -138,37 +145,31 @@ def connection(
 
 
 def load_parameter_context() -> dict:
+    """CDF catalog format: parameterContexts keyed by context *name* (see Triton_Data_Simulator_V2)."""
     groups = json.loads(PARAMS.read_text(encoding="utf-8"))
     grp = next(g for g in groups if g["name"] == "nato_rag")
     params = []
     for p in grp["parameters"]:
-        params.append(
-            {
-                "name": p["name"],
-                "description": "",
-                "sensitive": "password" in p["name"],
-                "provided": False,
-                "value": p["value"],
-                "referencedAssets": None,
-            }
-        )
-    ctx_id = uid()
+        entry: dict = {
+            "name": p["name"],
+            "description": "",
+            "sensitive": "password" in p["name"],
+            "provided": False,
+        }
+        if p.get("value") not in (None, ""):
+            entry["value"] = p["value"]
+        params.append(entry)
     return {
-        ctx_id: {
-            "identifier": ctx_id,
-            "instanceIdentifier": None,
+        "nato_rag": {
             "name": "nato_rag",
-            "comments": "TTYD NATO/STANAG RAG — import with proj_triton parameter group on same environment",
-            "position": None,
             "parameters": params,
-            "parameterGroupName": None,
-            "inheritedParameterContexts": [{"name": "proj_triton"}],
+            "inheritedParameterContexts": [],
             "componentType": "PARAMETER_CONTEXT",
         }
     }
 
 
-def build_process_group() -> tuple[dict, str]:
+def build_flow_contents() -> dict:
     gid = uid()
     procs: list[dict] = []
     by_name: dict[str, str] = {}
@@ -448,12 +449,13 @@ def build_process_group() -> tuple[dict, str]:
             )
         )
 
-    pg = {
+    spec_comments = json.loads(SPEC.read_text())["process_group"]["comments"]
+    return {
         "identifier": gid,
         "instanceIdentifier": nifi_instance_id(),
-        "name": "NatoDoctrineRAG",
-        "comments": json.loads(SPEC.read_text())["process_group"]["comments"],
-        "position": {"x": 400.0, "y": 200.0},
+        "name": "proj_triton_nato_rag",
+        "comments": spec_comments,
+        "position": {"x": 0.0, "y": 0.0},
         "processGroups": [],
         "remoteProcessGroups": [],
         "processors": procs,
@@ -470,13 +472,12 @@ def build_process_group() -> tuple[dict, str]:
         "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
         "componentType": "PROCESS_GROUP",
         "parameterContextName": "nato_rag",
+        **PG_LAYOUT,
     }
-    return pg, gid
 
 
 def build_flow() -> dict:
-    pg, _ = build_process_group()
-    root_id = uid()
+    flow_contents = build_flow_contents()
     flow_id = uid()
     return {
         "snapshotMetadata": {
@@ -493,29 +494,7 @@ def build_flow() -> dict:
         },
         "flow": None,
         "bucket": None,
-        "flowContents": {
-            "identifier": root_id,
-            "instanceIdentifier": nifi_instance_id(),
-            "name": "proj_triton_nato_rag",
-            "comments": "Deploy as standalone CDF flow. Parameter contexts: nato_rag (+ inherited proj_triton).",
-            "position": {"x": 0.0, "y": 0.0},
-            "processGroups": [pg],
-            "remoteProcessGroups": [],
-            "processors": [],
-            "connections": [],
-            "funnels": [],
-            "inputPorts": [],
-            "outputPorts": [],
-            "labels": [],
-            "controllerServices": [],
-            "defaultFlowFileExpiration": "0 sec",
-            "defaultBackPressureObjectThreshold": 10000,
-            "defaultBackPressureDataSizeThreshold": "1 GB",
-            "flowFileConcurrency": "UNBOUNDED",
-            "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
-            "componentType": "PROCESS_GROUP",
-            "parameterContextName": "nato_rag",
-        },
+        "flowContents": flow_contents,
         "externalControllerServices": {},
         "parameterContexts": load_parameter_context(),
         "flowEncodingVersion": "1.0",
@@ -540,8 +519,8 @@ def main() -> None:
     OUT.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     cdf = build_cdf_catalog_import(payload)
     OUT_CDF.write_text(json.dumps(cdf, separators=(",", ":")), encoding="utf-8")
-    n_proc = len(payload["flowContents"]["processGroups"][0]["processors"])
-    n_conn = len(payload["flowContents"]["processGroups"][0]["connections"])
+    n_proc = len(payload["flowContents"]["processors"])
+    n_conn = len(payload["flowContents"]["connections"])
     print(
         f"Wrote {OUT.name} and {OUT_CDF.name} "
         f"({n_proc} processors, {n_conn} connections; CDF import → {OUT_CDF.name})"
