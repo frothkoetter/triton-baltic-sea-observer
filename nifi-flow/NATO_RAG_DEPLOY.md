@@ -27,7 +27,7 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
 1. CDF **Catalog → Import Flow Definition**: [`proj_triton_nato_rag_flow_definition.json`](./proj_triton_nato_rag_flow_definition.json) (NiFi-Download-Format).  
    **Nicht** [`proj_triton_nato_rag-flow-spec.json`](./proj_triton_nato_rag-flow-spec.json) — das ist nur eine Checkliste und löst u. a. *„Flow definition must contain a versioned process group“* aus.  
    Alternativ Registry-Snapshot: [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json).
-2. Parameter-Kontext **`nato_rag`** aus dem Export prüfen; zusätzlich **`proj_triton`** aus [`triton-parameter-groups.json`](./triton-parameter-groups.json) am Environment anlegen (Vererbung im Export).
+2. Beim **Deployment** beide Parameter-Gruppen anhängen: [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) **und** [`triton-parameter-groups.json`](./triton-parameter-groups.json) (`cdp_workload_user`, `CDPEnvironment`, …). Der Import-JSON enthält nur **`nato_rag`** (CDF-kompatibles Format).
 3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, Secrets).
 4. Python: **`NatoRagChunkExtract`** + CDF AI-Prozessoren (`PartitionPdf`, `ChunkData`, `EmbedData`, `PutOpenSearchVector`) auf dem Cluster.
 5. Process Group **`NatoDoctrineRAG`**: Prozessoren **einmalig aktivieren**, `TriggerIngest` starten oder CRON `#{nato.rag.ingest.cron}`.
