@@ -96,10 +96,15 @@ TTYD-Query (`QueryOpenSearchVector` / HTTP k-NN) muss dieselbe Embedding-Quelle 
 
 Vom **VPN / Netz mit Zugang** zum CSS-Gateway (Cloud Agents erreichen die Sandbox-Gateway-IP oft nicht — TLS-Handshake-Timeout):
 
+**Knox JWT (sandbox, empfohlen):** Zuerst Cluster-State mit [`example-clients/python-client-knox-jwt/`](./example-clients/python-client-knox-jwt/) (Let's Encrypt **staging** root — siehe README dort).
+
 ```bash
 cd nifi-flow/scripts
-export OPENSEARCH_URL='https://…/triton-css/cdp-proxy-api/opensearch'
-export OPENSEARCH_USER='…'
+pip install -r requirements-smoke.txt
+export OPENSEARCH_URL='https://triton-css-gateway…/triton-css/cdp-proxy-token/opensearch'
+export OPENSEARCH_JWT_TOKEN='…'
+export KNOX_CA_CERT=path/to/letsencrypt-stg-root-x1.pem
+export OPENSEARCH_USER='…'   # nur für cdp-proxy-api
 export OPENSEARCH_PASSWORD='…'
 export AZURE_OPENAI_ENDPOINT='https://cemea-demo.openai.azure.com/'
 export AZURE_OPENAI_API_KEY='…'

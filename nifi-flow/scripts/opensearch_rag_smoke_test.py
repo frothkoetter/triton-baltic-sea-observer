@@ -11,6 +11,8 @@ Secrets via environment only (never argv). Run from a host that can reach the CS
   # JWT (Knox cdp-proxy-token) — Data Hub → Token Generation:
   export OPENSEARCH_URL='https://.../triton-css/cdp-proxy-token/opensearch'
   export OPENSEARCH_JWT_TOKEN='eyJ...'
+  export KNOX_CA_CERT=path/to/letsencrypt-stg-root-x1.pem
+  # optional: KNOX_PARTIAL_CHAIN=1 with gateway-client-trust.pem only
   # Azure embeddings (3072-dim, matches triton_ttyd_nato_rag_index_openai_3072.json):
   export AZURE_OPENAI_ENDPOINT='https://cemea-demo.openai.azure.com/'
   export AZURE_OPENAI_API_KEY='...'
@@ -28,9 +30,9 @@ import argparse
 import json
 import os
 import sys
-import urllib.error
-import urllib.request
 from base64 import b64encode
+
+import requests
 
 
 DIM = 3072
@@ -54,6 +56,31 @@ def _auth_headers() -> dict[str, str]:
     raise SystemExit("Set OPENSEARCH_JWT_TOKEN or OPENSEARCH_USER + OPENSEARCH_PASSWORD")
 
 
+class _PartialChainAdapter(HTTPAdapter):
+    def init_poolmanager(self, *args, **kwargs):
+        ca = os.environ.get("KNOX_CA_CERT") or os.environ.get("OPENSEARCH_CA_CERT")
+        ctx = ssl.create_default_context(cafile=ca) if ca else ssl.create_default_context()
+        if hasattr(ssl, "VERIFY_X509_PARTIAL_CHAIN"):
+            ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        kwargs["ssl_context"] = ctx
+        return super().init_poolmanager(*args, **kwargs)
+
+
+def _http_session() -> requests.Session:
+    session = requests.Session()
+    ca = os.environ.get("KNOX_CA_CERT") or os.environ.get("OPENSEARCH_CA_CERT")
+    if ca:
+        session.verify = ca
+    if os.environ.get("KNOX_PARTIAL_CHAIN", "").strip().lower() in {"1", "true", "yes"}:
+        session.mount("https://", _PartialChainAdapter())
+    elif ca is None and os.environ.get("OPENSEARCH_INSECURE", "").strip() == "1":
+        session.verify = False
+    return session
+
+
+_SESSION: requests.Session | None = None
+
+
 def os_request(
     base: str,
     method: str,
@@ -62,24 +89,24 @@ def os_request(
     body: dict | bytes | None = None,
     content_type: str = "application/json",
 ) -> tuple[int, str]:
+    global _SESSION
+    if _SESSION is None:
+        _SESSION = _http_session()
     base = base.rstrip("/")
     url = f"{base}/{path.lstrip('/')}"
     headers = _auth_headers()
-    data: bytes | None = None
+    data: bytes | str | None = None
     if body is not None:
         if isinstance(body, dict):
-            data = json.dumps(body).encode("utf-8")
+            data = json.dumps(body)
             headers["Content-Type"] = content_type
         else:
             data = body
             headers["Content-Type"] = content_type
-    req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            return resp.status, resp.read().decode("utf-8", errors="replace")
-    except urllib.error.HTTPError as e:
-        return e.code, e.read().decode("utf-8", errors="replace")
-    except urllib.error.URLError as e:
+        resp = _SESSION.request(method, url, headers=headers, data=data, timeout=120)
+        return resp.status_code, resp.text
+    except requests.RequestException as e:
         raise SystemExit(f"OpenSearch request failed: {e}") from e
 
 
