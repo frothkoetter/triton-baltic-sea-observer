@@ -1,6 +1,7 @@
 {
   "schema": "triton-nifi-flow-spec/1",
-  "purpose": "Designer checklist for NatoDoctrineRAG. Generated export: proj_triton_nato_rag-v1.json (build_proj_triton_nato_rag_flow.py).",
+  "cdf_import_warning": "NOT for CDF Import. This file is a human checklist only. Import proj_triton_nato_rag_flow_definition.json (Catalog) or proj_triton_nato_rag-v1.json (Registry snapshot).",
+  "purpose": "Designer checklist for NatoDoctrineRAG. Generated export: proj_triton_nato_rag_flow_definition.json (build_proj_triton_nato_rag_flow.py).",
   "parameter_contexts": ["proj_triton", "nato_rag"],
   "process_group": {
     "name": "NatoDoctrineRAG",
