@@ -24,9 +24,14 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
 
 ## 3. Flow import (empfohlen)
 
-1. CDF **Catalog → Import Flow Definition**: [`proj_triton_nato_rag_flow_definition.json`](./proj_triton_nato_rag_flow_definition.json) (NiFi-Download-Format).  
-   **Nicht** [`proj_triton_nato_rag-flow-spec.json`](./proj_triton_nato_rag-flow-spec.json) — das ist nur eine Checkliste und löst u. a. *„Flow definition must contain a versioned process group“* aus.  
-   Alternativ Registry-Snapshot: [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json).
+1. CDF **Catalog → Import Flow Definition** (nicht Flow-Designer-Draft, nicht `flow-spec.json`). Probiert in dieser Reihenfolge:
+   - [`proj_triton_nato_rag_flow_definition.json`](./proj_triton_nato_rag_flow_definition.json) — Showcase-Struktur (Root-PG + `NatoDoctrineRAG` mit `instanceIdentifier`)
+   - [`proj_triton_nato_rag_pg_flow_definition.json`](./proj_triton_nato_rag_pg_flow_definition.json) — einzelne PG (wie NiFi *Download flow definition* auf einer PG)
+   - [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json) — vollständiger Registry-Snapshot
+
+Fehler *„must contain a versioned process group“* kommt oft von **falscher Datei** (`flow-spec.json`) oder vom **Flow Designer**-Import statt Catalog — die generierten JSONs sind für **Catalog → Import Flow Definition** gedacht.
+
+**Fallback (garantiert CDF-konform):** Flow in **NiFi / Flow Management** anlegen → PG **Version → Start version control** (NiFi Registry) → **Download flow definition** → diese Datei importieren ([CDF-Doku](https://docs.cloudera.com/dataflow/cloud/develop-flow-definitions/topics/cdf-download-flow-definition.html)).
 2. Beim **Deployment** beide Parameter-Gruppen anhängen: [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) **und** [`triton-parameter-groups.json`](./triton-parameter-groups.json) (`cdp_workload_user`, `CDPEnvironment`, …). Der Import-JSON enthält nur **`nato_rag`** (CDF-kompatibles Format).
 3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, Secrets).
 4. Python: **`NatoRagChunkExtract`** + CDF AI-Prozessoren (`PartitionPdf`, `ChunkData`, `EmbedData`, `PutOpenSearchVector`) auf dem Cluster.

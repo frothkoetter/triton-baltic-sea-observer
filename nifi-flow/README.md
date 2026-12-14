@@ -4,7 +4,8 @@ Import these JSON exports into a DF **Flow** or NiFi Registry version.
 
 | File | Flow name | Notes |
 |------|-----------|--------|
-| **`proj_triton_nato_rag_flow_definition.json`** | `proj_triton_nato_rag` | **CDF Catalog import** (use this file in Import Flow Definition) |
+| **`proj_triton_nato_rag_flow_definition.json`** | `proj_triton_nato_rag` | **CDF Catalog import** (nested PG, try first) |
+| **`proj_triton_nato_rag_pg_flow_definition.json`** | `proj_triton_nato_rag` | Single-PG catalog import (alternate) |
 | **`proj_triton_nato_rag-v1.json`** | `proj_triton_nato_rag` | Registry-style snapshot (optional) |
 | `proj_triton_nato_rag-flow-spec.json` | — | **Not importable** — designer checklist only |
 | **`proj_triton_showcase-version-2.json`** | `proj_triton_showcase` | Showcase deployment: simulators, Kafka, Iceberg, RUS fleet, LiDAR classify, route reset |

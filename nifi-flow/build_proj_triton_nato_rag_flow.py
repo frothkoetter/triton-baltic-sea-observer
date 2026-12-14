@@ -12,6 +12,7 @@ SPEC = ROOT / "proj_triton_nato_rag-flow-spec.json"
 PARAMS = ROOT / "nato-rag-parameter-groups.json"
 OUT = ROOT / "proj_triton_nato_rag-v1.json"
 OUT_CDF = ROOT / "proj_triton_nato_rag_flow_definition.json"
+OUT_CDF_PG = ROOT / "proj_triton_nato_rag_pg_flow_definition.json"
 
 NIFI_STD = {"group": "org.apache.nifi", "artifact": "nifi-standard-nar", "version": "2.6.0.4.12.0.2-1"}
 NIFI_UPD = {"group": "org.apache.nifi", "artifact": "nifi-update-attribute-nar", "version": "2.6.0.4.12.0.2-1"}
@@ -50,8 +51,15 @@ def uid() -> str:
 
 
 def nifi_instance_id() -> str:
-    """NiFi canvas instance id (required by CDF import / versioned PG validation)."""
-    return f"{uuid.uuid4().hex[:8]}-0199-1000-0000-{uuid.uuid4().hex[:12]}"
+    """NiFi canvas instance id (match proj_triton_showcase / CDP NiFi 2 pattern)."""
+    return f"{uuid.uuid4().hex[:8]}-019a-1000-ffff-ffff{uuid.uuid4().hex[:12]}"
+
+
+SHOWCASE_PG_NULLS = {
+    "versionedFlowCoordinates": None,
+    "groupIdentifier": None,
+    "logFileSuffix": None,
+}
 
 
 def processor(
@@ -450,30 +458,62 @@ def build_flow_contents() -> dict:
         )
 
     spec_comments = json.loads(SPEC.read_text())["process_group"]["comments"]
-    return {
-        "identifier": gid,
-        "instanceIdentifier": nifi_instance_id(),
-        "name": "proj_triton_nato_rag",
-        "comments": spec_comments,
-        "position": {"x": 0.0, "y": 0.0},
-        "processGroups": [],
-        "remoteProcessGroups": [],
-        "processors": procs,
-        "connections": conns,
-        "funnels": [],
-        "inputPorts": [],
-        "outputPorts": [],
-        "labels": [],
-        "controllerServices": [],
-        "defaultFlowFileExpiration": "0 sec",
-        "defaultBackPressureObjectThreshold": 10000,
-        "defaultBackPressureDataSizeThreshold": "1 GB",
-        "flowFileConcurrency": "UNBOUNDED",
-        "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
-        "componentType": "PROCESS_GROUP",
-        "parameterContextName": "nato_rag",
-        **PG_LAYOUT,
-    }
+
+    def pg_shell(*, name: str, identifier: str, instance_id: str, position: dict, processors: list, connections: list) -> dict:
+        return {
+            "identifier": identifier,
+            "instanceIdentifier": instance_id,
+            "name": name,
+            "comments": spec_comments if name == "NatoDoctrineRAG" else "CDF flow wrapper for TTYD RAG ingest",
+            "position": position,
+            "processGroups": [],
+            "remoteProcessGroups": [],
+            "processors": processors,
+            "connections": connections,
+            "funnels": [],
+            "inputPorts": [],
+            "outputPorts": [],
+            "labels": [],
+            "controllerServices": [],
+            "defaultFlowFileExpiration": "0 sec",
+            "defaultBackPressureObjectThreshold": 10000,
+            "defaultBackPressureDataSizeThreshold": "1 GB",
+            "flowFileConcurrency": "UNBOUNDED",
+            "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
+            "componentType": "PROCESS_GROUP",
+            "parameterContextName": "nato_rag",
+            **PG_LAYOUT,
+            **SHOWCASE_PG_NULLS,
+        }
+
+    inner = pg_shell(
+        name="NatoDoctrineRAG",
+        identifier=gid,
+        instance_id=nifi_instance_id(),
+        position={"x": 400.0, "y": 200.0},
+        processors=procs,
+        connections=conns,
+    )
+    root_id = uid()
+    root = pg_shell(
+        name="proj_triton_nato_rag",
+        identifier=root_id,
+        instance_id=nifi_instance_id(),
+        position={"x": 0.0, "y": 0.0},
+        processors=[],
+        connections=[],
+    )
+    root["processGroups"] = [inner]
+    root["comments"] = "Deploy as standalone CDF flow (wrapper + NatoDoctrineRAG PG)."
+    return root
+
+
+def build_single_pg_flow_contents() -> dict:
+    """NiFi 'Download flow definition' on one process group only (processors at root)."""
+    nested = build_flow_contents()
+    inner = nested["processGroups"][0]
+    single = {**inner, "name": "proj_triton_nato_rag"}
+    return single
 
 
 def build_flow() -> dict:
@@ -494,7 +534,7 @@ def build_flow() -> dict:
         },
         "flow": None,
         "bucket": None,
-        "flowContents": flow_contents,
+        "flowContents": {**flow_contents, **SHOWCASE_PG_NULLS},
         "externalControllerServices": {},
         "parameterContexts": load_parameter_context(),
         "flowEncodingVersion": "1.0",
@@ -519,11 +559,14 @@ def main() -> None:
     OUT.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     cdf = build_cdf_catalog_import(payload)
     OUT_CDF.write_text(json.dumps(cdf, separators=(",", ":")), encoding="utf-8")
-    n_proc = len(payload["flowContents"]["processors"])
-    n_conn = len(payload["flowContents"]["connections"])
+    pg_only = build_cdf_catalog_import({**payload, "flowContents": build_single_pg_flow_contents()})
+    OUT_CDF_PG.write_text(json.dumps(pg_only, separators=(",", ":")), encoding="utf-8")
+    inner = payload["flowContents"]["processGroups"][0]
+    n_proc = len(inner["processors"])
+    n_conn = len(inner["connections"])
     print(
-        f"Wrote {OUT.name} and {OUT_CDF.name} "
-        f"({n_proc} processors, {n_conn} connections; CDF import → {OUT_CDF.name})"
+        f"Wrote {OUT.name}, {OUT_CDF.name}, {OUT_CDF_PG.name} "
+        f"({n_proc} processors, {n_conn} connections)"
     )
 
 
