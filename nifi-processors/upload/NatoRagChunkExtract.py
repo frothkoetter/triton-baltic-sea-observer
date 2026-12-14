@@ -77,6 +77,10 @@ class NatoRagChunkExtract(FlowFileTransform):
         OUTPUT_FORMAT,
     ]
 
+    def __init__(self, **kwargs):
+        kwargs.pop("jvm", None)
+        super().__init__(**kwargs)
+
     def transform(self, context, flowfile):
         attrs = dict(flowfile.getAttributes())
         source_id = (
