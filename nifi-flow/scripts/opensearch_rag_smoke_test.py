@@ -3,9 +3,14 @@
 
 Secrets via environment only (never argv). Run from a host that can reach the CSS gateway (VPN/sandbox).
 
+  # PAM / basic (Knox cdp-proxy-api):
   export OPENSEARCH_URL='https://.../triton-css/cdp-proxy-api/opensearch'
   export OPENSEARCH_USER='...'
   export OPENSEARCH_PASSWORD='...'
+
+  # JWT (Knox cdp-proxy-token) — Data Hub → Token Generation:
+  export OPENSEARCH_URL='https://.../triton-css/cdp-proxy-token/opensearch'
+  export OPENSEARCH_JWT_TOKEN='eyJ...'
   # Azure embeddings (3072-dim, matches triton_ttyd_nato_rag_index_openai_3072.json):
   export AZURE_OPENAI_ENDPOINT='https://cemea-demo.openai.azure.com/'
   export AZURE_OPENAI_API_KEY='...'
@@ -37,9 +42,16 @@ SAMPLE_DOCS = [
 ]
 
 
-def _basic_auth_header(user: str, password: str) -> dict[str, str]:
-    token = b64encode(f"{user}:{password}".encode()).decode("ascii")
-    return {"Authorization": f"Basic {token}"}
+def _auth_headers() -> dict[str, str]:
+    jwt = os.environ.get("OPENSEARCH_JWT_TOKEN", "").strip()
+    if jwt:
+        return {"Authorization": f"Bearer {jwt}"}
+    user = os.environ.get("OPENSEARCH_USER", "").strip()
+    password = os.environ.get("OPENSEARCH_PASSWORD", "").strip()
+    if user and password:
+        token = b64encode(f"{user}:{password}".encode()).decode("ascii")
+        return {"Authorization": f"Basic {token}"}
+    raise SystemExit("Set OPENSEARCH_JWT_TOKEN or OPENSEARCH_USER + OPENSEARCH_PASSWORD")
 
 
 def os_request(
@@ -47,14 +59,12 @@ def os_request(
     method: str,
     path: str,
     *,
-    user: str,
-    password: str,
     body: dict | bytes | None = None,
     content_type: str = "application/json",
 ) -> tuple[int, str]:
     base = base.rstrip("/")
     url = f"{base}/{path.lstrip('/')}"
-    headers = _basic_auth_header(user, password)
+    headers = _auth_headers()
     data: bytes | None = None
     if body is not None:
         if isinstance(body, dict):
@@ -134,14 +144,13 @@ def main() -> int:
     args = parser.parse_args()
 
     base = os.environ.get("OPENSEARCH_URL", "").strip()
-    user = os.environ.get("OPENSEARCH_USER", "").strip()
-    password = os.environ.get("OPENSEARCH_PASSWORD", "").strip()
-    if not base or not user or not password:
-        print("Set OPENSEARCH_URL, OPENSEARCH_USER, OPENSEARCH_PASSWORD", file=sys.stderr)
+    if not base:
+        print("Set OPENSEARCH_URL", file=sys.stderr)
         return 2
+    _auth_headers()  # validate creds early
 
     print("1) Cluster ping …")
-    code, body = os_request(base, "GET", "", user=user, password=password)
+    code, body = os_request(base, "GET", "")
     print(f"   GET / → HTTP {code}")
     if code >= 400:
         print(body[:2000])
@@ -149,12 +158,12 @@ def main() -> int:
 
     if args.recreate:
         print(f"2) DELETE {args.index} (ignore 404) …")
-        code, _ = os_request(base, "DELETE", args.index, user=user, password=password)
+        code, _ = os_request(base, "DELETE", args.index)
         print(f"   HTTP {code}")
 
     print(f"3) PUT index {args.index} …")
     code, body = os_request(
-        base, "PUT", args.index, user=user, password=password, body=index_body()
+        base, "PUT", args.index, body=index_body()
     )
     print(f"   HTTP {code}")
     if code not in (200, 201):
@@ -197,8 +206,6 @@ def main() -> int:
         base,
         "POST",
         "_bulk?refresh=true",
-        user=user,
-        password=password,
         body=bulk.encode("utf-8"),
         content_type="application/x-ndjson",
     )
@@ -211,7 +218,7 @@ def main() -> int:
         print(body[:2000])
         return 1
 
-    code, body = os_request(base, "GET", f"{args.index}/_count", user=user, password=password)
+    code, body = os_request(base, "GET", f"{args.index}/_count")
     print(f"6) _count → HTTP {code} {body.strip()}")
 
     query_text = "OPSEC AIS protection"
@@ -227,7 +234,7 @@ def main() -> int:
     }
     print(f"7) k-NN search (query text: {query_text!r}) …")
     code, body = os_request(
-        base, "POST", f"{args.index}/_search", user=user, password=password, body=search
+        base, "POST", f"{args.index}/_search", body=search
     )
     print(f"   HTTP {code}")
     if code >= 400:
