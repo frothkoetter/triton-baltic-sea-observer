@@ -22,7 +22,19 @@ aws s3 cp cdw-analyse/ontology/rag/sources.manifest.json \
 
 Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow-Muster [S3 → OpenSearch](https://docs.cloudera.com/dataflow/cloud/readyflow-overview-s3-opensearch/topics/cdf-readyflow-s3-opensearch.html).
 
-## 3. Process Group (UI)
+## 3. Flow import (empfohlen)
+
+1. CDF / NiFi Registry: **Import** [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json) als eigenständigen Flow **`proj_triton_nato_rag`** (nicht in `proj_triton_showcase` mischen, wenn AIS/LiDAR separat skaliert werden soll).
+2. Parameter-Kontext **`nato_rag`** aus dem Export prüfen; zusätzlich **`proj_triton`** aus [`triton-parameter-groups.json`](./triton-parameter-groups.json) am Environment anlegen (Vererbung im Export).
+3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, Secrets).
+4. Python: **`NatoRagChunkExtract`** + CDF AI-Prozessoren (`PartitionPdf`, `ChunkData`, `EmbedData`, `PutOpenSearchVector`) auf dem Cluster.
+5. Process Group **`NatoDoctrineRAG`**: Prozessoren **einmalig aktivieren**, `TriggerIngest` starten oder CRON `#{nato.rag.ingest.cron}`.
+
+Regenerieren nach Spec-Änderungen: `python3 build_proj_triton_nato_rag_flow.py`.
+
+## 4. Process Group (manueller Nachbau)
+
+Falls kein Import: UI nach [`proj_triton_nato_rag-flow-spec.json`](./proj_triton_nato_rag-flow-spec.json).
 
 ### PDF-Zweig (CDF-Standard)
 
@@ -47,14 +59,20 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
 
 KPI: Relationship **failure** von PutOpenSearchVector überwachen.
 
-## 4. Smoke
+## 5. Smoke
 
 1. Ingest `AAP-06` (Glossar JSON) → OpenSearch `_count` auf Index `triton_ttyd_nato_rag` **> 0**.
 2. In NiFi: **QueryOpenSearchVector** mit Testfrage „OPSEC AIS“ **oder** TTYD `GET /api/agents/ttyd/rag/search?q=OPSEC` mit `TTYD_RAG_OPENSEARCH_URL` (#332).
 
-## 5. flow_create.sh
+## 6. flow_create (Deployment)
 
 ```bash
---parameter-groups "file://.../triton-parameter-groups.json" \
---parameter-groups "file://.../nato-rag-parameter-groups.json"
+cdp df create-deployment \
+  --flow-version-crn "crn:cdp:df:REGION:ACCOUNT:flow:proj_triton_nato_rag/v.1" \
+  --deployment-name "proj_triton_nato_rag" \
+  --parameter-groups "file://.../triton-parameter-groups.json" \
+  --parameter-groups "file://.../nato-rag-parameter-groups.json" \
+  --custom-python-configuration "file://.../triton-custom-python-config.json"
 ```
+
+Siehe auch [`flow_create_nato_rag.sh`](./flow_create_nato_rag.sh) (Platzhalter-CRNs).

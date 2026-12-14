@@ -1,6 +1,6 @@
 {
   "schema": "triton-nifi-flow-spec/1",
-  "purpose": "Designer checklist for NatoDoctrineRAG — not a Registry export. Build in CDF Flow Designer (NiFi 2.x), then export as proj_triton_nato_rag-v1.json.",
+  "purpose": "Designer checklist for NatoDoctrineRAG. Generated export: proj_triton_nato_rag-v1.json (build_proj_triton_nato_rag_flow.py).",
   "parameter_contexts": ["proj_triton", "nato_rag"],
   "process_group": {
     "name": "NatoDoctrineRAG",

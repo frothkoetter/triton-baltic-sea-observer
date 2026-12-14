@@ -46,7 +46,7 @@ flowchart TB
 
 ## 2. Process Group `NatoDoctrineRAG`
 
-Ort: **`proj_triton_showcase`** oder eigener Flow `proj_triton_rag_ingest`. NiFi **2.x** Test Session mit Python-AI-Prozessoren aktivieren.
+Ort: **eigener Flow** [`proj_triton_nato_rag-v1.json`](../../nifi-flow/proj_triton_nato_rag-v1.json) (`NatoDoctrineRAG` PG) — alternativ PG in `proj_triton_showcase`. NiFi **2.x** mit Python-AI-Prozessoren aktivieren.
 
 ### 2.1 Quellen laden
 
@@ -139,6 +139,7 @@ Datei: [`nifi-flow/nato-rag-parameter-groups.json`](../../nifi-flow/nato-rag-par
 - [x] OpenSearch-Index-Vorlage
 - [x] `NatoRagChunkExtract` → `opensearch_jsonl`
 - [x] Designer-Stub [`proj_triton_nato_rag-flow-spec.json`](../../nifi-flow/proj_triton_nato_rag-flow-spec.json)
-- [ ] Flow-Export `proj_triton_nato_rag-v1.json` nach DF-Smoke
+- [x] Flow-Export [`proj_triton_nato_rag-v1.json`](../../nifi-flow/proj_triton_nato_rag-v1.json) (generator: `build_proj_triton_nato_rag_flow.py`)
+- [ ] DF-Smoke nach Import validieren
 - [ ] Index in Semantic Search anlegen (Dimension = EmbedData-Modell)
 - [ ] TTYD: `TTYD_RAG_OPENSEARCH_*` gesetzt (#332)
