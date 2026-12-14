@@ -24,7 +24,9 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
 
 ## 3. Flow import (empfohlen)
 
-1. CDF / NiFi Registry: **Import** [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json) als eigenständigen Flow **`proj_triton_nato_rag`** (nicht in `proj_triton_showcase` mischen, wenn AIS/LiDAR separat skaliert werden soll).
+1. CDF **Catalog → Import Flow Definition**: [`proj_triton_nato_rag_flow_definition.json`](./proj_triton_nato_rag_flow_definition.json) (NiFi-Download-Format).  
+   **Nicht** [`proj_triton_nato_rag-flow-spec.json`](./proj_triton_nato_rag-flow-spec.json) — das ist nur eine Checkliste und löst u. a. *„Flow definition must contain a versioned process group“* aus.  
+   Alternativ Registry-Snapshot: [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json).
 2. Parameter-Kontext **`nato_rag`** aus dem Export prüfen; zusätzlich **`proj_triton`** aus [`triton-parameter-groups.json`](./triton-parameter-groups.json) am Environment anlegen (Vererbung im Export).
 3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, Secrets).
 4. Python: **`NatoRagChunkExtract`** + CDF AI-Prozessoren (`PartitionPdf`, `ChunkData`, `EmbedData`, `PutOpenSearchVector`) auf dem Cluster.

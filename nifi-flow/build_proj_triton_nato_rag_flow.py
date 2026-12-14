@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent
 SPEC = ROOT / "proj_triton_nato_rag-flow-spec.json"
 PARAMS = ROOT / "nato-rag-parameter-groups.json"
 OUT = ROOT / "proj_triton_nato_rag-v1.json"
+OUT_CDF = ROOT / "proj_triton_nato_rag_flow_definition.json"
 
 NIFI_STD = {"group": "org.apache.nifi", "artifact": "nifi-standard-nar", "version": "2.6.0.4.12.0.2-1"}
 NIFI_UPD = {"group": "org.apache.nifi", "artifact": "nifi-update-attribute-nar", "version": "2.6.0.4.12.0.2-1"}
@@ -39,6 +40,11 @@ SCHED = {
 
 def uid() -> str:
     return str(uuid.uuid4())
+
+
+def nifi_instance_id() -> str:
+    """NiFi canvas instance id (required by CDF import / versioned PG validation)."""
+    return f"{uuid.uuid4().hex[:8]}-0199-1000-0000-{uuid.uuid4().hex[:12]}"
 
 
 def processor(
@@ -444,7 +450,7 @@ def build_process_group() -> tuple[dict, str]:
 
     pg = {
         "identifier": gid,
-        "instanceIdentifier": None,
+        "instanceIdentifier": nifi_instance_id(),
         "name": "NatoDoctrineRAG",
         "comments": json.loads(SPEC.read_text())["process_group"]["comments"],
         "position": {"x": 400.0, "y": 200.0},
@@ -489,7 +495,7 @@ def build_flow() -> dict:
         "bucket": None,
         "flowContents": {
             "identifier": root_id,
-            "instanceIdentifier": None,
+            "instanceIdentifier": nifi_instance_id(),
             "name": "proj_triton_nato_rag",
             "comments": "Deploy as standalone CDF flow. Parameter contexts: nato_rag (+ inherited proj_triton).",
             "position": {"x": 0.0, "y": 0.0},
@@ -517,12 +523,29 @@ def build_flow() -> dict:
     }
 
 
+def build_cdf_catalog_import(snapshot: dict) -> dict:
+    """NiFi 'Download flow definition' shape for CDF Catalog → Import Flow Definition."""
+    return {
+        "flowContents": snapshot["flowContents"],
+        "externalControllerServices": snapshot.get("externalControllerServices") or {},
+        "parameterContexts": snapshot.get("parameterContexts") or {},
+        "flowEncodingVersion": snapshot.get("flowEncodingVersion") or "1.0",
+        "parameterProviders": {},
+        "latest": False,
+    }
+
+
 def main() -> None:
     payload = build_flow()
     OUT.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    cdf = build_cdf_catalog_import(payload)
+    OUT_CDF.write_text(json.dumps(cdf, separators=(",", ":")), encoding="utf-8")
     n_proc = len(payload["flowContents"]["processGroups"][0]["processors"])
     n_conn = len(payload["flowContents"]["processGroups"][0]["connections"])
-    print(f"Wrote {OUT} ({OUT.stat().st_size} bytes, {n_proc} processors, {n_conn} connections)")
+    print(
+        f"Wrote {OUT.name} and {OUT_CDF.name} "
+        f"({n_proc} processors, {n_conn} connections; CDF import → {OUT_CDF.name})"
+    )
 
 
 if __name__ == "__main__":
