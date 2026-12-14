@@ -1,6 +1,6 @@
 # Deploy — NiFi `NatoDoctrineRAG` → Cloudera Semantic Search
 
-CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). Primär: **PartitionPdf → ChunkDocument** (NiFi **2.11**; früher ChunkData) **→ EmbedData → PutOpenSearchVector** — siehe [`NATO_RAG_CDF_FLOW.md`](./NATO_RAG_CDF_FLOW.md).
+CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). **Default (ReadyFlow):** **PartitionPdf → ChunkDocument** (oder ChunkData + Jolt) **→ PutOpenSearchVector** mit **Embedding Model = OpenAI Model** — kein separater **EmbedData**-Schritt. Siehe [`NATO_RAG_CDF_FLOW.md`](./NATO_RAG_CDF_FLOW.md).
 
 **Processor-Bundle:** Cloudera-Python-Prozessoren müssen `org.apache.nifi` · `python-extensions` · **`2.11.0.4.13.0.2-1`** (wie Ihr Deployment) tragen — **nicht** `1.1.0` (Ghost „Missing Processor“).
 
@@ -14,7 +14,14 @@ CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). Primär: **PartitionPdf →
 
 ## 1. Index in Semantic Search
 
-Dimension `vector_embedding` muss zu **EmbedData**-Modell passen (Default-Vorlage: 768). Index nur mit **Lucene**-Engine (CSS-Vorgabe).
+`knn_vector.dimension` muss zum **OpenAI**- bzw. **HuggingFace**-Embedding-Modell passen:
+
+| Modus | Index-Vorlage | Parameter |
+|--------|---------------|-----------|
+| **OpenAI** (Default-Build) | [`opensearch/triton_ttyd_nato_rag_index_openai_3072.json`](./opensearch/triton_ttyd_nato_rag_index_openai_3072.json) für `text-embedding-3-large` (3072) | `nato.rag.openai.model`, `nato.rag.openai.api.key` |
+| **Lokal / HF** (`CDF_RAG_EMBEDDING_MODE=embed_data`) | [`opensearch/triton_ttyd_nato_rag_index.json`](./opensearch/triton_ttyd_nato_rag_index.json) (768 für MiniLM) | `nato.rag.embedding.model`, `nato.rag.embedding.huggingface.api.key` |
+
+Index nur mit **Lucene**-Engine (CSS-Vorgabe). **PutOpenSearchVector** legt den Index bei Bedarf an (**Engine** = Lucene im Export).
 
 ## 2. Manifest & PDFs in S3
 
@@ -32,17 +39,16 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
    - [`proj_triton_nato_rag_pg_flow_definition.json`](./proj_triton_nato_rag_pg_flow_definition.json) — identisch (Alias)
    - [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json) — Registry-Snapshot (gleicher Flow-Inhalt + Metadaten)
 
-**Nicht** verschachtelte Root+Kind-PG-Exports verwenden — die lösen auf manchen CDF-Instanzen *„Flow definition must contain a versioned process group“* aus. Logik liegt in PG **`proj_triton_nato_rag`** (15 Prozessoren); in der UI kann danach in eine Unter-PG **`NatoDoctrineRAG`** gruppiert werden.
+**Nicht** verschachtelte Root+Kind-PG-Exports verwenden — die lösen auf manchen CDF-Instanzen *„Flow definition must contain a versioned process group“* aus. Logik liegt in PG **`proj_triton_nato_rag`** (14 Prozessoren im Default-Export); in der UI kann danach in eine Unter-PG **`NatoDoctrineRAG`** gruppiert werden.
 
 Fehler *„must contain a versioned process group“* kommt auch von **falscher Datei** (`flow-spec.json`) oder **Flow Designer**-Import statt Catalog.
 
 **Fallback (garantiert CDF-konform):** Flow in **NiFi / Flow Management** anlegen → PG **Version → Start version control** (NiFi Registry) → **Download flow definition** → diese Datei importieren ([CDF-Doku](https://docs.cloudera.com/dataflow/cloud/develop-flow-definitions/topics/cdf-download-flow-definition.html)).
 2. Beim **Deployment** beide Parameter-Gruppen anhängen: [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) **und** [`triton-parameter-groups.json`](./triton-parameter-groups.json) (`cdp_workload_user`, `CDPEnvironment`, …). Der Import-JSON enthält nur **`nato_rag`** (CDF-kompatibles Format).
-3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, Secrets). **Sensitivity** muss zu NiFi-Properties passen:
-   - **Sensitive:** `nato.rag.opensearch.password`, `nato.rag.embedding.model` (EmbedData *Model Name* auf NiFi 2.11)
-   - **Nicht sensitive:** S3-Prefixe, OpenSearch-Host/Index, Username, Text/Vector-Feldnamen, Cron  
-   Fehler *„Sensitive properties may only reference Sensitive Parameters“* bei **`nato.rag.embedding.model`**: Parameter im Deployment-Kontext **`nato_rag`** auf **Sensitive** setzen (oder Ghost-**EmbedData** durch echten Prozessor aus der Palette ersetzen).
-4. Python: hochgeladenes **`NatoRagChunkExtract.py`** + CDF AI (`PartitionPdf`, `ChunkDocument`, `EmbedData`, `PutOpenSearchVector`) — alle mit gleicher `python-extensions`-NAR-Version wie im Canvas-Picker.
+3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, **OpenAI API Key**, Secrets). **Sensitivity** muss zu NiFi-Properties passen:
+   - **Sensitive:** `nato.rag.opensearch.password`, `nato.rag.openai.api.key`, ggf. `nato.rag.embedding.huggingface.api.key`
+   - **Nicht sensitive:** S3-Prefixe, OpenSearch-Host/Index, `nato.rag.openai.model`, Username, Text/Vector-Feldnamen, Cron  
+4. Python: hochgeladenes **`NatoRagChunkExtract.py`** + CDF AI (`PartitionPdf`, `ChunkDocument`, `PutOpenSearchVector`) — `python-extensions` · **`2.11.0.4.13.0.2-1`** (wie ReadyFlow *S3 to OpenSearch*).
 5. Flow **`proj_triton_nato_rag`**: Prozessoren **einmalig aktivieren**, `TriggerIngest` starten oder CRON `#{nato.rag.ingest.cron}`.
 
 Regenerieren nach Spec-Änderungen: `python3 build_proj_triton_nato_rag_flow.py`.
@@ -57,9 +63,8 @@ Falls kein Import: UI nach [`proj_triton_nato_rag-flow-spec.json`](./proj_triton
 |---|-----------|---------|
 | 1 | ListS3 / FetchS3Object | Quelle PDF |
 | 2 | PartitionPdf | Cloudera AI |
-| 3 | ChunkDocument | Chunk size / overlap (json-lines nach PartitionPdf) |
-| 4 | EmbedData | Gleiches Modell wie TTYD-Query |
-| 5 | PutOpenSearchVector | Host/Index aus Parameter `nato.rag.opensearch.*` |
+| 3 | ChunkDocument | Chunk size / overlap (json-lines `text` + `metadata`) |
+| 4 | PutOpenSearchVector | **OpenAI Model** + `HTTP Host` / Index aus `nato.rag.opensearch.*` |
 
 ### Manifest-Zweig (TRITON)
 
@@ -70,9 +75,20 @@ Falls kein Import: UI nach [`proj_triton_nato_rag-flow-spec.json`](./proj_triton
 | 3 | RouteOnAttribute | PDF vs `repo_path` |
 | 4 | InvokeHTTP / FetchCDPObjectStore | Fetch |
 | 5 | PartitionPdf **oder** NatoRagChunkExtract | JSON → `Output Format: opensearch_jsonl` |
-| 6 | EmbedData → PutOpenSearchVector | wie oben |
+| 6 | PutOpenSearchVector | wie oben |
 
 KPI: Relationship **failure** von PutOpenSearchVector überwachen.
+
+## Azure OpenAI
+
+Der ReadyFlow- und TRITON-**PutOpenSearchVector** (`Embedding Model` = **OpenAI Model**) nutzt in Apache NiFi `create_embedding_service()` nur **OpenAI API Key** und **OpenAI Model** — **keine** Properties für Azure **Base URL**, **API Type** oder **API Version**. Damit zeigt der Stock-Prozessor standardmäßig auf die **öffentliche OpenAI-API**, nicht auf `*.openai.azure.com`.
+
+| Ziel | Empfehlung |
+|------|------------|
+| **OpenAI (Standard)** | `nato.rag.openai.api.key` + `nato.rag.openai.model` in **PutOpenSearchVector** (wie Technical Preview ReadyFlow). |
+| **Azure OpenAI** | Prozessor **EmbedData** mit *Embedding Function* = **OpenAI Model** und den Zusatz-Properties **OpenAI API Base Path**, **OpenAI API Deployment Type** (`azure`), **OpenAI API Version** (siehe `EmbeddingUtils.py` in NiFi Python Extensions) — dann Vektoren per **InvokeHTTP** / eigenem Put oder OpenSearch **ML connector**; **PutOpenSearchVector** allein reindexiert nicht zuverlässig mit vorberechneten Vektoren. Alternativ: Azure **v1**-Endpoint (`https://{resource}.openai.azure.com/openai/v1/`) nur nutzbar, wenn eine zukünftige NiFi-Version **OpenAI API Base** auch auf **PutOpenSearchVector** mappt (derzeit nicht). |
+
+TTYD-Query (`QueryOpenSearchVector` / HTTP k-NN) muss dieselbe Embedding-Quelle und **Dimension** wie der Ingest-Index verwenden.
 
 ## 5. Smoke
 

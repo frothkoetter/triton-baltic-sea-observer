@@ -52,6 +52,19 @@
         "sourceParameterGroupId": null
       },
       {
+        "name": "nato.rag.openai.api.key",
+        "assetReferences": [],
+        "value": "CHANGEME_USE_SECRET",
+        "sourceParameterGroupId": null,
+        "sensitive": true
+      },
+      {
+        "name": "nato.rag.openai.model",
+        "assetReferences": [],
+        "value": "text-embedding-3-large",
+        "sourceParameterGroupId": null
+      },
+      {
         "name": "nato.rag.embedding.url",
         "assetReferences": [],
         "value": "",
@@ -60,7 +73,13 @@
       {
         "name": "nato.rag.embedding.model",
         "assetReferences": [],
-        "value": "multilingual-e5-base",
+        "value": "sentence-transformers/all-MiniLM-L6-v2",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.embedding.huggingface.api.key",
+        "assetReferences": [],
+        "value": "CHANGEME_USE_SECRET",
         "sourceParameterGroupId": null,
         "sensitive": true
       },

@@ -1,0 +1,46 @@
+{
+  "index": "triton_ttyd_nato_rag",
+  "doc": "Use with PutOpenSearchVector + OpenAI Model text-embedding-3-large (dimension 3072). Match nato.rag.openai.model to index knn_vector.dimension.",
+  "settings": {
+    "index": {
+      "knn": true,
+      "number_of_shards": 1,
+      "number_of_replicas": 1
+    }
+  },
+  "mappings": {
+    "properties": {
+      "text": {
+        "type": "text"
+      },
+      "vector_embedding": {
+        "type": "knn_vector",
+        "dimension": 3072,
+        "space_type": "cosinesimil",
+        "method": {
+          "name": "hnsw",
+          "engine": "lucene",
+          "parameters": {
+            "ef_construction": 128,
+            "m": 16
+          }
+        }
+      },
+      "chunk_id": {
+        "type": "keyword"
+      },
+      "source_id": {
+        "type": "keyword"
+      },
+      "page_start": {
+        "type": "integer"
+      },
+      "classification_max": {
+        "type": "keyword"
+      },
+      "region_tags": {
+        "type": "keyword"
+      }
+    }
+  }
+}
