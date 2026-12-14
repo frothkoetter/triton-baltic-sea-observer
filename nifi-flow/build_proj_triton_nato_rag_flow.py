@@ -26,6 +26,10 @@ PUT_CDP = "org.apache.nifi.processors.hadoop.PutCDPObjectStore"
 PY_EXT = {"group": "org.apache.nifi", "artifact": "python-extensions", "version": CDF_NAR_VERSION}
 # CDF 2.11 often ships ChunkDocument, not ChunkData (override: CDF_RAG_CHUNK_PROCESSOR=ChunkData).
 CHUNK_PROCESSOR = __import__("os").environ.get("CDF_RAG_CHUNK_PROCESSOR", "ChunkDocument")
+# ReadyFlow pattern (default): OpenAI embeddings inside PutOpenSearchVector — no EmbedData.
+# Legacy local/HuggingFace: CDF_RAG_EMBEDDING_MODE=embed_data (PutOpenSearchVector Embedding Model = Hugging Face).
+CDF_RAG_EMBEDDING_MODE = __import__("os").environ.get("CDF_RAG_EMBEDDING_MODE", "openai_put_opensearch")
+NIFI_JOLT = {"group": "org.apache.nifi", "artifact": "nifi-jolt-nar", "version": CDF_NAR_VERSION}
 
 SCHED = {
     "schedulingStrategy": "TIMER_DRIVEN",
@@ -166,8 +170,37 @@ NATO_RAG_SENSITIVE_PARAMS = frozenset(
     {
         "nato.rag.opensearch.password",
         "nato.rag.embedding.model",
+        "nato.rag.openai.api.key",
     }
 )
+
+
+def _put_opensearch_vector_properties() -> dict:
+    """Property names match NiFi 2.11 PutOpenSearchVector (ReadyFlow S3 → OpenSearch)."""
+    base = {
+        "HTTP Host": "#{nato.rag.opensearch.host}",
+        "Index Name": "#{nato.rag.opensearch.index}",
+        "Text Field Name": "#{nato.rag.opensearch.text.field}",
+        "Vector Field Name": "#{nato.rag.opensearch.vector.field}",
+        "Username": "#{nato.rag.opensearch.username}",
+        "Password": "#{nato.rag.opensearch.password}",
+        "New Index Strategy": "Custom index mapping",
+        "Engine": "lucene (lucene)",
+        "Lucene Space Type": "Cosine similarity (cosinesimil)",
+    }
+    if CDF_RAG_EMBEDDING_MODE == "embed_data":
+        return {
+            **base,
+            "Embedding Model": "Hugging Face Model",
+            "HuggingFace Model": "#{nato.rag.embedding.model}",
+            "HuggingFace API Key": "#{nato.rag.embedding.huggingface.api.key}",
+        }
+    return {
+        **base,
+        "Embedding Model": "OpenAI Model",
+        "OpenAI Model": "#{nato.rag.openai.model}",
+        "OpenAI API Key": "#{nato.rag.openai.api.key}",
+    }
 
 
 def _parameter_sensitive(name: str, explicit: bool | None) -> bool:
@@ -429,35 +462,59 @@ def build_flow_contents() -> dict:
             comments="Requires NatoRagChunkExtract.py on NiFi extensions path",
         )
     )
-    add(
-        processor(
-            name="EmbedData",
-            type_name="EmbedData",
-            bundle=PY_EXT,
-            x=4000,
-            y=260,
-            group_id=gid,
-            properties={"Model Name": "#{nato.rag.embedding.model}"},
-            comments="Same model dimension as triton_ttyd_nato_rag index (default 768)",
+    put_os_x = 4400
+    chunk_sink = "PutOpenSearchVector"
+    if CHUNK_PROCESSOR == "ChunkData":
+        add(
+            processor(
+                name="SplitChunkJson",
+                type_name="org.apache.nifi.processors.standard.SplitJson",
+                bundle=NIFI_STD,
+                x=3880,
+                y=120,
+                group_id=gid,
+                properties={
+                    "JsonPath Expression": "$",
+                    "Null Value Representation": "empty string",
+                },
+            )
         )
-    )
+        add(
+            processor(
+                name="FormatChunkForOpenSearch",
+                type_name="org.apache.nifi.processors.jolt.JoltTransformJSON",
+                bundle=NIFI_JOLT,
+                x=4140,
+                y=120,
+                group_id=gid,
+                properties={
+                    "JSON Source": "FLOW_FILE",
+                    "Jolt Transform": "jolt-transform-shift",
+                    "Jolt Specification": (
+                        "{\n"
+                        '  "partition_value": "text",\n'
+                        '  "page_content": "text",\n'
+                        '  "partition_id": "metadata.partition_id",\n'
+                        '  "partition_sectionID": "metadata.partition_sectionID"\n'
+                        "}"
+                    ),
+                },
+                comments="ChunkData (ReadyFlow) → PutOpenSearchVector json-lines text+metadata",
+            )
+        )
+        chunk_sink = "FormatChunkForOpenSearch"
+        put_os_x = 4400
+
     add(
         processor(
             name="PutOpenSearchVector",
             type_name="PutOpenSearchVector",
             bundle=PY_EXT,
-            x=4400,
+            x=put_os_x,
             y=260,
             group_id=gid,
-            properties={
-                "OpenSearch Host": "#{nato.rag.opensearch.host}",
-                "Index Name": "#{nato.rag.opensearch.index}",
-                "Text Field": "#{nato.rag.opensearch.text.field}",
-                "Vector Field": "#{nato.rag.opensearch.vector.field}",
-                "Username": "#{nato.rag.opensearch.username}",
-                "Password": "#{nato.rag.opensearch.password}",
-            },
-            comments="Monitor failure relationship (KPI)",
+            properties=_put_opensearch_vector_properties(),
+            comments="ReadyFlow: OpenAI embeddings in-processor (default); monitor failure (KPI)",
         )
     )
 
@@ -475,11 +532,20 @@ def build_flow_contents() -> dict:
         ("FetchPdf", "PartitionPdf", ["Response"]),
         ("FetchStagedPdf", "PartitionPdf", ["success"]),
         ("PartitionPdf", CHUNK_PROCESSOR, ["success"]),
-        (CHUNK_PROCESSOR, "EmbedData", ["success"]),
+        (CHUNK_PROCESSOR, chunk_sink, ["success"]),
         ("FetchRepoFile", "NatoRagChunkExtract", ["success"]),
-        ("NatoRagChunkExtract", "EmbedData", ["success"]),
-        ("EmbedData", "PutOpenSearchVector", ["success"]),
+        ("NatoRagChunkExtract", "PutOpenSearchVector", ["success"]),
     ]
+    if CHUNK_PROCESSOR == "ChunkData":
+        pairs.extend(
+            [
+                ("SplitChunkJson", "FormatChunkForOpenSearch", ["split"]),
+                ("FormatChunkForOpenSearch", "PutOpenSearchVector", ["success"]),
+            ]
+        )
+        # Replace direct CHUNK_PROCESSOR → chunk_sink with split chain
+        pairs = [p for p in pairs if p != (CHUNK_PROCESSOR, chunk_sink, ["success"])]
+        pairs.append((CHUNK_PROCESSOR, "SplitChunkJson", ["success"]))
     for src, dst, rels in pairs:
         conns.append(
             connection(

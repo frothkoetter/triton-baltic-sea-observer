@@ -97,22 +97,19 @@
       "properties_hint": { "Output Format": "opensearch_jsonl" }
     },
     {
-      "id": "embed",
-      "name": "EmbedData",
-      "type": "EmbedData",
-      "bundle": "python-extensions (Cloudera AI)",
-      "notes": "Same model as TTYD query (TTYD_RAG_EMBEDDING_URL / EmbedData config)."
-    },
-    {
       "id": "put_os",
       "name": "PutOpenSearchVector",
       "type": "PutOpenSearchVector",
       "bundle": "python-extensions (Cloudera AI)",
+      "notes": "ReadyFlow S3→OpenSearch: Embedding Model = OpenAI Model (default build). Legacy: CDF_RAG_EMBEDDING_MODE=embed_data (Hugging Face in PutOpenSearchVector).",
       "properties_hint": {
-        "host": "{#nato.rag.opensearch.host}",
-        "index": "{#nato.rag.opensearch.index}",
-        "text_field": "{#nato.rag.opensearch.text.field}",
-        "vector_field": "{#nato.rag.opensearch.vector.field}"
+        "HTTP Host": "#{nato.rag.opensearch.host}",
+        "Index Name": "#{nato.rag.opensearch.index}",
+        "Embedding Model": "OpenAI Model",
+        "OpenAI Model": "#{nato.rag.openai.model}",
+        "OpenAI API Key": "#{nato.rag.openai.api.key}",
+        "Text Field Name": "#{nato.rag.opensearch.text.field}",
+        "Vector Field Name": "#{nato.rag.opensearch.vector.field}"
       },
       "kpi": "failure relationship → alert (ReadyFlow pattern)"
     },
@@ -134,11 +131,13 @@
     ["FetchStagedPdf", "PartitionPdf"],
     ["FetchRepoFile", "NatoRagChunkExtract"],
     ["PartitionPdf", "ChunkDocument"],
-    ["ChunkDocument", "EmbedData"],
-    ["NatoRagChunkExtract", "EmbedData"],
-    ["EmbedData", "PutOpenSearchVector"]
+    ["ChunkDocument", "PutOpenSearchVector"],
+    ["NatoRagChunkExtract", "PutOpenSearchVector"]
   ],
-  "opensearch_index_template": "opensearch/triton_ttyd_nato_rag_index.json",
+  "opensearch_index_templates": {
+    "openai_text_embedding_3_large": "opensearch/triton_ttyd_nato_rag_index_openai_3072.json",
+    "local_hf_embed_data_mode": "opensearch/triton_ttyd_nato_rag_index.json"
+  },
   "related_docs": [
     "NATO_RAG_CDF_FLOW.md",
     "NATO_RAG_DEPLOY.md",

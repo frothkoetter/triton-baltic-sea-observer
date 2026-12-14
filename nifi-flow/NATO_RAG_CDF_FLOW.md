@@ -1,6 +1,6 @@
 # NATO RAG — Cloudera Data Flow (NiFi 2) gemäß CDF-Dokumentation
 
-TRITON ingest für TTYD-Doktrin: **Partition → Chunk → Embed → PutOpenSearchVector** in **Cloudera Semantic Search** (OpenSearch-basiert, „Context Search“ im CDP-Portfolio).
+TRITON ingest für TTYD-Doktrin: **Partition → Chunk → PutOpenSearchVector** (Embeddings **in** PutOpenSearchVector, ReadyFlow *OpenAI Model*) in **Cloudera Semantic Search** (OpenSearch-basiert, „Context Search“ im CDP-Portfolio).
 
 ## Offizielle Referenzen
 
@@ -25,17 +25,15 @@ Für Tier-A-PDFs nach `PutCDPObjectStore` / Manifest-Fetch:
 ```text
 ListS3 / FetchS3Object
   → PartitionPdf
-  → ChunkData
-  → EmbedData          (lokales Modell oder konfiguriertes HuggingFace-Modell)
-  → PutOpenSearchVector
+  → ChunkData → [SplitJson + Jolt] (text + metadata)
+  → PutOpenSearchVector  (Embedding Model: OpenAI Model — wie ReadyFlow)
 ```
 
 | Processor | Rolle |
 |-----------|--------|
 | **PartitionPdf** | PDF in partitionierte Text-Blöcke (Bilder ignoriert, wie ReadyFlow) |
-| **ChunkData** | Chunk-Größe / Overlap laut Property (ersetzt manuelles Split) |
-| **EmbedData** | Erzeugt Float-Vektoren für JSON-Felder oder ganzen FlowFile-Body |
-| **PutOpenSearchVector** | Schreibt JSON Lines `{ "text", "metadata" }` nach OpenSearch |
+| **ChunkData** / **ChunkDocument** | Chunk-Größe; Ausgabe json-lines `{ "text", "metadata" }` (ChunkDocument direkt kompatibel) |
+| **PutOpenSearchVector** | OpenAI- oder HuggingFace-Embedding + Schreiben nach OpenSearch (`HTTP Host`, `Text Field Name`, `Vector Field Name`) |
 
 Parameter aus ReadyFlow übernehmen: `OpenSearch Host URL`, `OpenSearch Index`, `OpenSearch Document Text Field` (= `text`), `OpenSearch Document Vector Field` (= `vector_embedding`), Workload-User / CDPEnvironment.
 
@@ -49,8 +47,6 @@ GetCDPObjectStore (manifest)
   → RouteOnAttribute (pdf | repo)
   → [PDF] InvokeHTTP → PutCDPObjectStore (raw) → PartitionPdf → ChunkData
   → [JSON/txt] NatoRagChunkExtract (Output Format: opensearch_jsonl)
-  → MergeContent (optional)
-  → EmbedData
   → PutOpenSearchVector
 ```
 
@@ -72,7 +68,7 @@ TTYD nutzt zur Laufzeit normalerweise **HTTP k-NN** gegen Semantic Search (siehe
 
 - **OpenSearch-kompatible APIs** (Index, `_search`, k-NN); CDP-Service = strategische Vektor-/Hybrid-Suche („Context Search“).
 - **ANN-Index:** nur **Lucene / HNSW** — **kein Faiss** (CSS User Guide).
-- Index-Vorlage im Repo: [`opensearch/triton_ttyd_nato_rag_index.json`](./opensearch/triton_ttyd_nato_rag_index.json) (`knn_vector` Dimension an EmbedData-Modell anpassen, Default **768**).
+- Index-Vorlagen: OpenAI **3072** [`opensearch/triton_ttyd_nato_rag_index_openai_3072.json`](./opensearch/triton_ttyd_nato_rag_index_openai_3072.json); HF/lokal **768** [`opensearch/triton_ttyd_nato_rag_index.json`](./opensearch/triton_ttyd_nato_rag_index.json).
 
 ### Abgleich ReadyFlow ↔ TRITON
 
@@ -81,7 +77,8 @@ TTYD nutzt zur Laufzeit normalerweise **HTTP k-NN** gegen Semantic Search (siehe
 | Source S3 Bucket / Path | `nato.rag.raw.s3.prefix` + Manifest `repo_path` |
 | OpenSearch Host URL | `nato.rag.opensearch.host` |
 | OpenSearch Index | `nato.rag.opensearch.index` |
-| OpenAI API Key / Model | optional; Showcase: **EmbedData** lokal oder `nato.rag.embedding.*` für InvokeHTTP |
+| OpenAI API Key / Model | `nato.rag.openai.api.key` / `nato.rag.openai.model` → **PutOpenSearchVector** |
+| OpenSearch Document Text/Vector Field | `nato.rag.opensearch.text.field` / `vector.field` (= ReadyFlow Text/Vector Field Name) |
 
 ---
 
