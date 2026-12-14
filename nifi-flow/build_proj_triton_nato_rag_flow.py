@@ -161,6 +161,23 @@ def connection(
     }
 
 
+# NiFi 2.11 EmbedData marks "Model Name" sensitive — parameter must match (CDF assign PG error).
+NATO_RAG_SENSITIVE_PARAMS = frozenset(
+    {
+        "nato.rag.opensearch.password",
+        "nato.rag.embedding.model",
+    }
+)
+
+
+def _parameter_sensitive(name: str, explicit: bool | None) -> bool:
+    if explicit is not None:
+        return explicit
+    if name in NATO_RAG_SENSITIVE_PARAMS or "password" in name:
+        return True
+    return False
+
+
 def load_parameter_context() -> dict:
     """CDF catalog format: parameterContexts keyed by context *name* (see Triton_Data_Simulator_V2)."""
     groups = json.loads(PARAMS.read_text(encoding="utf-8"))
@@ -170,7 +187,7 @@ def load_parameter_context() -> dict:
         entry: dict = {
             "name": p["name"],
             "description": "",
-            "sensitive": "password" in p["name"],
+            "sensitive": _parameter_sensitive(p["name"], p.get("sensitive")),
             "provided": False,
         }
         if p.get("value") not in (None, ""):
