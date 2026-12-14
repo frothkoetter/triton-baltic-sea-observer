@@ -14,9 +14,13 @@ OUT = ROOT / "proj_triton_nato_rag-v1.json"
 OUT_CDF = ROOT / "proj_triton_nato_rag_flow_definition.json"
 OUT_CDF_PG = ROOT / "proj_triton_nato_rag_pg_flow_definition.json"
 
-NIFI_STD = {"group": "org.apache.nifi", "artifact": "nifi-standard-nar", "version": "2.6.0.4.12.0.2-1"}
-NIFI_UPD = {"group": "org.apache.nifi", "artifact": "nifi-update-attribute-nar", "version": "2.6.0.4.12.0.2-1"}
-CDF_OS = {"group": "com.cloudera", "artifact": "nifi-cdf-objectstore-nar", "version": "2.6.0.4.12.0.2-1"}
+# Match CDF deployment NiFi (e.g. 2.11.0.4.13 from diagnostics); override via CDF_NIFI_NAR_VERSION.
+CDF_NAR_VERSION = __import__("os").environ.get("CDF_NIFI_NAR_VERSION", "2.11.0.4.13.0.2-1")
+NIFI_STD = {"group": "org.apache.nifi", "artifact": "nifi-standard-nar", "version": CDF_NAR_VERSION}
+NIFI_UPD = {"group": "org.apache.nifi", "artifact": "nifi-update-attribute-nar", "version": CDF_NAR_VERSION}
+CDF_OS = {"group": "com.cloudera", "artifact": "nifi-cdf-objectstore-nar", "version": CDF_NAR_VERSION}
+FETCH_CDP = "org.apache.nifi.processors.hadoop.FetchCDPObjectStore"
+PUT_CDP = "org.apache.nifi.processors.hadoop.PutCDPObjectStore"
 PY_EXT = {"group": "org.apache.nifi", "artifact": "python-extensions", "version": "1.1.0"}
 
 SCHED = {
@@ -209,17 +213,17 @@ def build_flow_contents() -> dict:
     )
     add(
         processor(
-            name="GetManifest",
-            type_name="org.apache.nifi.processors.hadoop.GetCDPObjectStore",
+            name="FetchManifest",
+            type_name=FETCH_CDP,
             bundle=CDF_OS,
             x=400,
             y=200,
             group_id=gid,
             properties={
                 "cdp-storage-location": "#{nato.rag.manifest.s3.prefix}",
-                "Object Key": "sources.manifest.json",
+                "filename": "sources.manifest.json",
             },
-            comments="Upload manifest from cdw-analyse/ontology/rag/sources.manifest.json",
+            comments="FetchCDPObjectStore — manifest (NiFi 2.11; replaces deprecated GetCDPObjectStore)",
         )
     )
     add(
@@ -272,6 +276,7 @@ def build_flow_contents() -> dict:
                 "rag.source_id": "${source_id}",
                 "rag.fetch.url": "${fetch.url}",
                 "rag.tier": "${tier}",
+                "filename": "${source_id}.pdf",
             },
         )
     )
@@ -316,7 +321,7 @@ def build_flow_contents() -> dict:
     add(
         processor(
             name="ArchiveRawPdf",
-            type_name="org.apache.nifi.processors.hadoop.PutCDPObjectStore",
+            type_name=PUT_CDP,
             bundle=CDF_OS,
             x=2800,
             y=-80,
@@ -326,7 +331,6 @@ def build_flow_contents() -> dict:
                 "writing-strategy": "simpleWrite",
                 "Directory": "${rag.source_id}",
                 "Conflict Resolution Strategy": "replace",
-                "Filename": "${rag.source_id}.pdf",
             },
             comments="Optional provenance archive; terminate after put",
             auto_terminated=["success", "failure"],
@@ -334,29 +338,29 @@ def build_flow_contents() -> dict:
     )
     add(
         processor(
-            name="GetStagedPdf",
-            type_name="org.apache.nifi.processors.hadoop.GetCDPObjectStore",
+            name="FetchStagedPdf",
+            type_name=FETCH_CDP,
             bundle=CDF_OS,
             x=2400,
             y=200,
             group_id=gid,
             properties={
                 "cdp-storage-location": "#{nato.rag.raw.s3.prefix}",
-                "Object Key": "${fetch.s3_object_key}",
+                "filename": "${fetch.s3_object_key}",
             },
         )
     )
     add(
         processor(
-            name="GetRepoFile",
-            type_name="org.apache.nifi.processors.hadoop.GetCDPObjectStore",
+            name="FetchRepoFile",
+            type_name=FETCH_CDP,
             bundle=CDF_OS,
             x=2400,
             y=400,
             group_id=gid,
             properties={
                 "cdp-storage-location": "#{nato.rag.manifest.s3.prefix}",
-                "Object Key": "${fetch.repo_path}",
+                "filename": "${fetch.repo_path}",
             },
         )
     )
@@ -429,20 +433,20 @@ def build_flow_contents() -> dict:
 
     conns = []
     pairs = [
-        ("TriggerIngest", "GetManifest", ["success"]),
-        ("GetManifest", "SplitSources", ["success"]),
+        ("TriggerIngest", "FetchManifest", ["success"]),
+        ("FetchManifest", "SplitSources", ["success"]),
         ("SplitSources", "ExtractManifestFields", ["split"]),
         ("ExtractManifestFields", "SetRagAttributes", ["matched"]),
         ("SetRagAttributes", "RoutePdfOrRepo", ["success"]),
         ("RoutePdfOrRepo", "FetchPdf", ["pdf_url"]),
-        ("RoutePdfOrRepo", "GetStagedPdf", ["s3_staged"]),
-        ("RoutePdfOrRepo", "GetRepoFile", ["repo"]),
+        ("RoutePdfOrRepo", "FetchStagedPdf", ["s3_staged"]),
+        ("RoutePdfOrRepo", "FetchRepoFile", ["repo"]),
         ("FetchPdf", "ArchiveRawPdf", ["Response"]),
         ("FetchPdf", "PartitionPdf", ["Response"]),
-        ("GetStagedPdf", "PartitionPdf", ["success"]),
+        ("FetchStagedPdf", "PartitionPdf", ["success"]),
         ("PartitionPdf", "ChunkData", ["success"]),
         ("ChunkData", "EmbedData", ["success"]),
-        ("GetRepoFile", "NatoRagChunkExtract", ["success"]),
+        ("FetchRepoFile", "NatoRagChunkExtract", ["success"]),
         ("NatoRagChunkExtract", "EmbedData", ["success"]),
         ("EmbedData", "PutOpenSearchVector", ["success"]),
     ]
