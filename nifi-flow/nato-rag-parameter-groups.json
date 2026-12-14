@@ -36,7 +36,8 @@
         "name": "nato.rag.opensearch.password",
         "assetReferences": [],
         "value": "CHANGEME_USE_SECRET",
-        "sourceParameterGroupId": null
+        "sourceParameterGroupId": null,
+        "sensitive": true
       },
       {
         "name": "nato.rag.opensearch.text.field",
@@ -60,7 +61,8 @@
         "name": "nato.rag.embedding.model",
         "assetReferences": [],
         "value": "multilingual-e5-base",
-        "sourceParameterGroupId": null
+        "sourceParameterGroupId": null,
+        "sensitive": true
       },
       {
         "name": "nato.rag.ingest.cron",
