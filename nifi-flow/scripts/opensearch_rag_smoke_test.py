@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Smoke test: create Lucene k-NN index, index sample vectors, run k-NN search on CSS/OpenSearch.
+
+Secrets via environment only (never argv). Run from a host that can reach the CSS gateway (VPN/sandbox).
+
+  export OPENSEARCH_URL='https://.../triton-css/cdp-proxy-api/opensearch'
+  export OPENSEARCH_USER='...'
+  export OPENSEARCH_PASSWORD='...'
+  # Azure embeddings (3072-dim, matches triton_ttyd_nato_rag_index_openai_3072.json):
+  export AZURE_OPENAI_ENDPOINT='https://cemea-demo.openai.azure.com/'
+  export AZURE_OPENAI_API_KEY='...'
+  export AZURE_OPENAI_DEPLOYMENT='cemea-hol-text-embedding-3-large'
+  export AZURE_OPENAI_API_VERSION='2024-02-01'
+
+  python3 opensearch_rag_smoke_test.py
+
+  # Plumber-only (no Azure): use random unit vectors
+  python3 opensearch_rag_smoke_test.py --random-vectors
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from base64 import b64encode
+
+
+DIM = 3072
+DEFAULT_INDEX = "triton_ttyd_nato_rag_smoke"
+SAMPLE_DOCS = [
+    ("smoke-1", "OPSEC requires protecting AIS track data from adversary collection."),
+    ("smoke-2", "NATO maritime standardization supports allied interoperability in the Baltic."),
+    ("smoke-3", "Weather routing and sea state affect SAR and constabulary operations."),
+]
+
+
+def _basic_auth_header(user: str, password: str) -> dict[str, str]:
+    token = b64encode(f"{user}:{password}".encode()).decode("ascii")
+    return {"Authorization": f"Basic {token}"}
+
+
+def os_request(
+    base: str,
+    method: str,
+    path: str,
+    *,
+    user: str,
+    password: str,
+    body: dict | bytes | None = None,
+    content_type: str = "application/json",
+) -> tuple[int, str]:
+    base = base.rstrip("/")
+    url = f"{base}/{path.lstrip('/')}"
+    headers = _basic_auth_header(user, password)
+    data: bytes | None = None
+    if body is not None:
+        if isinstance(body, dict):
+            data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = content_type
+        else:
+            data = body
+            headers["Content-Type"] = content_type
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return resp.status, resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", errors="replace")
+    except urllib.error.URLError as e:
+        raise SystemExit(f"OpenSearch request failed: {e}") from e
+
+
+def index_body() -> dict:
+    return {
+        "settings": {"index": {"knn": True, "number_of_shards": 1, "number_of_replicas": 0}},
+        "mappings": {
+            "properties": {
+                "text": {"type": "text"},
+                "vector_embedding": {
+                    "type": "knn_vector",
+                    "dimension": DIM,
+                    "space_type": "cosinesimil",
+                    "method": {
+                        "name": "hnsw",
+                        "engine": "lucene",
+                        "parameters": {"ef_construction": 128, "m": 16},
+                    },
+                },
+                "chunk_id": {"type": "keyword"},
+                "source_id": {"type": "keyword"},
+            }
+        },
+    }
+
+
+def azure_embeddings(texts: list[str]) -> list[list[float]]:
+    from openai import AzureOpenAI
+
+    client = AzureOpenAI(
+        api_version=os.environ["AZURE_OPENAI_API_VERSION"],
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+        api_key=os.environ["AZURE_OPENAI_API_KEY"],
+    )
+    deployment = os.environ["AZURE_OPENAI_DEPLOYMENT"]
+    out: list[list[float]] = []
+    for t in texts:
+        resp = client.embeddings.create(input=[t], model=deployment)
+        vec = resp.data[0].embedding
+        if len(vec) != DIM:
+            raise SystemExit(f"Expected dim {DIM}, got {len(vec)}")
+        out.append(vec)
+    return out
+
+
+def random_unit_vectors(n: int) -> list[list[float]]:
+    import random
+
+    vecs: list[list[float]] = []
+    for _ in range(n):
+        v = [random.random() for _ in range(DIM)]
+        norm = sum(x * x for x in v) ** 0.5 or 1.0
+        vecs.append([x / norm for x in v])
+    return vecs
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="CSS/OpenSearch RAG ingest + k-NN smoke test")
+    parser.add_argument("--index", default=os.environ.get("OPENSEARCH_INDEX", DEFAULT_INDEX))
+    parser.add_argument("--recreate", action="store_true", help="Delete index if it exists")
+    parser.add_argument("--random-vectors", action="store_true", help="Skip Azure; index random vectors")
+    args = parser.parse_args()
+
+    base = os.environ.get("OPENSEARCH_URL", "").strip()
+    user = os.environ.get("OPENSEARCH_USER", "").strip()
+    password = os.environ.get("OPENSEARCH_PASSWORD", "").strip()
+    if not base or not user or not password:
+        print("Set OPENSEARCH_URL, OPENSEARCH_USER, OPENSEARCH_PASSWORD", file=sys.stderr)
+        return 2
+
+    print("1) Cluster ping …")
+    code, body = os_request(base, "GET", "", user=user, password=password)
+    print(f"   GET / → HTTP {code}")
+    if code >= 400:
+        print(body[:2000])
+        return 1
+
+    if args.recreate:
+        print(f"2) DELETE {args.index} (ignore 404) …")
+        code, _ = os_request(base, "DELETE", args.index, user=user, password=password)
+        print(f"   HTTP {code}")
+
+    print(f"3) PUT index {args.index} …")
+    code, body = os_request(
+        base, "PUT", args.index, user=user, password=password, body=index_body()
+    )
+    print(f"   HTTP {code}")
+    if code not in (200, 201):
+        print(body[:2000])
+        return 1
+
+    texts = [t for _, t in SAMPLE_DOCS]
+    if args.random_vectors:
+        print("4) Using random unit vectors (no Azure)")
+        vectors = random_unit_vectors(len(texts))
+    else:
+        for k in (
+            "AZURE_OPENAI_ENDPOINT",
+            "AZURE_OPENAI_API_KEY",
+            "AZURE_OPENAI_DEPLOYMENT",
+            "AZURE_OPENAI_API_VERSION",
+        ):
+            if not os.environ.get(k):
+                print(f"Missing {k} (or pass --random-vectors)", file=sys.stderr)
+                return 2
+        print("4) Azure embeddings …")
+        vectors = azure_embeddings(texts)
+        print(f"   {len(vectors)} vectors, dim={len(vectors[0])}")
+
+    lines: list[str] = []
+    for (doc_id, text), vec in zip(SAMPLE_DOCS, vectors, strict=True):
+        action = {"index": {"_index": args.index, "_id": doc_id}}
+        doc = {
+            "text": text,
+            "vector_embedding": vec,
+            "chunk_id": doc_id,
+            "source_id": "smoke",
+        }
+        lines.append(json.dumps(action))
+        lines.append(json.dumps(doc))
+    bulk = "\n".join(lines) + "\n"
+
+    print("5) Bulk index …")
+    code, body = os_request(
+        base,
+        "POST",
+        "_bulk?refresh=true",
+        user=user,
+        password=password,
+        body=bulk.encode("utf-8"),
+        content_type="application/x-ndjson",
+    )
+    print(f"   HTTP {code}")
+    if code >= 400:
+        print(body[:2000])
+        return 1
+    if '"errors":true' in body.replace(" ", ""):
+        print("   bulk reported errors:")
+        print(body[:2000])
+        return 1
+
+    code, body = os_request(base, "GET", f"{args.index}/_count", user=user, password=password)
+    print(f"6) _count → HTTP {code} {body.strip()}")
+
+    query_text = "OPSEC AIS protection"
+    if args.random_vectors:
+        qvec = random_unit_vectors(1)[0]
+    else:
+        qvec = azure_embeddings([query_text])[0]
+
+    search = {
+        "size": 3,
+        "query": {"knn": {"vector_embedding": {"vector": qvec, "k": 3}}},
+        "_source": ["text", "chunk_id", "source_id"],
+    }
+    print(f"7) k-NN search (query text: {query_text!r}) …")
+    code, body = os_request(
+        base, "POST", f"{args.index}/_search", user=user, password=password, body=search
+    )
+    print(f"   HTTP {code}")
+    if code >= 400:
+        print(body[:2000])
+        return 1
+    parsed = json.loads(body)
+    hits = parsed.get("hits", {}).get("hits", [])
+    for i, h in enumerate(hits, 1):
+        src = h.get("_source", {})
+        print(f"   hit {i}: score={h.get('_score')} id={h.get('_id')} text={src.get('text', '')[:80]}…")
+    print("Smoke test OK.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

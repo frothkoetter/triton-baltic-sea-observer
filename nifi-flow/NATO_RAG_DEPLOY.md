@@ -92,6 +92,26 @@ TTYD-Query (`QueryOpenSearchVector` / HTTP k-NN) muss dieselbe Embedding-Quelle 
 
 ## 5. Smoke
 
+### OpenSearch / CSS (vor NiFi)
+
+Vom **VPN / Netz mit Zugang** zum CSS-Gateway (Cloud Agents erreichen die Sandbox-Gateway-IP oft nicht — TLS-Handshake-Timeout):
+
+```bash
+cd nifi-flow/scripts
+export OPENSEARCH_URL='https://…/triton-css/cdp-proxy-api/opensearch'
+export OPENSEARCH_USER='…'
+export OPENSEARCH_PASSWORD='…'
+export AZURE_OPENAI_ENDPOINT='https://cemea-demo.openai.azure.com/'
+export AZURE_OPENAI_API_KEY='…'
+export AZURE_OPENAI_DEPLOYMENT='cemea-hol-text-embedding-3-large'
+export AZURE_OPENAI_API_VERSION='2024-02-01'
+python3 opensearch_rag_smoke_test.py --recreate
+```
+
+Nur Index/k-NN ohne Azure: `python3 opensearch_rag_smoke_test.py --random-vectors --recreate`. Default-Index: `triton_ttyd_nato_rag_smoke`.
+
+### Nach Ingest
+
 1. Ingest `AAP-06` (Glossar JSON) → OpenSearch `_count` auf Index `triton_ttyd_nato_rag` **> 0**.
 2. In NiFi: **QueryOpenSearchVector** mit Testfrage „OPSEC AIS“ **oder** TTYD `GET /api/agents/ttyd/rag/search?q=OPSEC` mit `TTYD_RAG_OPENSEARCH_URL` (#332).
 
