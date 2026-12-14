@@ -21,7 +21,11 @@ NIFI_UPD = {"group": "org.apache.nifi", "artifact": "nifi-update-attribute-nar",
 CDF_OS = {"group": "com.cloudera", "artifact": "nifi-cdf-objectstore-nar", "version": CDF_NAR_VERSION}
 FETCH_CDP = "org.apache.nifi.processors.hadoop.FetchCDPObjectStore"
 PUT_CDP = "org.apache.nifi.processors.hadoop.PutCDPObjectStore"
-PY_EXT = {"group": "org.apache.nifi", "artifact": "python-extensions", "version": "1.1.0"}
+# NiFi 2.11 CDF: built-in Python processors use the same NAR line as standard bundles
+# (not python-extensions 1.1.0 — that ghosts PartitionPdf/EmbedData/PutOpenSearchVector).
+PY_EXT = {"group": "org.apache.nifi", "artifact": "python-extensions", "version": CDF_NAR_VERSION}
+# CDF 2.11 often ships ChunkDocument, not ChunkData (override: CDF_RAG_CHUNK_PROCESSOR=ChunkData).
+CHUNK_PROCESSOR = __import__("os").environ.get("CDF_RAG_CHUNK_PROCESSOR", "ChunkDocument")
 
 SCHED = {
     "schedulingStrategy": "TIMER_DRIVEN",
@@ -376,15 +380,24 @@ def build_flow_contents() -> dict:
             comments="CDF AI — configure PDF partition strategy in UI",
         )
     )
+    chunk_props: dict = {}
+    if CHUNK_PROCESSOR == "ChunkDocument":
+        chunk_props = {
+            "Chunking Strategy": "Recursively Split by Character",
+            "Separator": "\\n\\n,\\n, ,",
+            "Chunk Size": "1000",
+            "Chunk Overlap": "200",
+        }
     add(
         processor(
-            name="ChunkData",
-            type_name="ChunkData",
+            name=CHUNK_PROCESSOR,
+            type_name=CHUNK_PROCESSOR,
             bundle=PY_EXT,
             x=3600,
             y=120,
             group_id=gid,
-            properties={},
+            properties=chunk_props,
+            comments="CDF 2.11: ChunkDocument (json-lines text+metadata); set CDF_RAG_CHUNK_PROCESSOR=ChunkData on older clusters",
         )
     )
     add(
@@ -444,8 +457,8 @@ def build_flow_contents() -> dict:
         ("FetchPdf", "ArchiveRawPdf", ["Response"]),
         ("FetchPdf", "PartitionPdf", ["Response"]),
         ("FetchStagedPdf", "PartitionPdf", ["success"]),
-        ("PartitionPdf", "ChunkData", ["success"]),
-        ("ChunkData", "EmbedData", ["success"]),
+        ("PartitionPdf", CHUNK_PROCESSOR, ["success"]),
+        (CHUNK_PROCESSOR, "EmbedData", ["success"]),
         ("FetchRepoFile", "NatoRagChunkExtract", ["success"]),
         ("NatoRagChunkExtract", "EmbedData", ["success"]),
         ("EmbedData", "PutOpenSearchVector", ["success"]),

@@ -1,6 +1,8 @@
 # Deploy — NiFi `NatoDoctrineRAG` → Cloudera Semantic Search
 
-CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). Primär: **PartitionPdf / ChunkData / EmbedData / PutOpenSearchVector** — siehe [`NATO_RAG_CDF_FLOW.md`](./NATO_RAG_CDF_FLOW.md).
+CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). Primär: **PartitionPdf → ChunkDocument** (NiFi **2.11**; früher ChunkData) **→ EmbedData → PutOpenSearchVector** — siehe [`NATO_RAG_CDF_FLOW.md`](./NATO_RAG_CDF_FLOW.md).
+
+**Processor-Bundle:** Cloudera-Python-Prozessoren müssen `org.apache.nifi` · `python-extensions` · **`2.11.0.4.13.0.2-1`** (wie Ihr Deployment) tragen — **nicht** `1.1.0` (Ghost „Missing Processor“).
 
 ## Voraussetzungen
 
@@ -37,7 +39,7 @@ Fehler *„must contain a versioned process group“* kommt auch von **falscher 
 **Fallback (garantiert CDF-konform):** Flow in **NiFi / Flow Management** anlegen → PG **Version → Start version control** (NiFi Registry) → **Download flow definition** → diese Datei importieren ([CDF-Doku](https://docs.cloudera.com/dataflow/cloud/develop-flow-definitions/topics/cdf-download-flow-definition.html)).
 2. Beim **Deployment** beide Parameter-Gruppen anhängen: [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) **und** [`triton-parameter-groups.json`](./triton-parameter-groups.json) (`cdp_workload_user`, `CDPEnvironment`, …). Der Import-JSON enthält nur **`nato_rag`** (CDF-kompatibles Format).
 3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, Secrets).
-4. Python: **`NatoRagChunkExtract`** + CDF AI-Prozessoren (`PartitionPdf`, `ChunkData`, `EmbedData`, `PutOpenSearchVector`) auf dem Cluster.
+4. Python: hochgeladenes **`NatoRagChunkExtract.py`** + CDF AI (`PartitionPdf`, `ChunkDocument`, `EmbedData`, `PutOpenSearchVector`) — alle mit gleicher `python-extensions`-NAR-Version wie im Canvas-Picker.
 5. Flow **`proj_triton_nato_rag`**: Prozessoren **einmalig aktivieren**, `TriggerIngest` starten oder CRON `#{nato.rag.ingest.cron}`.
 
 Regenerieren nach Spec-Änderungen: `python3 build_proj_triton_nato_rag_flow.py`.
@@ -52,7 +54,7 @@ Falls kein Import: UI nach [`proj_triton_nato_rag-flow-spec.json`](./proj_triton
 |---|-----------|---------|
 | 1 | ListS3 / FetchS3Object | Quelle PDF |
 | 2 | PartitionPdf | Cloudera AI |
-| 3 | ChunkData | Chunk size / overlap |
+| 3 | ChunkDocument | Chunk size / overlap (json-lines nach PartitionPdf) |
 | 4 | EmbedData | Gleiches Modell wie TTYD-Query |
 | 5 | PutOpenSearchVector | Host/Index aus Parameter `nato.rag.opensearch.*` |
 
