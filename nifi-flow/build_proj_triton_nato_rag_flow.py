@@ -503,42 +503,20 @@ def build_flow_contents() -> dict:
             pg["groupIdentifier"] = parent_group_id
         return pg
 
-    root_id = uid()
-    inner = pg_shell(
-        name="NatoDoctrineRAG",
+    # CDF Catalog import: one versioned PG with processors on flowContents root (NiFi
+    # “download on process group”). Nested wrapper + child PG fails *versioned process
+    # group* on several CDF backends; flat layout matches proj_triton_nato_rag_pg_*.
+    root = pg_shell(
+        name="proj_triton_nato_rag",
         identifier=gid,
         instance_id=nifi_instance_id(),
         position={"x": 400.0, "y": 200.0},
         processors=procs,
         connections=conns,
-        parent_group_id=root_id,
+        parent_group_id=None,
         comments=spec_comments,
     )
-    root = pg_shell(
-        name="proj_triton_nato_rag",
-        identifier=root_id,
-        instance_id=nifi_instance_id(),
-        position={"x": 0.0, "y": 0.0},
-        processors=[],
-        connections=[],
-        parent_group_id=None,
-        comments="CDF catalog import (root PG + NatoDoctrineRAG child).",
-    )
-    root["processGroups"] = [inner]
     return {**root, **ROOT_FLOW_NULLS}
-
-
-def build_single_pg_flow_contents() -> dict:
-    """NiFi download on one PG: processors at flowContents root (alternate import)."""
-    nested = build_flow_contents()
-    inner = nested["processGroups"][0]
-    single = {
-        **inner,
-        "name": "proj_triton_nato_rag",
-        "groupIdentifier": None,
-        "processGroups": [],
-    }
-    return {**single, **ROOT_FLOW_NULLS}
 
 
 def build_flow() -> dict:
@@ -584,11 +562,11 @@ def main() -> None:
     OUT.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     cdf = build_cdf_catalog_import(payload)
     OUT_CDF.write_text(json.dumps(cdf, separators=(",", ":")), encoding="utf-8")
-    pg_only = build_cdf_catalog_import({**payload, "flowContents": build_single_pg_flow_contents()})
-    OUT_CDF_PG.write_text(json.dumps(pg_only, separators=(",", ":")), encoding="utf-8")
-    inner = payload["flowContents"]["processGroups"][0]
-    n_proc = len(inner["processors"])
-    n_conn = len(inner["connections"])
+    # Legacy alias: same bytes as flow_definition (flat single PG).
+    OUT_CDF_PG.write_text(json.dumps(cdf, separators=(",", ":")), encoding="utf-8")
+    fc = payload["flowContents"]
+    n_proc = len(fc["processors"])
+    n_conn = len(fc["connections"])
     print(
         f"Wrote {OUT.name}, {OUT_CDF.name}, {OUT_CDF_PG.name} "
         f"({n_proc} processors, {n_conn} connections)"
