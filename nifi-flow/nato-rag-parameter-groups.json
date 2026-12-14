@@ -1,0 +1,74 @@
+[
+  {
+    "name": "nato_rag",
+    "parameters": [
+      {
+        "name": "nato.rag.manifest.s3.prefix",
+        "assetReferences": [],
+        "value": "s3a://CHANGEME/triton/rag/manifest/",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.raw.s3.prefix",
+        "assetReferences": [],
+        "value": "s3a://CHANGEME/triton/rag/raw/",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.host",
+        "assetReferences": [],
+        "value": "https://CHANGEME-opensearch.cdp.local:9200",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.index",
+        "assetReferences": [],
+        "value": "triton_ttyd_nato_rag",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.username",
+        "assetReferences": [],
+        "value": "CHANGEME",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.password",
+        "assetReferences": [],
+        "value": "CHANGEME_USE_SECRET",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.text.field",
+        "assetReferences": [],
+        "value": "text",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.opensearch.vector.field",
+        "assetReferences": [],
+        "value": "vector_embedding",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.embedding.url",
+        "assetReferences": [],
+        "value": "",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.embedding.model",
+        "assetReferences": [],
+        "value": "multilingual-e5-base",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.ingest.cron",
+        "assetReferences": [],
+        "value": "0 0 3 * * ?",
+        "sourceParameterGroupId": null
+      }
+    ],
+    "inheritedParameterGroups": ["proj_triton"]
+  }
+]

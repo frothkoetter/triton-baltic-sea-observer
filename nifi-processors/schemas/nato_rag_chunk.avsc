@@ -1,0 +1,35 @@
+{
+  "type": "record",
+  "name": "NatoRagChunk",
+  "namespace": "triton.rag",
+  "doc": "One RAG chunk for TTYD NATO/STANAG ingest (NiFi SplitRecord / PutDatabaseRecord).",
+  "fields": [
+    { "name": "chunk_id", "type": "string" },
+    { "name": "source_id", "type": "string" },
+    { "name": "text", "type": "string" },
+    { "name": "page_start", "type": ["null", "int"], "default": null },
+    { "name": "page_end", "type": ["null", "int"], "default": null },
+    { "name": "classification_max", "type": "string", "default": "NATO_UNCLASSIFIED_TRAINING" },
+    {
+      "name": "region_tags",
+      "type": { "type": "array", "items": "string" },
+      "default": []
+    },
+    {
+      "name": "kdm_classes",
+      "type": { "type": "array", "items": "string" },
+      "default": []
+    },
+    {
+      "name": "business_rule_ids",
+      "type": { "type": "array", "items": "string" },
+      "default": []
+    },
+    {
+      "name": "embedding",
+      "type": ["null", { "type": "array", "items": "double" }],
+      "default": null
+    },
+    { "name": "source_sha256", "type": ["null", "string"], "default": null }
+  ]
+}

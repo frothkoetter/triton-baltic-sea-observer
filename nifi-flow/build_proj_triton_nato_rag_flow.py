@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+"""Generate proj_triton_nato_rag-v1.json (CDF NiFi 2 export) from flow spec."""
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SPEC = ROOT / "proj_triton_nato_rag-flow-spec.json"
+PARAMS = ROOT / "nato-rag-parameter-groups.json"
+OUT = ROOT / "proj_triton_nato_rag-v1.json"
+
+NIFI_STD = {"group": "org.apache.nifi", "artifact": "nifi-standard-nar", "version": "2.6.0.4.12.0.2-1"}
+NIFI_UPD = {"group": "org.apache.nifi", "artifact": "nifi-update-attribute-nar", "version": "2.6.0.4.12.0.2-1"}
+CDF_OS = {"group": "com.cloudera", "artifact": "nifi-cdf-objectstore-nar", "version": "2.6.0.4.12.0.2-1"}
+PY_EXT = {"group": "org.apache.nifi", "artifact": "python-extensions", "version": "1.1.0"}
+
+SCHED = {
+    "schedulingStrategy": "TIMER_DRIVEN",
+    "schedulingPeriod": "0 sec",
+    "executionNode": "ALL",
+    "penaltyDuration": "30 sec",
+    "yieldDuration": "1 sec",
+    "runDurationMillis": 25,
+    "concurrentlySchedulableTaskCount": 1,
+    "autoTerminatedRelationships": [],
+    "retriedRelationships": [],
+    "retryCount": 10,
+    "maxBackoffPeriod": "10 mins",
+    "backoffMechanism": "PENALIZE_FLOWFILE",
+    "bulletinLevel": "WARN",
+    "annotationData": None,
+    "style": {},
+    "scheduledState": "STOPPED",
+}
+
+
+def uid() -> str:
+    return str(uuid.uuid4())
+
+
+def processor(
+    *,
+    name: str,
+    type_name: str,
+    bundle: dict,
+    x: float,
+    y: float,
+    properties: dict | None = None,
+    group_id: str,
+    comments: str = "",
+    scheduling_period: str | None = None,
+    scheduling_strategy: str | None = None,
+    auto_terminated: list[str] | None = None,
+) -> dict:
+    pid = uid()
+    props = properties or {}
+    desc = {k: {"name": k, "displayName": k, "identifiesControllerService": False, "sensitive": False, "dynamic": True, "resourceDefinition": None} for k in props}
+    for fixed in ("Routing Strategy", "JSONPath Expression", "Destination", "Return Type", "Null Value Representation", "Path Not Found Behavior", "Max String Length", "HTTP Method", "HTTP URL"):
+        if fixed in props and fixed in desc:
+            desc[fixed]["dynamic"] = False
+    p = {
+        "identifier": pid,
+        "instanceIdentifier": None,
+        "name": name,
+        "comments": comments,
+        "position": {"x": x, "y": y},
+        "type": type_name,
+        "bundle": bundle,
+        "properties": props,
+        "propertyDescriptors": desc,
+        "componentType": "PROCESSOR",
+        "groupIdentifier": group_id,
+        **SCHED,
+    }
+    if scheduling_period:
+        p["schedulingPeriod"] = scheduling_period
+    if scheduling_strategy:
+        p["schedulingStrategy"] = scheduling_strategy
+    if auto_terminated is not None:
+        p["autoTerminatedRelationships"] = auto_terminated
+    return p
+
+
+def connection(
+    *,
+    group_id: str,
+    src_id: str,
+    src_name: str,
+    dst_id: str,
+    dst_name: str,
+    relationships: list[str],
+) -> dict:
+    return {
+        "identifier": uid(),
+        "instanceIdentifier": None,
+        "name": "",
+        "comments": None,
+        "position": None,
+        "source": {
+            "id": src_id,
+            "type": "PROCESSOR",
+            "groupId": group_id,
+            "name": src_name,
+            "comments": None,
+            "instanceIdentifier": None,
+        },
+        "destination": {
+            "id": dst_id,
+            "type": "PROCESSOR",
+            "groupId": group_id,
+            "name": dst_name,
+            "comments": None,
+            "instanceIdentifier": None,
+        },
+        "labelIndex": 1,
+        "zIndex": 0,
+        "selectedRelationships": relationships,
+        "backPressureObjectThreshold": 10000,
+        "backPressureDataSizeThreshold": "1 GB",
+        "flowFileExpiration": "0 seconds",
+        "prioritizers": [],
+        "bends": [],
+        "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+        "partitioningAttribute": None,
+        "loadBalanceCompression": "DO_NOT_COMPRESS",
+        "componentType": "CONNECTION",
+        "groupIdentifier": group_id,
+    }
+
+
+def load_parameter_context() -> dict:
+    groups = json.loads(PARAMS.read_text(encoding="utf-8"))
+    grp = next(g for g in groups if g["name"] == "nato_rag")
+    params = []
+    for p in grp["parameters"]:
+        params.append(
+            {
+                "name": p["name"],
+                "description": "",
+                "sensitive": "password" in p["name"],
+                "provided": False,
+                "value": p["value"],
+                "referencedAssets": None,
+            }
+        )
+    ctx_id = uid()
+    return {
+        ctx_id: {
+            "identifier": ctx_id,
+            "instanceIdentifier": None,
+            "name": "nato_rag",
+            "comments": "TTYD NATO/STANAG RAG — import with proj_triton parameter group on same environment",
+            "position": None,
+            "parameters": params,
+            "parameterGroupName": None,
+            "inheritedParameterContexts": [{"name": "proj_triton"}],
+            "componentType": "PARAMETER_CONTEXT",
+        }
+    }
+
+
+def build_process_group() -> tuple[dict, str]:
+    gid = uid()
+    procs: list[dict] = []
+    by_name: dict[str, str] = {}
+
+    def add(pr: dict) -> None:
+        procs.append(pr)
+        by_name[pr["name"]] = pr["identifier"]
+
+    add(
+        processor(
+            name="TriggerIngest",
+            type_name="org.apache.nifi.processors.standard.GenerateFlowFile",
+            bundle=NIFI_STD,
+            x=0,
+            y=200,
+            group_id=gid,
+            properties={
+                "character-set": "UTF-8",
+                "Unique FlowFiles": "false",
+                "File Size": "0B",
+                "Data Format": "Text",
+                "Batch Size": "1",
+            },
+            scheduling_strategy="CRON_DRIVEN",
+            scheduling_period="#{nato.rag.ingest.cron}",
+            comments="Manual: start once; scheduled: nightly ingest per parameter",
+        )
+    )
+    add(
+        processor(
+            name="GetManifest",
+            type_name="org.apache.nifi.processors.hadoop.GetCDPObjectStore",
+            bundle=CDF_OS,
+            x=400,
+            y=200,
+            group_id=gid,
+            properties={
+                "cdp-storage-location": "#{nato.rag.manifest.s3.prefix}",
+                "Object Key": "sources.manifest.json",
+            },
+            comments="Upload manifest from cdw-analyse/ontology/rag/sources.manifest.json",
+        )
+    )
+    add(
+        processor(
+            name="SplitSources",
+            type_name="org.apache.nifi.processors.standard.SplitJson",
+            bundle=NIFI_STD,
+            x=800,
+            y=200,
+            group_id=gid,
+            properties={
+                "JsonPath Expression": "$.sources",
+                "Null Value Representation": "empty string",
+            },
+        )
+    )
+    add(
+        processor(
+            name="ExtractManifestFields",
+            type_name="org.apache.nifi.processors.standard.EvaluateJsonPath",
+            bundle=NIFI_STD,
+            x=1200,
+            y=200,
+            group_id=gid,
+            properties={
+                "Destination": "flowfile-attribute",
+                "Return Type": "auto-detect",
+                "Null Value Representation": "empty string",
+                "Path Not Found Behavior": "ignore",
+                "Max String Length": "20 MB",
+                "source_id": "$.source_id",
+                "fetch.url": "$.fetch.url",
+                "fetch.s3_object_key": "$.fetch.s3_object_key",
+                "fetch.repo_path": "$.fetch.repo_path",
+                "tier": "$.tier",
+            },
+        )
+    )
+    add(
+        processor(
+            name="SetRagAttributes",
+            type_name="org.apache.nifi.processors.attributes.UpdateAttribute",
+            bundle=NIFI_UPD,
+            x=1600,
+            y=200,
+            group_id=gid,
+            properties={
+                "Store State": "Do not store state",
+                "canonical-value-lookup-cache-size": "100",
+                "rag.source_id": "${source_id}",
+                "rag.fetch.url": "${fetch.url}",
+                "rag.tier": "${tier}",
+            },
+        )
+    )
+    add(
+        processor(
+            name="RoutePdfOrRepo",
+            type_name="org.apache.nifi.processors.standard.RouteOnAttribute",
+            bundle=NIFI_STD,
+            x=2000,
+            y=200,
+            group_id=gid,
+            properties={
+                "Routing Strategy": "Route to Property name",
+                "s3_staged": "${fetch.s3_object_key:isEmpty():not()}",
+                "pdf_url": "${fetch.url:matches('(?i).*\\\\.pdf.*')}",
+                "repo": "${fetch.repo_path:isEmpty():not()}",
+            },
+            auto_terminated=["unmatched"],
+        )
+    )
+    add(
+        processor(
+            name="FetchPdf",
+            type_name="org.apache.nifi.processors.standard.InvokeHTTP",
+            bundle=NIFI_STD,
+            x=2400,
+            y=0,
+            group_id=gid,
+            properties={
+                "HTTP Method": "GET",
+                "HTTP URL": "${rag.fetch.url}",
+                "SSL Context Service": None,
+                "Connection Timeout": "30 secs",
+                "Socket Read Timeout": "60 secs",
+                "Response Redirects Enabled": "True",
+                "Response Body Ignored": "false",
+                "Request Body Enabled": "false",
+            },
+            auto_terminated=["Original", "Retry", "No Retry", "Failure"],
+        )
+    )
+    add(
+        processor(
+            name="ArchiveRawPdf",
+            type_name="org.apache.nifi.processors.hadoop.PutCDPObjectStore",
+            bundle=CDF_OS,
+            x=2800,
+            y=-80,
+            group_id=gid,
+            properties={
+                "cdp-storage-location": "#{nato.rag.raw.s3.prefix}",
+                "writing-strategy": "simpleWrite",
+                "Directory": "${rag.source_id}",
+                "Conflict Resolution Strategy": "replace",
+                "Filename": "${rag.source_id}.pdf",
+            },
+            comments="Optional provenance archive; terminate after put",
+            auto_terminated=["success", "failure"],
+        )
+    )
+    add(
+        processor(
+            name="GetStagedPdf",
+            type_name="org.apache.nifi.processors.hadoop.GetCDPObjectStore",
+            bundle=CDF_OS,
+            x=2400,
+            y=200,
+            group_id=gid,
+            properties={
+                "cdp-storage-location": "#{nato.rag.raw.s3.prefix}",
+                "Object Key": "${fetch.s3_object_key}",
+            },
+        )
+    )
+    add(
+        processor(
+            name="GetRepoFile",
+            type_name="org.apache.nifi.processors.hadoop.GetCDPObjectStore",
+            bundle=CDF_OS,
+            x=2400,
+            y=400,
+            group_id=gid,
+            properties={
+                "cdp-storage-location": "#{nato.rag.manifest.s3.prefix}",
+                "Object Key": "${fetch.repo_path}",
+            },
+        )
+    )
+    add(
+        processor(
+            name="PartitionPdf",
+            type_name="PartitionPdf",
+            bundle=PY_EXT,
+            x=3200,
+            y=120,
+            group_id=gid,
+            properties={},
+            comments="CDF AI — configure PDF partition strategy in UI",
+        )
+    )
+    add(
+        processor(
+            name="ChunkData",
+            type_name="ChunkData",
+            bundle=PY_EXT,
+            x=3600,
+            y=120,
+            group_id=gid,
+            properties={},
+        )
+    )
+    add(
+        processor(
+            name="NatoRagChunkExtract",
+            type_name="NatoRagChunkExtract",
+            bundle=PY_EXT,
+            x=3200,
+            y=400,
+            group_id=gid,
+            properties={"Output Format": "opensearch_jsonl"},
+            comments="Requires NatoRagChunkExtract.py on NiFi extensions path",
+        )
+    )
+    add(
+        processor(
+            name="EmbedData",
+            type_name="EmbedData",
+            bundle=PY_EXT,
+            x=4000,
+            y=260,
+            group_id=gid,
+            properties={"Model Name": "#{nato.rag.embedding.model}"},
+            comments="Same model dimension as triton_ttyd_nato_rag index (default 768)",
+        )
+    )
+    add(
+        processor(
+            name="PutOpenSearchVector",
+            type_name="PutOpenSearchVector",
+            bundle=PY_EXT,
+            x=4400,
+            y=260,
+            group_id=gid,
+            properties={
+                "OpenSearch Host": "#{nato.rag.opensearch.host}",
+                "Index Name": "#{nato.rag.opensearch.index}",
+                "Text Field": "#{nato.rag.opensearch.text.field}",
+                "Vector Field": "#{nato.rag.opensearch.vector.field}",
+                "Username": "#{nato.rag.opensearch.username}",
+                "Password": "#{nato.rag.opensearch.password}",
+            },
+            comments="Monitor failure relationship (KPI)",
+        )
+    )
+
+    conns = []
+    pairs = [
+        ("TriggerIngest", "GetManifest", ["success"]),
+        ("GetManifest", "SplitSources", ["success"]),
+        ("SplitSources", "ExtractManifestFields", ["split"]),
+        ("ExtractManifestFields", "SetRagAttributes", ["matched"]),
+        ("SetRagAttributes", "RoutePdfOrRepo", ["success"]),
+        ("RoutePdfOrRepo", "FetchPdf", ["pdf_url"]),
+        ("RoutePdfOrRepo", "GetStagedPdf", ["s3_staged"]),
+        ("RoutePdfOrRepo", "GetRepoFile", ["repo"]),
+        ("FetchPdf", "ArchiveRawPdf", ["Response"]),
+        ("FetchPdf", "PartitionPdf", ["Response"]),
+        ("GetStagedPdf", "PartitionPdf", ["success"]),
+        ("PartitionPdf", "ChunkData", ["success"]),
+        ("ChunkData", "EmbedData", ["success"]),
+        ("GetRepoFile", "NatoRagChunkExtract", ["success"]),
+        ("NatoRagChunkExtract", "EmbedData", ["success"]),
+        ("EmbedData", "PutOpenSearchVector", ["success"]),
+    ]
+    for src, dst, rels in pairs:
+        conns.append(
+            connection(
+                group_id=gid,
+                src_id=by_name[src],
+                src_name=src,
+                dst_id=by_name[dst],
+                dst_name=dst,
+                relationships=rels,
+            )
+        )
+
+    pg = {
+        "identifier": gid,
+        "instanceIdentifier": None,
+        "name": "NatoDoctrineRAG",
+        "comments": json.loads(SPEC.read_text())["process_group"]["comments"],
+        "position": {"x": 400.0, "y": 200.0},
+        "processGroups": [],
+        "remoteProcessGroups": [],
+        "processors": procs,
+        "connections": conns,
+        "funnels": [],
+        "inputPorts": [],
+        "outputPorts": [],
+        "labels": [],
+        "controllerServices": [],
+        "defaultFlowFileExpiration": "0 sec",
+        "defaultBackPressureObjectThreshold": 10000,
+        "defaultBackPressureDataSizeThreshold": "1 GB",
+        "flowFileConcurrency": "UNBOUNDED",
+        "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
+        "componentType": "PROCESS_GROUP",
+        "parameterContextName": "nato_rag",
+    }
+    return pg, gid
+
+
+def build_flow() -> dict:
+    pg, _ = build_process_group()
+    root_id = uid()
+    flow_id = uid()
+    return {
+        "snapshotMetadata": {
+            "registryIdentifier": None,
+            "registryName": None,
+            "branch": None,
+            "bucketIdentifier": None,
+            "flowIdentifier": flow_id,
+            "flowName": "proj_triton_nato_rag",
+            "version": 1,
+            "timestamp": int(time.time() * 1000),
+            "author": "triton-build_proj_triton_nato_rag_flow.py",
+            "comments": "TTYD NATO/STANAG RAG ingest — separate from proj_triton_showcase",
+        },
+        "flow": None,
+        "bucket": None,
+        "flowContents": {
+            "identifier": root_id,
+            "instanceIdentifier": None,
+            "name": "proj_triton_nato_rag",
+            "comments": "Deploy as standalone CDF flow. Parameter contexts: nato_rag (+ inherited proj_triton).",
+            "position": {"x": 0.0, "y": 0.0},
+            "processGroups": [pg],
+            "remoteProcessGroups": [],
+            "processors": [],
+            "connections": [],
+            "funnels": [],
+            "inputPorts": [],
+            "outputPorts": [],
+            "labels": [],
+            "controllerServices": [],
+            "defaultFlowFileExpiration": "0 sec",
+            "defaultBackPressureObjectThreshold": 10000,
+            "defaultBackPressureDataSizeThreshold": "1 GB",
+            "flowFileConcurrency": "UNBOUNDED",
+            "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
+            "componentType": "PROCESS_GROUP",
+            "parameterContextName": "nato_rag",
+        },
+        "externalControllerServices": {},
+        "parameterContexts": load_parameter_context(),
+        "flowEncodingVersion": "1.0",
+        "latest": False,
+    }
+
+
+def main() -> None:
+    payload = build_flow()
+    OUT.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    n_proc = len(payload["flowContents"]["processGroups"][0]["processors"])
+    n_conn = len(payload["flowContents"]["processGroups"][0]["connections"])
+    print(f"Wrote {OUT} ({OUT.stat().st_size} bytes, {n_proc} processors, {n_conn} connections)")
+
+
+if __name__ == "__main__":
+    main()

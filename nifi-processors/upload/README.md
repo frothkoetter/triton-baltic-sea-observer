@@ -15,6 +15,8 @@ Sync **this entire directory** to Cloudera Data Flow / NiFi `python/extensions/`
 | `cable_corridor_registry.py` | EMODnet WKT (Balticconnector, …) |
 | `STANAGSimulator.py` | STANAG / ops messaging (**2.0.0** — HQ ↔ unit ↔ unit) |
 | `stanag_message_engine.py` | Message templates, traffic profiles, NDJSON render |
+| `NatoRagChunkExtract.py` | NATO/STANAG RAG — PDF/JSON/Text → NDJSON chunks (**1.0.0**, `pypdf`) |
+| `nato_rag_engine.py` | Chunking helpers for TTYD doctrine ingest |
 | `MessengerSimulator.py` | SOCMINT sim — `TwitterMessageGenerator` **3.0.0** (X/Telegram, trust tags) |
 | `socmint_catalog.py` | Ostsee SOCMINT scenarios + simulated verification (stdlib) |
 | `gpsjammer.py` | GPS jamming sim |

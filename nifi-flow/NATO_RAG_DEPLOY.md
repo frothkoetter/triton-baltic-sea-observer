@@ -1,0 +1,78 @@
+# Deploy — NiFi `NatoDoctrineRAG` → Cloudera Semantic Search
+
+CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). Primär: **PartitionPdf / ChunkData / EmbedData / PutOpenSearchVector** — siehe [`NATO_RAG_CDF_FLOW.md`](./NATO_RAG_CDF_FLOW.md).
+
+## Voraussetzungen
+
+- Cloudera Data Flow Deployment mit **NiFi 2.x** und AI-Prozessoren ([CDF 2.9 Release Notes](https://docs.cloudera.com/dataflow/cloud/release-notes/topics/cdf-whats-new-290.html))
+- **Cloudera Semantic Search** (OpenSearch) Index angelegt — Mapping [`opensearch/triton_ttyd_nato_rag_index.json`](./opensearch/triton_ttyd_nato_rag_index.json) (Lucene HNSW)
+- Parameter: [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) + `proj_triton`
+- Optional: `NatoRagChunkExtract.py` für Repo-JSON/TXT ([`nifi-processors/upload/`](../nifi-processors/upload/README.md))
+
+## 1. Index in Semantic Search
+
+Dimension `vector_embedding` muss zu **EmbedData**-Modell passen (Default-Vorlage: 768). Index nur mit **Lucene**-Engine (CSS-Vorgabe).
+
+## 2. Manifest & PDFs in S3
+
+```bash
+aws s3 cp cdw-analyse/ontology/rag/sources.manifest.json \
+  s3://YOUR-BUCKET/triton/rag/manifest/sources.manifest.json
+```
+
+Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow-Muster [S3 → OpenSearch](https://docs.cloudera.com/dataflow/cloud/readyflow-overview-s3-opensearch/topics/cdf-readyflow-s3-opensearch.html).
+
+## 3. Flow import (empfohlen)
+
+1. CDF / NiFi Registry: **Import** [`proj_triton_nato_rag-v1.json`](./proj_triton_nato_rag-v1.json) als eigenständigen Flow **`proj_triton_nato_rag`** (nicht in `proj_triton_showcase` mischen, wenn AIS/LiDAR separat skaliert werden soll).
+2. Parameter-Kontext **`nato_rag`** aus dem Export prüfen; zusätzlich **`proj_triton`** aus [`triton-parameter-groups.json`](./triton-parameter-groups.json) am Environment anlegen (Vererbung im Export).
+3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, Secrets).
+4. Python: **`NatoRagChunkExtract`** + CDF AI-Prozessoren (`PartitionPdf`, `ChunkData`, `EmbedData`, `PutOpenSearchVector`) auf dem Cluster.
+5. Process Group **`NatoDoctrineRAG`**: Prozessoren **einmalig aktivieren**, `TriggerIngest` starten oder CRON `#{nato.rag.ingest.cron}`.
+
+Regenerieren nach Spec-Änderungen: `python3 build_proj_triton_nato_rag_flow.py`.
+
+## 4. Process Group (manueller Nachbau)
+
+Falls kein Import: UI nach [`proj_triton_nato_rag-flow-spec.json`](./proj_triton_nato_rag-flow-spec.json).
+
+### PDF-Zweig (CDF-Standard)
+
+| # | Processor | Hinweis |
+|---|-----------|---------|
+| 1 | ListS3 / FetchS3Object | Quelle PDF |
+| 2 | PartitionPdf | Cloudera AI |
+| 3 | ChunkData | Chunk size / overlap |
+| 4 | EmbedData | Gleiches Modell wie TTYD-Query |
+| 5 | PutOpenSearchVector | Host/Index aus Parameter `nato.rag.opensearch.*` |
+
+### Manifest-Zweig (TRITON)
+
+| # | Processor | Hinweis |
+|---|-----------|---------|
+| 1 | GetCDPObjectStore | `sources.manifest.json` |
+| 2 | SplitJson | `sources[]` |
+| 3 | RouteOnAttribute | PDF vs `repo_path` |
+| 4 | InvokeHTTP / GetCDPObjectStore | Fetch |
+| 5 | PartitionPdf **oder** NatoRagChunkExtract | JSON → `Output Format: opensearch_jsonl` |
+| 6 | EmbedData → PutOpenSearchVector | wie oben |
+
+KPI: Relationship **failure** von PutOpenSearchVector überwachen.
+
+## 5. Smoke
+
+1. Ingest `AAP-06` (Glossar JSON) → OpenSearch `_count` auf Index `triton_ttyd_nato_rag` **> 0**.
+2. In NiFi: **QueryOpenSearchVector** mit Testfrage „OPSEC AIS“ **oder** TTYD `GET /api/agents/ttyd/rag/search?q=OPSEC` mit `TTYD_RAG_OPENSEARCH_URL` (#332).
+
+## 6. flow_create (Deployment)
+
+```bash
+cdp df create-deployment \
+  --flow-version-crn "crn:cdp:df:REGION:ACCOUNT:flow:proj_triton_nato_rag/v.1" \
+  --deployment-name "proj_triton_nato_rag" \
+  --parameter-groups "file://.../triton-parameter-groups.json" \
+  --parameter-groups "file://.../nato-rag-parameter-groups.json" \
+  --custom-python-configuration "file://.../triton-custom-python-config.json"
+```
+
+Siehe auch [`flow_create_nato_rag.sh`](./flow_create_nato_rag.sh) (Platzhalter-CRNs).

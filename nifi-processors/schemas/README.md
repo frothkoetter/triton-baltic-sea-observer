@@ -5,6 +5,7 @@ Field names match **UpdateAttribute** column names and **AttributesToJSON** list
 
 | File | Iceberg table | Ontology |
 |------|----------------|----------|
+| [`nato_rag_chunk.avsc`](./nato_rag_chunk.avsc) | — (pgvector `ttyd_rag_chunks` via PutDatabaseRecord) | [`docs/VORSCHLAG_TTYD_NATO_RAG.md`](../../docs/VORSCHLAG_TTYD_NATO_RAG.md) |
 | [`lidar_simulation_metadata.avsc`](./lidar_simulation_metadata.avsc) | `defense.lidar_simulation_metadata` | [`ontology/mappings/lidar_simulation_metadata.yaml`](../../ontology/mappings/lidar_simulation_metadata.yaml) |
 | [`das_cable_spectrogram_metadata.avsc`](./das_cable_spectrogram_metadata.avsc) | `defense.das_cable_spectrogram_metadata` | [`ontology/mappings/das_cable_spectrogram_metadata.yaml`](../../ontology/mappings/das_cable_spectrogram_metadata.yaml) |
 

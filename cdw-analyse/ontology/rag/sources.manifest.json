@@ -1,0 +1,537 @@
+{
+  "version": "2026-12",
+  "classification_note": "NATO UNCLASSIFIED training + public Tier B (HELCOM, EMSA, EU, think tanks). NiFi NatoDoctrineRAG reads this file.",
+  "staging": {
+    "s3_prefix_param": "nato.rag.raw.s3.prefix",
+    "docs": "cdw-analyse/ontology/rag/STAGING.md"
+  },
+  "sources": [
+    {
+      "source_id": "NATO:AJP-3.10.2",
+      "tier": "A",
+      "fetch": {
+        "url": "https://assets.publishing.service.gov.uk/media/69ccfbd59b2e6e135502d04a/ARCHIVE-AJP_3_10_2_Ops_and_Deception_EdA-O.pdf",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "baltic", "opsec"],
+      "kdm_classes": ["MaritimeAnomaly", "AISTrackReport"],
+      "business_rule_ids": ["BR-OPSEC-AIS-001"]
+    },
+    {
+      "source_id": "NATO:ATP-02.1",
+      "tier": "A",
+      "fetch": {
+        "url": "https://shipping.nato.int/resources/site58/General/Documents/ATP-02.1%20EDB%20V1%20E.pdf",
+        "s3_object_key": "triton/rag/raw/NATO-ATP-02.1/ATP-02.1_EDB_V1_E.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "InvokeHTTP often 403 off CDP egress; stage PDF to S3 then GetCDPObjectStore",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "baltic", "ncags"],
+      "kdm_classes": ["AISTrackReport", "MaritimePlatform"],
+      "business_rule_ids": ["BR-OPSEC-AIS-001", "BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO:MC362-1-EXTRACT",
+      "tier": "A",
+      "fetch": {
+        "url": "https://archives.nato.int/uploads/r/nato-archives-online/d/c/1/dc1dc4cf3a21721d83155cd5446d11b6a97d982a935659b2051a6f4769eaa1c0/MC_0362_1_FINAL_EXTRACT_ENG_NHQO03009291E.pdf",
+        "s3_object_key": "triton/rag/raw/NATO-MC362-1-EXTRACT/MC_0362_1_FINAL_EXTRACT_ENG.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "Archive URL may return HTML shell; upload PDF bytes to S3",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "training"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "UNCLOS",
+      "tier": "A",
+      "fetch": {
+        "url": "https://www.un.org/depts/los/convention_agreements/texts/unclos/unclos_e.pdf",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-INNOCENT-PASSAGE-003"]
+    },
+    {
+      "source_id": "AAP-06",
+      "tier": "A",
+      "fetch": { "repo_path": "cdw-analyse/ontology/nato_aap06_glossary.json" },
+      "region_tags": [],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "BALTIC:BUSINESS-RULES",
+      "tier": "A",
+      "fetch": {
+        "repo_path": "cai-workbench/next-best-action/data/baltic_business_rules.json"
+      },
+      "region_tags": ["baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "AJP-3:operations-excerpt",
+      "tier": "A",
+      "fetch": { "repo_path": "cai-rag/doc/NATO_operations.txt" },
+      "region_tags": ["maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "JC3IEDM:index",
+      "tier": "A",
+      "fetch": {
+        "repo_path": "cdw-analyse/ontology/data/jc3iedm_class_index.json"
+      },
+      "region_tags": [],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "HELCOM:BSEP152",
+      "tier": "B",
+      "fetch": {
+        "url": "https://helcom.fi/wp-content/uploads/2019/08/BSEP152.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "maritime", "environment"],
+      "kdm_classes": ["MaritimeAnomaly"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EMSA:EMSAFE-2022",
+      "tier": "B",
+      "fetch": {
+        "url": "https://emsa.europa.eu/publications/download/7207/4735/23.html",
+        "sha256": null
+      },
+      "region_tags": ["eu", "maritime", "safety", "baltic"],
+      "kdm_classes": ["AISTrackReport", "MaritimeAnomaly"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EMSA:EMSAFE-2025",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.emsa.europa.eu/publications/download/8398/5596/23.html",
+        "sha256": null,
+        "ingest_note": "EMSAFE F&F edition; check EMSA for separate FULL REPORT if needed"
+      },
+      "region_tags": ["eu", "maritime", "safety"],
+      "kdm_classes": ["AISTrackReport"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:JOIN-2023-8-EUMSS",
+      "tier": "B",
+      "fetch": {
+        "url": "https://oceans-and-fisheries.ec.europa.eu/system/files/2023-03/join-2023-8_en.pdf",
+        "sha256": null
+      },
+      "region_tags": ["eu", "maritime", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO:Strategic-Concept-2022",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/strategic-concepts/2022/290622-strategic-concept.pdf",
+        "sha256": null
+      },
+      "region_tags": ["nato", "strategy", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:Strategic-Compass-2022",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.eeas.europa.eu/sites/default/files/documents/strategic_compass_en3_web.pdf",
+        "sha256": null
+      },
+      "region_tags": ["eu", "defence", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "SWP:2023C09-Baltic",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.swp-berlin.org/publications/products/comments/2023C09_GeopoliticsBalticSeaRegion_Web.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "geopolitics"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "SWP:2024S08-CUI-coast",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.swp-berlin.org/publications/products/studien/2024S08_spionage_sabotage_europas_kuesten.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "cui", "hybrid"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "SWP:2025C37-Ladoga",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.swp-berlin.org/publications/products/comments/2025C37_russia_lake_ladoga.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "geopolitics"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "DIIS:2025-05-Northern-Horizon",
+      "tier": "B",
+      "fetch": {
+        "url": "https://pure.diis.dk/ws/files/27199451/Strengthening_security_the_Baltic_Sea_region_DIIS_Report_2025_05.pdf",
+        "sha256": null,
+        "ingest_note": "Publisher PDF may be AES-encrypted; decrypt or re-export before PartitionPdf"
+      },
+      "region_tags": ["baltic", "nato", "total-defence"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "CHATHAM:what-deters-russia-2021",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.chathamhouse.org/sites/default/files/2021-10/21-09-23-what-deters-russia-giles.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "deterrence"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "HF:envship_v2-dataset-card",
+      "tier": "B",
+      "fetch": {
+        "url": "https://huggingface.co/datasets/mark000071/envship_v2_datasets/resolve/main/README.md",
+        "sha256": null,
+        "ingest_note": "dataset_card only — do not ingest multi-TB AIS shards into doctrine index"
+      },
+      "region_tags": ["ais", "ml"],
+      "kdm_classes": ["AISTrackReport"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:Council-EUMSS-2023-st14280",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.consilium.europa.eu/media/67499/st14280-en23.pdf",
+        "s3_object_key": "triton/rag/raw/EU-Council-EUMSS-2023/st14280-en23.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "consilium.europa.eu often 403; stage PDF to S3",
+        "sha256": null
+      },
+      "region_tags": ["eu", "maritime", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "RUSI:maritime-MDA-brief",
+      "tier": "B",
+      "fetch": {
+        "url": "https://static.rusi.org/maritime-domain-awareness-policy-brief-web.pdf",
+        "s3_object_key": "triton/rag/raw/RUSI-maritime-MDA/maritime-domain-awareness-policy-brief-web.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "static.rusi.org often 403; stage PDF to S3",
+        "sha256": null
+      },
+      "region_tags": ["maritime", "mda", "baltic"],
+      "kdm_classes": ["MaritimeAnomaly", "AISTrackReport"],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "NATO:ACT-TFX-Baltic",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.act.nato.int/wp-content/uploads/2026/10/beacon-projects_tfx-b_v3.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "nato", "maritime", "cui"],
+      "kdm_classes": ["MaritimeAnomaly"],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "FIN:Gov-Defence-Report-2024",
+      "tier": "B",
+      "fetch": {
+        "url": "https://julkaisut.valtioneuvosto.fi/server/api/core/bitstreams/277ab3c9-ebfe-40a7-89af-4a2faa60c042/content",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "nato", "maritime", "total-defence"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:Strategic-Compass-progress-2024",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.eeas.europa.eu/sites/default/files/documents/2024/StrategicCompass_2ndYear_Report_0.pdf",
+        "sha256": null
+      },
+      "region_tags": ["eu", "baltic", "hybrid"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "EU:Strategic-Compass-progress-2026",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.eeas.europa.eu/sites/default/files/2026/documents/2026-05-StrategicCompass_4th-Year_Report_V2.pdf",
+        "sha256": null
+      },
+      "region_tags": ["eu", "baltic", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "DE:NSS-2023",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.nationalesicherheitsstrategie.de/Sicherheitsstrategie-DE.pdf",
+        "sha256": null
+      },
+      "region_tags": ["de", "strategy", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "DE:VPR-BMVg-2023",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.publikationen-bundesregierung.de/resource/blob/2277952/2285444/1718a350b46d537d63896241123ea26f/verteidigungspolitische-richtlinien-2023-download-bmvg-data.pdf?download=1",
+        "sha256": null
+      },
+      "region_tags": ["de", "nato", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "DE:BSI-Lagebericht-2024",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/Lageberichte/Lagebericht2024.pdf?__blob=publicationFile&v=5",
+        "sha256": null,
+        "ingest_note": "~4 MB; BSI publish page lists PDF; occasional TLS flakiness off some egress"
+      },
+      "region_tags": ["de", "cyber", "kritis"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "EU:FRONTEX-ARA-2024-2025",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.eumylaw.eu/wp-content/uploads/go-x/u/373907ab-16f8-4170-8f9f-50b47a53d6b4/Annual_Risk_Analysis_2024-2025.pdf",
+        "sha256": null,
+        "ingest_note": "Mirror copy; canonical on frontex.europa.eu publications page"
+      },
+      "region_tags": ["eu", "maritime", "border"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "DIIS:NB8-undersea-brief-2026",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.diis.dk/files/media/document/the-nordicbaltic-eight-institute-series-of-topical-briefs-4.2026.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "nb8", "cui"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO:MARCOM-at-a-glance-2025",
+      "tier": "B",
+      "fetch": {
+        "url": "https://mc.nato.int/resources/site1/General/at-a-glance/20250724_NU_MC_N10_Welcome_To_Marcom_digital.pdf",
+        "s3_object_key": "triton/rag/raw/NATO-MARCOM/MARCOM_at-a-glance_20250724.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "mc.nato.int often 403; stage PDF to S3",
+        "sha256": null
+      },
+      "region_tags": ["nato", "maritime", "baltic", "cui"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO-PA:CMI-undersea-2023",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.nato-pa.int/download-file?filename=%2Fsites%2Fdefault%2Ffiles%2F2023-04%2F032+STC+23+E+-+CRITICAL+MARITIME+INFRASTRUCTURE+-+FRIDBERTSSON+REPORT.pdf",
+        "s3_object_key": "triton/rag/raw/NATO-PA/CMI_FRIDBERTSSON_2023.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "nato-pa.int download often 403; stage PDF to S3",
+        "sha256": null
+      },
+      "region_tags": ["nato", "maritime", "cui", "baltic"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "NATO:STO-CPO-abstracts-2025",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.sto.nato.int/wp-content/uploads/nato-book-of-abstracts-v3-0-2026-03-04.pdf",
+        "sha256": null
+      },
+      "region_tags": ["nato", "maritime", "research"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "ISPK:pb19-baltic-war",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.ispk.uni-kiel.de/en/publications/ispk-policy-briefs/ispk_pb19_pawlak.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "university", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "ISPK:pb20-maritime-CUI",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.ispk.uni-kiel.de/en/publications/ispk-policy-briefs/ispk_pb20_piekarski.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "university", "cui"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "ISPK:kiel-conference-2015-baltic",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.ispk.uni-kiel.de/en/publications_old/proceedings/Proceedings%20Kiel%20Conference%202015%20online.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "university", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "ISPK:KISS22-naval-2040",
+      "tier": "B",
+      "fetch": {
+        "url": "https://kielseapowerseries.com/files/ispk/content/KISS22/Report22_online.pdf",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "university", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "CEPA:close-to-wind-ES-2021",
+      "tier": "B",
+      "fetch": {
+        "url": "https://cepa.org/wp-content/uploads/2021/09/CEPA-Close-to-the-Wind-ES-v7_web-1.pdf",
+        "sha256": null,
+        "ingest_note": "cepa.org may rate-limit; retry or stage if 429"
+      },
+      "region_tags": ["baltic", "nato", "think_tank"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "RAND:PEA2111-1-baltic-naval",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.rand.org/content/dam/rand/pubs/perspectives/PEA2100/PEA2111-1/RAND_PEA2111-1.pdf",
+        "sha256": null,
+        "ingest_note": "rand.org often 403 without browser User-Agent; PDF may be AES-wrapped"
+      },
+      "region_tags": ["baltic", "maritime", "nato"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "RAND:RR2779-baltic-resilience",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.rand.org/content/dam/rand/pubs/research_reports/RR2700/RR2779/RAND_RR2779.pdf",
+        "s3_object_key": "triton/rag/raw/RAND/RAND_RR2779.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "Bot UA 403; use browser UA or S3 (~219KB+ reports)",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "deterrence"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "IFRI:baltic-challenges-2023",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.ifri.org/sites/default/files/migrated_files/documents/atoms/files/ifri_baev_russia_challenges_baltic_2023.pdf",
+        "s3_object_key": "triton/rag/raw/IFRI/ifri_baev_russia_challenges_baltic_2023.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "ifri.org often 403 off data-center egress",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "think_tank"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "IFRI:return-to-east-baltic-2024",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.ifri.org/sites/default/files/2024-10/ifri_tenenbaum_zima_return_to_the_east_2024_0.pdf",
+        "s3_object_key": "triton/rag/raw/IFRI/ifri_return_to_the_east_2024.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "Baltic Sea / mine warfare / Nord Stream sections; ifri.org 403",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "france", "nato", "cui"],
+      "kdm_classes": [],
+      "business_rule_ids": ["BR-CUI-PIPE-002"]
+    },
+    {
+      "source_id": "CEPA:coming-storm-2015",
+      "tier": "B",
+      "fetch": {
+        "url": "https://cepa.org/cepa_files/2015-CEPA-report-The_Coming_Storm.pdf",
+        "s3_object_key": "triton/rag/raw/CEPA/2015-CEPA-The_Coming_Storm.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "Rate limit 429 observed; stage if needed",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "think_tank"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    },
+    {
+      "source_id": "SIPRI:CESM-not-nato-lake-2025",
+      "tier": "B",
+      "fetch": {
+        "url": "https://www.defense.gouv.fr/sites/default/files/cesm/20250526_RM_03_MerBaltique.pdf",
+        "s3_object_key": "triton/rag/raw/SIPRI-CESM/20250526_RM_03_MerBaltique.pdf",
+        "fetch_mode": "s3_preferred",
+        "ingest_note": "Automated fetch returns HTML shell; download PDF manually from CESM",
+        "sha256": null
+      },
+      "region_tags": ["baltic", "sipri", "think_tank", "maritime"],
+      "kdm_classes": [],
+      "business_rule_ids": []
+    }
+  ]
+}
