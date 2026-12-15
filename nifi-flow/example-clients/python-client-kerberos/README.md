@@ -24,6 +24,16 @@ export PIP_USER=0
 pip install --no-user -r requirements.txt
 python3 client.py
 python3 client_vector.py
+
+# Step 2 — ingest into existing triton_ttyd_nato_rag (does not recreate index):
+export OPENSEARCH_VECTOR_INDEX=triton_ttyd_nato_rag
+export AZURE_OPENAI_ENDPOINT='https://....openai.azure.com/'
+export AZURE_OPENAI_API_KEY='...'
+export AZURE_OPENAI_DEPLOYMENT='cemea-hol-text-embedding-3-large'
+export AZURE_OPENAI_API_VERSION='2024-02-01'
+pip install openai
+python3 ingest_smoke.py
+# Or: python3 ingest_smoke.py --random-vectors
 ```
 
 **Do not** use `triton-css-gateway…:9200` — OpenSearch listens on **master:9200**. External Knox URLs are in [`python-client-knox-jwt`](../python-client-knox-jwt/).
