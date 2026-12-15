@@ -29,16 +29,18 @@ def build_client() -> OpenSearch:
     port = int(os.environ.get("OPENSEARCH_PORT", "9200"))
     ca = os.environ.get("CA_CERTIFICATE_PATH", "").strip()
     insecure = os.environ.get("OPENSEARCH_INSECURE", "").strip() in {"1", "true", "yes"}
-    verify = False if insecure else (ca or True)
-    return OpenSearch(
+    common = dict(
         hosts=[{"host": host, "port": port}],
         http_auth=HTTPKerberosAuth(mutual_authentication=OPTIONAL),
         use_ssl=True,
-        verify_certs=verify is not False,
-        ca_certs=ca if ca and not insecure else None,
         connection_class=RequestsHttpConnection,
         timeout=60,
     )
+    if insecure:
+        return OpenSearch(verify_certs=False, ssl_show_warn=False, **common)
+    if ca:
+        return OpenSearch(verify_certs=True, ca_certs=ca, **common)
+    return OpenSearch(verify_certs=True, **common)
 
 
 def main() -> int:
