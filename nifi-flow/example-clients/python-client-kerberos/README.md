@@ -42,7 +42,43 @@ export SSH_JUMP_HOST=triton-css-gateway0.se-sandb.a465-9q4k.cloudera.site
 export DASHBOARD_HOST=$SSH_JUMP_HOST
 python3 dashboard_tunnel_smoke.py
 python3 dashboard_tunnel_smoke.py --keep-alive   # hold tunnel until Ctrl+C
+python3 dashboard_tunnel_smoke.py --info-only   # pod hostname / CAI env
 ```
+
+### OpenSearch Dashboards UI — CAI Application (Option 2)
+
+Knox does **not** expose Dashboards. `https://127.0.0.1:5601` works **inside the session pod only**; your laptop `localhost` is a different machine.
+
+1. **Project environment variables** (Session → Environment or Project Settings):
+
+   | Variable | Example |
+   |----------|---------|
+   | `SSH_IDENTITY` | `/home/cdsw/id_rsa.pem` (`chmod 600`) |
+   | `SSH_USER` | `frothkoetter` |
+   | `SSH_JUMP_HOST` | `triton-css-gateway0.se-sandb.a465-9q4k.cloudera.site` |
+   | `DASHBOARD_HOST` | same as jump host, or `triton-css-master0...` if 5601 is on master |
+   | `OPENSEARCH_INSECURE` | `1` (tunnel to HTTPS with lab cert) |
+   | `LOCAL_PORT` | `5601` |
+   | `LOCAL_BIND` | `0.0.0.0` (listen in pod for CAI Application proxy) |
+
+2. **Project → Applications → New Application**
+
+   | Field | Value |
+   |-------|--------|
+   | Name | `opensearch-dashboards` |
+   | Subdomain | `opensearch-dashboards` (or default) |
+   | Port | `5601` |
+   | Command | absolute path to `run-dashboard-cai-app.sh` |
+
+   Example command:
+
+   `/home/cdsw/nifi-flow/example-clients/python-client-kerberos/run-dashboard-cai-app.sh`
+
+3. **Launch** the application. Open the **HTTPS URL** the CAI UI shows (workspace domain + subdomain), **not** `localhost` on your laptop.
+
+4. **Stop** the old manual tunnel in the terminal (Ctrl+C) if it also binds 5601 — only one listener on the port.
+
+**Laptop (Option 1):** `ssh -i id_rsa.pem -L 5601:<gateway>:5601 frothkoetter@<gateway>` then `https://localhost:5601`.
 
 **Do not** use `triton-css-gateway…:9200` — OpenSearch listens on **master:9200**. External Knox URLs are in [`python-client-knox-jwt`](../python-client-knox-jwt/).
 
