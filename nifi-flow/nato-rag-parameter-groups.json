@@ -59,6 +59,13 @@
         "sensitive": true
       },
       {
+        "name": "nato.rag.azure.openai.api.key",
+        "assetReferences": [],
+        "value": "CHANGEME_USE_SECRET",
+        "sourceParameterGroupId": null,
+        "sensitive": true
+      },
+      {
         "name": "nato.rag.openai.model",
         "assetReferences": [],
         "value": "text-embedding-3-large",

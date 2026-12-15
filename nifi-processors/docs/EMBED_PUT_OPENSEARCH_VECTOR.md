@@ -1,60 +1,76 @@
-# EmbedPutOpenSearchVector (custom NiFi Python processor)
+# TRITON RAG: custom OpenSearch ingest processors
 
-Stock **PutOpenSearchVector** only calls **api.openai.com** for embeddings. This processor embeds via **Azure OpenAI** or **OpenAI**, then **`_bulk`** indexes into Cloudera Semantic Search.
+Stock **PutOpenSearchVector** only supports **api.openai.com** for embeddings. TRITON provides two replacements:
+
+| Processor | Embeddings | Index dim |
+|-----------|------------|-----------|
+| **EmbedPutOpenSearchVector** | Azure OpenAI or public OpenAI | **3072** (`text-embedding-3-large`) |
+| **LocalEmbedPutOpenSearchVector** | HuggingFace **sentence-transformers** (no external API) | **768** (e.g. `all-MiniLM-L6-v2`) |
 
 ## Flow placement
 
 ```text
-PartitionPdf → ChunkDocument → EmbedPutOpenSearchVector → (success)
-NatoRagChunkExtract (opensearch_jsonl) → EmbedPutOpenSearchVector
+ChunkDocument / NatoRagChunkExtract (opensearch_jsonl)
+    → EmbedPutOpenSearchVector          (cloud)
+    → LocalEmbedPutOpenSearchVector     (air-gapped / dev)
 ```
 
-Replace **PutOpenSearchVector** on the same connections.
+Upload both `.py` files plus `triton_embed_opensearch.py` to the NiFi Python extensions directory.
 
-## Upload to CDF NiFi
+---
 
-1. Copy to NiFi Python extensions path (same as `NatoRagChunkExtract.py`):
-   - `EmbedPutOpenSearchVector.py`
-   - `triton_embed_opensearch.py`
-2. Restart / reload Python processors (NiFi creates a venv with `openai` from `ProcessorDetails.dependencies`).
+## EmbedPutOpenSearchVector (cloud)
 
-## Properties (map to `nato_rag` parameters)
-
-| Property | Example / parameter |
-|----------|---------------------|
-| Embedding API Type | `azure` |
-| OpenAI API Key | `#{nato.rag.openai.api.key}` |
-| OpenAI Model | `text-embedding-3-large` (public OpenAI only) |
-| Azure OpenAI Endpoint | `https://cemea-demo.openai.azure.com/` |
-| Azure Deployment Name | `cemea-hol-text-embedding-3-large` |
-| Azure API Version | `2024-02-01` |
+| Property | Parameter / notes |
+|----------|-------------------|
+| Embedding API Type | `azure` (default) or `openai` |
+| **Azure OpenAI API Key** | `#{nato.rag.azure.openai.api.key}` |
+| Azure OpenAI Endpoint | `#{nato.rag.azure.openai.endpoint}` |
+| Azure Deployment Name | `#{nato.rag.azure.openai.deployment}` |
+| Azure API Version | `#{nato.rag.azure.openai.api.version}` |
+| **OpenAI API Key** | `#{nato.rag.openai.api.key}` — **public OpenAI only** |
+| OpenAI Model | `#{nato.rag.openai.model}` when type = `openai` |
 | Vector Dimension | `3072` |
-| HTTP Host | `https://triton-css-master0....:9200` or Knox `cdp-proxy-api` URL |
-| Index Name | `#{nato.rag.opensearch.index}` |
-| Text / Vector Field | `text` / `vector_embedding` |
-| Username / Password | `#{nato.rag.opensearch.username}` / password |
-| Ranger Role | leave empty unless DLS roles are assigned |
-| Max Chunks Per FlowFile | `0` (NDJSON batch) or `1` if one chunk per FlowFile |
+| HTTP Host / Index / fields | `#{nato.rag.opensearch.*}` |
+
+Venv dependency: `openai`
+
+Index: `nifi-flow/opensearch/triton_ttyd_nato_rag_index_openai_3072.json`
+
+---
+
+## LocalEmbedPutOpenSearchVector (open source, no external API)
+
+| Property | Parameter / notes |
+|----------|-------------------|
+| HuggingFace Model Name | `#{nato.rag.embedding.model}` |
+| HuggingFace API Token | optional `#{nato.rag.embedding.huggingface.api.key}` |
+| Vector Dimension | `768` |
+| HTTP Host / Index / fields | same as cloud |
+
+Venv dependency: `sentence-transformers` (downloads model on first run; needs disk + egress to HuggingFace hub unless cached).
+
+Index: `nifi-flow/opensearch/triton_ttyd_nato_rag_index.json` (**768** knn)
+
+**Do not** mix 3072 Azure index with local 768-d embeddings.
+
+---
 
 ## Input format
 
-NDJSON body (same as **NatoRagChunkExtract** `opensearch_jsonl`):
+NDJSON per line:
 
 ```json
-{"text": "…", "metadata": {"chunk_id": "…", "source_id": "…", "page_start": "42"}}
+{"text": "…", "metadata": {"chunk_id": "…", "source_id": "…"}}
 ```
-
-## Index prerequisite
-
-Create index with **3072**-dim Lucene knn (see `nifi-flow/opensearch/triton_ttyd_nato_rag_index_openai_3072.json`) before ingest.
 
 ## Relationships
 
-- **success** — bulk index OK; attributes `rag.chunk.count`, `rag.opensearch.status`
-- **failure** — `rag.error` (embed auth, dim mismatch, bulk errors)
+- **success** — `rag.chunk.count` set  
+- **failure** — `rag.error`
 
-## Tests (dev)
+## Tests
 
 ```bash
-cd nifi-processors && python3 -m pytest tests/test_triton_embed_opensearch.py -q
+cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 ```

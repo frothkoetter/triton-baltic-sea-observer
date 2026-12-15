@@ -38,7 +38,32 @@ class TestBulk(unittest.TestCase):
 
 
 class TestEmbed(unittest.TestCase):
-    @patch("upload.triton_embed_opensearch.embed_texts")
+    @patch("upload.triton_embed_opensearch.embed_texts_local")
+    def test_ingest_local(self, mock_local) -> None:
+        from upload.triton_embed_opensearch import ingest_flowfile_local
+
+        mock_local.return_value = [[0.0] * 768]
+        with patch("upload.triton_embed_opensearch.opensearch_bulk") as mock_bulk:
+            mock_bulk.return_value = (200, {"errors": False})
+            body = b'{"text": "x", "metadata": {"chunk_id": "c1"}}\n'
+            out = ingest_flowfile_local(
+                body,
+                index="idx",
+                text_field="text",
+                vector_field="vector_embedding",
+                model_name="sentence-transformers/all-MiniLM-L6-v2",
+                hf_token="",
+                expected_dim=768,
+                host="https://os:9200",
+                username="",
+                password="",
+                insecure_tls=True,
+                ranger_role=None,
+                max_chunks_per_flowfile=0,
+            )
+        self.assertEqual(out["chunk_count"], 1)
+
+    @patch("upload.triton_embed_opensearch.embed_texts_cloud")
     @patch("upload.triton_embed_opensearch.opensearch_bulk")
     def test_ingest(self, mock_bulk, mock_embed) -> None:
         from upload.triton_embed_opensearch import ingest_flowfile_body

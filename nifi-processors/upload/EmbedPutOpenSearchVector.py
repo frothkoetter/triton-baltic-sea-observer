@@ -17,7 +17,7 @@ if _EXTENSIONS_DIR.as_posix() not in sys.path:
 from nifiapi.flowfiletransform import FlowFileTransform, FlowFileTransformResult
 from nifiapi.properties import PropertyDescriptor, StandardValidators
 
-from triton_embed_opensearch import ingest_flowfile_body
+from triton_embed_opensearch import ingest_flowfile_cloud
 
 
 class EmbedPutOpenSearchVector(FlowFileTransform):
@@ -25,10 +25,10 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.0"
+        version = "1.1.0"
         description = (
-            "Embed chunk text (Azure OpenAI or OpenAI) and bulk-index into "
-            "Cloudera Semantic Search / OpenSearch with knn_vector field."
+            "Cloud embeddings only (Azure OpenAI or public OpenAI) + OpenSearch bulk. "
+            "For on-cluster open-source embeddings use LocalEmbedPutOpenSearchVector."
         )
         dependencies = ["openai"]
         tags = ["triton", "rag", "opensearch", "azure", "embeddings"]
@@ -40,15 +40,21 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         default_value="azure",
         required=True,
     )
+    AZURE_OPENAI_API_KEY = PropertyDescriptor(
+        name="Azure OpenAI API Key",
+        description="Azure key (#{nato.rag.azure.openai.api.key}). Used when API Type = azure.",
+        required=False,
+        sensitive=True,
+    )
     OPENAI_API_KEY = PropertyDescriptor(
         name="OpenAI API Key",
-        description="OpenAI or Azure OpenAI API key.",
-        required=True,
+        description="Public api.openai.com key (#{nato.rag.openai.api.key}). Used when API Type = openai.",
+        required=False,
         sensitive=True,
     )
     OPENAI_MODEL = PropertyDescriptor(
         name="OpenAI Model",
-        description="Public OpenAI embedding model (openai type).",
+        description="Public OpenAI embedding model (openai type only).",
         default_value="text-embedding-3-large",
         required=True,
     )
@@ -129,6 +135,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
 
     property_descriptors = [
         EMBEDDING_API_TYPE,
+        AZURE_OPENAI_API_KEY,
         OPENAI_API_KEY,
         OPENAI_MODEL,
         AZURE_ENDPOINT,
@@ -152,7 +159,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
 
     def transform(self, context, flowfile):
         api_type = context.getProperty(self.EMBEDDING_API_TYPE).getValue()
-        api_key = context.getProperty(self.OPENAI_API_KEY).getValue()
+        azure_key = context.getProperty(self.AZURE_OPENAI_API_KEY).getValue() or ""
+        openai_key = context.getProperty(self.OPENAI_API_KEY).getValue() or ""
         model = context.getProperty(self.OPENAI_MODEL).getValue()
         azure_ep = context.getProperty(self.AZURE_ENDPOINT).getValue() or ""
         azure_dep = context.getProperty(self.AZURE_DEPLOYMENT).getValue() or ""
@@ -178,15 +186,26 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 relationship="failure",
                 attributes={"rag.error": "Azure OpenAI Endpoint required for azure type"},
             )
+        if api_type == "azure" and not azure_key:
+            return FlowFileTransformResult(
+                relationship="failure",
+                attributes={"rag.error": "Azure OpenAI API Key required for azure type"},
+            )
+        if api_type == "openai" and not openai_key:
+            return FlowFileTransformResult(
+                relationship="failure",
+                attributes={"rag.error": "OpenAI API Key required for openai type"},
+            )
 
         try:
-            result = ingest_flowfile_body(
+            result = ingest_flowfile_cloud(
                 flowfile.getContentsAsBytes(),
                 index=index,
                 text_field=text_f,
                 vector_field=vec_f,
                 api_type=api_type,
-                api_key=api_key,
+                azure_api_key=azure_key,
+                openai_api_key=openai_key,
                 model=model,
                 azure_endpoint=azure_ep,
                 azure_deployment=azure_dep,
