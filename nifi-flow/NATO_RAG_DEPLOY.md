@@ -92,6 +92,33 @@ TTYD-Query (`QueryOpenSearchVector` / HTTP k-NN) muss dieselbe Embedding-Quelle 
 
 ## 5. Smoke
 
+### OpenSearch / CSS (vor NiFi)
+
+Vom **VPN / Netz mit Zugang** zum CSS-Gateway (Cloud Agents erreichen die Sandbox-Gateway-IP oft nicht — TLS-Handshake-Timeout):
+
+**Knox JWT (sandbox, empfohlen):** Zuerst Cluster-State mit [`example-clients/python-client-knox-jwt/`](./example-clients/python-client-knox-jwt/) (Let's Encrypt **staging** root — siehe README dort).
+
+```bash
+cd nifi-flow/scripts
+pip install -r requirements-smoke.txt
+export OPENSEARCH_URL='https://triton-css-gateway…/triton-css/cdp-proxy-token/opensearch'
+export OPENSEARCH_JWT_TOKEN='…'
+export KNOX_CA_CERT=path/to/letsencrypt-stg-root-x1.pem
+export OPENSEARCH_USER='…'   # nur für cdp-proxy-api
+export OPENSEARCH_PASSWORD='…'
+export AZURE_OPENAI_ENDPOINT='https://cemea-demo.openai.azure.com/'
+export AZURE_OPENAI_API_KEY='…'
+export AZURE_OPENAI_DEPLOYMENT='cemea-hol-text-embedding-3-large'
+export AZURE_OPENAI_API_VERSION='2024-02-01'
+python3 opensearch_rag_smoke_test.py --recreate
+```
+
+Nur Index/k-NN ohne Azure: `python3 opensearch_rag_smoke_test.py --random-vectors --recreate`. Default-Index: `triton_ttyd_nato_rag_smoke`.
+
+CSS **Auth**: [`docs/CSS_USER_AUTH_PBC.md`](./docs/CSS_USER_AUTH_PBC.md). **Clients** (Kerberos Python / Knox JWT): [`docs/CSS_CLIENT_SIDE_EXAMPLES.md`](./docs/CSS_CLIENT_SIDE_EXAMPLES.md). **DLS:** [`docs/DLS_SECURITY_CSS_TESTING.md`](./docs/DLS_SECURITY_CSS_TESTING.md).
+
+### Nach Ingest
+
 1. Ingest `AAP-06` (Glossar JSON) → OpenSearch `_count` auf Index `triton_ttyd_nato_rag` **> 0**.
 2. In NiFi: **QueryOpenSearchVector** mit Testfrage „OPSEC AIS“ **oder** TTYD `GET /api/agents/ttyd/rag/search?q=OPSEC` mit `TTYD_RAG_OPENSEARCH_URL` (#332).
 
