@@ -106,12 +106,56 @@ curl --cacert "$CA_CERT" -H "Authorization: Bearer $KNOX_JWT" \
 
 Document-level security (`ranger_role`) is separate — see [`DLS_SECURITY_CSS_TESTING.md`](./DLS_SECURITY_CSS_TESTING.md).
 
+## TRITON sandbox (field notes)
+
+Hosts (example):
+
+| Host | Use |
+|------|-----|
+| `triton-css-master0.se-sandb.a465-9q4k.cloudera.site` | **OpenSearch REST on port 9200** (from inside VPC / SSH) |
+| `triton-css-gateway.se-sandb.a465-9q4k.cloudera.site` | **Knox** — path `/triton-css/cdp-proxy-api/opensearch/` or `…/cdp-proxy-token/opensearch/` (**no `:9200`**) |
+
+### Common mistakes
+
+1. **Literal `{hostname}` in curl** — wrong: `https://{triton-css-master0…}:9200/…`. Use **`https://${OPENSEARCH_HOST}:9200/…`** or the full URL without braces.
+2. **`:9200` on the gateway** — connection refused; Knox listens on **443** with path prefix, not 9200.
+3. **`WWW-Authenticate: Negotiate`** on master:9200 with `-u frothkoetter:password` — node expects **Kerberos**, not Basic, for that principal. After `kinit -kt my.keytab frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE`:
+
+```bash
+OPENSEARCH_HOST="triton-css-master0.se-sandb.a465-9q4k.cloudera.site"
+OPENSEARCH_URL="https://${OPENSEARCH_HOST}:9200"
+curl -k --negotiate -u : "${OPENSEARCH_URL}/"
+curl -k --negotiate -u : "${OPENSEARCH_URL}/_plugins/_security/authinfo?pretty"
+```
+
+4. **Admin Security API** (role patch from PDF) — use **internal `admin`** on **master** (your successful run):
+
+```bash
+curl -k -u admin:admin -X PATCH \
+  "${OPENSEARCH_URL}/_plugins/_security/api/roles/ranger_authorized_role" \
+  -H 'Content-Type: application/json' \
+  -d '[{"op":"add","path":"/cluster_permissions","value":["cluster:monitor/main","cluster:monitor/health"]}]'
+```
+
+5. **Never `export PWD=…`** in bash — overwrites the working directory variable. Use `OPENSEARCH_PASSWORD` or a read-only var.
+6. **`./f.sh: Permission denied`** — run `bash f.sh` or `chmod +x f.sh` (and ensure the mount allows execute).
+
+### CDSW / laptop → cluster
+
+- `kinit -kt my.keytab frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE` on the client.
+- **SSH** to master with forwarded credentials: `ssh -K frothkoetter@triton-css-master0…` then **Kerberos curl** as above.
+- Or stay off master and use **Knox** + Basic/JWT from [`opensearch_rag_smoke_test.py`](../scripts/opensearch_rag_smoke_test.py) with `KNOX_CA_CERT`.
+
+Helper script (on master, after kinit): [`../scripts/css-triton-opensearch-verify.sh`](../scripts/css-triton-opensearch-verify.sh).
+
 ## Troubleshooting
 
 | Symptom | Check |
 |---------|--------|
 | 401 via Knox api | Linux/PAM user on gateway; internal OpenSearch user + password; Ranger Knox policy for `OPENSEARCH` on `cdp-proxy-api`. |
 | 401 via Knox token | JWT not expired; audience `cdp-proxy-token`; user allowed on `opensearch` service. |
+| `Negotiate` on master:9200 | Use `kinit` + `curl --negotiate -u :`, not Basic password. |
+| Connection refused :9200 on gateway | Use Knox URL on 443, not gateway:9200. |
 | TLS / handshake errors | Wrong CA file (staging root vs CM bundle); try `gateway-client-trust.pem` with `--partial-chain` in Knox JWT client. |
-| `_cluster/health` forbidden | `ranger_authorized_role` cluster permissions (Kerberos section in PDF). |
+| `_cluster/health` forbidden | `ranger_authorized_role` cluster permissions (Kerberos section in PDF) — you fixed with admin PATCH. |
 | User has no roles in `authinfo` | Ranger role mapping; zero roles can break DLS query rewrite (see DLS doc). |
