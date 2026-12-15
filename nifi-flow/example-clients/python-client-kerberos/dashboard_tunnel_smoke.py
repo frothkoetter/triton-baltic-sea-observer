@@ -48,6 +48,54 @@ def _wait_for_port(host: str, port: int, timeout_s: float) -> bool:
     return False
 
 
+def print_session_network_info() -> None:
+    """CAI/CDSW: 127.0.0.1 is inside this pod; laptop localhost is a different machine."""
+    import subprocess as sp
+
+    print("=== CAI session network (this pod) ===")
+    for cmd in (
+        "hostname",
+        "hostname -f 2>/dev/null || hostname",
+        "cat /etc/hostname 2>/dev/null",
+    ):
+        try:
+            out = sp.check_output(cmd, shell=True, text=True, stderr=subprocess.DEVNULL).strip()
+            print(f"  {cmd.split()[0]}: {out}")
+        except (sp.CalledProcessError, FileNotFoundError):
+            pass
+    hn = _env("HOSTNAME")
+    if hn:
+        print(f"  HOSTNAME env: {hn}")
+    try:
+        out = sp.check_output("hostname -I 2>/dev/null || true", shell=True, text=True).strip()
+        if out:
+            print(f"  pod IPv4: {out}")
+    except sp.CalledProcessError:
+        pass
+    for key in sorted(os.environ):
+        ku = key.upper()
+        if any(
+            x in ku
+            for x in (
+                "CDSW",
+                "CML",
+                "MLX",
+                "WORKSPACE",
+                "SESSION",
+                "PROJECT",
+                "DOMAIN",
+                "NAMESPACE",
+                "POD",
+            )
+        ):
+            print(f"  {key}={os.environ[key][:120]}")
+    print(
+        "  Browser on your laptop cannot use this pod's 127.0.0.1.\n"
+        "  Use laptop ssh -L, or CAI Project → Applications (expose a port), or Dev/Preview URLs."
+    )
+    print()
+
+
 def _probe_https(url: str, ca: str, insecure: bool) -> tuple[int, str]:
     ctx = ssl.create_default_context()
     if insecure:
@@ -73,7 +121,23 @@ def main() -> int:
         help="Keep SSH tunnel until Ctrl+C (for manual browser via CAI port proxy)",
     )
     parser.add_argument("--local-port", type=int, default=int(_env("LOCAL_PORT", "5601")))
+    parser.add_argument(
+        "--bind-host",
+        default=_env("LOCAL_BIND", "127.0.0.1"),
+        help="SSH -L listen address in this pod (default 127.0.0.1; 0.0.0.0 only helps CAI Applications)",
+    )
+    parser.add_argument(
+        "--info-only",
+        action="store_true",
+        help="Print pod/session network hints and exit",
+    )
     args = parser.parse_args()
+
+    if args.info_only:
+        print_session_network_info()
+        return 0
+
+    print_session_network_info()
 
     identity = _env("SSH_IDENTITY") or _env("SSH_KEY")
     user = _env("SSH_USER", "frothkoetter")
@@ -93,7 +157,8 @@ def main() -> int:
 
     local_port = args.local_port
     remote_spec = f"{dash_host}:{local_port}"
-    bind = f"127.0.0.1:{local_port}:{remote_spec}"
+    bind_host = args.bind_host or "127.0.0.1"
+    bind = f"{bind_host}:{local_port}:{remote_spec}"
     target = f"{user}@{jump}"
 
     ssh_cmd = [
@@ -136,13 +201,14 @@ def main() -> int:
         print("SSH exited early:", err or proc.returncode, file=sys.stderr)
         return 1
 
-    print(f"Waiting for 127.0.0.1:{local_port} …")
-    if not _wait_for_port("127.0.0.1", local_port, timeout_s=45):
+    print(f"Waiting for {bind_host}:{local_port} …")
+    if not _wait_for_port(bind_host if bind_host != "0.0.0.0" else "127.0.0.1", local_port, timeout_s=45):
         err = (proc.stderr.read() or b"").decode("utf-8", errors="replace")
         print("Port did not open. ssh stderr:", err[:2000], file=sys.stderr)
         return 1
 
-    url = f"https://127.0.0.1:{local_port}/"
+    probe_host = "127.0.0.1" if bind_host == "0.0.0.0" else bind_host
+    url = f"https://{probe_host}:{local_port}/"
     ca = _env("CA_CERTIFICATE_PATH") or _env("CA")
     insecure = _env("OPENSEARCH_INSECURE", "").lower() in {"1", "true", "yes"}
     print(f"Probing {url} (verify TLS: {not insecure and bool(ca)}) …")
@@ -154,9 +220,14 @@ def main() -> int:
     if code in (200, 302, 401, 403):
         print()
         print("Tunnel OK inside this CAI session:")
-        print(f"  URL (session localhost only): {url}")
+        print(f"  Probe URL (inside this pod): {url}")
+        if bind_host == "0.0.0.0":
+            print(
+                "  Listening on all interfaces in pod — register CAI Application on this port "
+                f"({local_port}) for a workspace HTTPS link."
+            )
         print(
-            "  Laptop browser needs the same ssh -L on your laptop, or CAI Ports/Preview if enabled."
+            "  Laptop browser: run the same ssh -L on the laptop, then https://localhost:5601/"
         )
     else:
         print("Unexpected status — check DASHBOARD_HOST (gateway vs master) and port 5601.", file=sys.stderr)
