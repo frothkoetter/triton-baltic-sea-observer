@@ -52,10 +52,13 @@ def main() -> int:
     doc = {
         "text": "OPSEC AIS maritime Baltic NATO smoke test",
         "vector_embedding": vec,
-        "ranger_role": ["triton_rag_read"],
     }
+    dls = os.environ.get("OPENSEARCH_DLS_ROLE", "").strip()
+    if dls:
+        doc["ranger_role"] = [r.strip() for r in dls.split(",") if r.strip()]
     client.index(index=INDEX, id="smoke-1", body=doc, refresh=True)
-    print("indexed 1 doc, dim", DIM)
+    count = client.count(index=INDEX)["count"]
+    print(f"indexed 1 doc, dim {DIM}, _count={count} (ranger_role only if OPENSEARCH_DLS_ROLE set)")
     query = {
         "size": 3,
         "query": {"knn": {"vector_embedding": {"vector": vec, "k": 3}}},

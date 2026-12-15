@@ -56,6 +56,8 @@ Dev-only TLS skip (matches `curl -k`): `export OPENSEARCH_INSECURE=1`.
 
 Ensure `ranger_authorized_role` has cluster monitor permissions ([`CSS_USER_AUTH_PBC.md`](../../docs/CSS_USER_AUTH_PBC.md)).
 
+**DLS / empty k-NN hits:** `client_vector.py` skips `ranger_role` on the test doc unless `OPENSEARCH_DLS_ROLE` is set. Indexing `ranger_role: ["triton_rag_read"]` while your user only has `ranger_authorized_role` makes **search return `[]`**. Re-run after `git pull` or delete index `triton_rag_kerb_smoke` and run again without `OPENSEARCH_DLS_ROLE`.
+
 ## Java example
 
 The PbC guide also documents a **Java** HttpClient 5 + JAAS keytab client (`jaas.conf`, truststore JKS). Not vendored here; use Cloudera’s distribution or mirror under `example-clients/java-client-kerberos/` when needed.
