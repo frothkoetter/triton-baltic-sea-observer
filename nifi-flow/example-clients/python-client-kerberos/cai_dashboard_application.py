@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Cloudera AI Application: expose OpenSearch Dashboards on CDSW_APP_PORT.
+"""Cloudera AI Application: HTTP on CDSW_APP_PORT -> HTTPS Dashboards via SSH -L.
 
-CAI proxies https://<subdomain>.<ml-domain>/ to a process listening on 127.0.0.1:CDSW_APP_PORT.
-Binds APP_PORT immediately (avoids stuck Starting) and answers plain HTTP health probes locally;
-other traffic is TCP-forwarded to SSH -L -> gateway:5601 (HTTPS Dashboards).
+CAI edge terminates TLS and forwards plain HTTP to 127.0.0.1:CDSW_APP_PORT.
+Dashboards on the cluster listens on HTTPS :5601 — use an HTTP reverse proxy, not TCP passthrough.
 
-Project Application → Script: example-clients/python-client-kerberos/cai_dashboard_application.py
+Health (optional): GET /healthz -> 200 OK. All other paths proxy to the tunnel.
+
+Script: example-clients/python-client-kerberos/cai_dashboard_application.py
 Env: SSH_IDENTITY, SSH_USER, SSH_JUMP_HOST, DASHBOARD_HOST
 """
 from __future__ import annotations
 
+import http.client
 import os
 import socket
+import ssl
 import subprocess
 import sys
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 def _env(name: str) -> str:
@@ -36,123 +40,140 @@ def _wait_port(host: str, port: int, timeout: float) -> None:
     raise SystemExit(f"Timeout waiting for {host}:{port}")
 
 
-def _is_platform_health(data: bytes) -> bool:
-    if not data:
-        return False
-    first = data.split(b"\r\n", 1)[0].decode("latin-1", errors="replace")
-    if not (first.startswith("GET ") or first.startswith("HEAD ")):
-        return False
-    if not (first.endswith(" HTTP/1.0") or first.endswith(" HTTP/1.1")):
-        return False
-    # CAI readiness probes are simple GET / (not Dashboards assets)
-    path = first.split(" ", 2)[1] if first.count(" ") >= 2 else "/"
-    return path in {"/", "/health", "/status", "/healthz"}
+_tunnel_ready = threading.Event()
+_backend_host = "127.0.0.1"
+_backend_port = 15601
+_ssl_context: ssl.SSLContext | None = None
 
 
-def _http_response(status: int, body: str) -> bytes:
-    reason = {200: "OK", 503: "Service Unavailable"}.get(status, "OK")
-    blob = body.encode("utf-8")
-    hdr = (
-        f"HTTP/1.1 {status} {reason}\r\n"
-        f"Content-Type: text/plain; charset=utf-8\r\n"
-        f"Content-Length: {len(blob)}\r\n"
-        f"Connection: close\r\n\r\n"
-    )
-    return hdr.encode("ascii") + blob
+def _ssl() -> ssl.SSLContext:
+    global _ssl_context
+    if _ssl_context is None:
+        _ssl_context = ssl.create_default_context()
+        _ssl_context.check_hostname = False
+        _ssl_context.verify_mode = ssl.CERT_NONE
+    return _ssl_context
 
 
-def _pipe(a: socket.socket, b: socket.socket) -> None:
-    try:
-        while True:
-            data = a.recv(65536)
-            if not data:
-                break
-            b.sendall(data)
-    except OSError:
-        pass
+class _DashboardsProxyHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt: str, *args) -> None:
+        print(f"{self.address_string()} - {fmt % args}", flush=True)
+
+    def do_GET(self) -> None:
+        self._dispatch()
+
+    def do_HEAD(self) -> None:
+        self._dispatch()
+
+    def do_POST(self) -> None:
+        self._dispatch()
+
+    def do_PUT(self) -> None:
+        self._dispatch()
+
+    def do_DELETE(self) -> None:
+        self._dispatch()
+
+    def do_PATCH(self) -> None:
+        self._dispatch()
+
+    def do_OPTIONS(self) -> None:
+        self._dispatch()
+
+    def _dispatch(self) -> None:
+        if self.path.split("?", 1)[0] in ("/healthz", "/health", "/status"):
+            body = b"OK\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+            return
+
+        if not _tunnel_ready.is_set():
+            if not _tunnel_ready.wait(timeout=120):
+                body = b"Dashboards tunnel not ready\n"
+                self.send_response(503)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(body)
+                return
+
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        body = self.rfile.read(length) if length else None
+
+        headers = {k: v for k, v in self.headers.items()}
+        # CAI sets Host to subdomain; Dashboards expects cluster host or accepts any
+        dash_fqdn = os.environ.get("DASHBOARD_HOST", "").strip()
+        if dash_fqdn:
+            headers["Host"] = f"{dash_fqdn}:{os.environ.get('DASHBOARD_REMOTE_PORT', '5601')}"
+        headers.pop("Connection", None)
+
+        try:
+            conn = http.client.HTTPSConnection(
+                _backend_host,
+                _backend_port,
+                context=_ssl(),
+                timeout=120,
+            )
+            conn.request(self.command, self.path, body=body, headers=headers)
+            resp = conn.getresponse()
+            self.send_response(resp.status, resp.reason)
+            skip = {"transfer-encoding", "connection", "keep-alive"}
+            for key, val in resp.getheaders():
+                if key.lower() not in skip:
+                    self.send_header(key, val)
+            self.end_headers()
+            if self.command != "HEAD":
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            resp.close()
+            conn.close()
+        except OSError as exc:
+            print(f"proxy error: {exc}", file=sys.stderr, flush=True)
+            err = f"proxy error: {exc}\n".encode()
+            self.send_response(502)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(err)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(err)
 
 
-def _relay(client: socket.socket, first: bytes, backend: tuple[str, int]) -> None:
-    try:
-        upstream = socket.create_connection(backend, timeout=30)
-    except OSError as e:
-        print(f"backend connect failed: {e}", file=sys.stderr, flush=True)
-        client.close()
-        return
-    try:
-        if first:
-            upstream.sendall(first)
-        t1 = threading.Thread(target=_pipe, args=(client, upstream), daemon=True)
-        t2 = threading.Thread(target=_pipe, args=(upstream, client), daemon=True)
-        t1.start()
-        t2.start()
-        t1.join()
-        t2.join()
-    finally:
-        client.close()
-        upstream.close()
-
-
-def _start_ssh_tunnel(
-    ssh_cmd: list[str],
-    backend_port: int,
-    ready: threading.Event,
-) -> None:
+def _start_ssh_tunnel(ssh_cmd: list[str], backend_port: int) -> None:
     print("SSH tunnel:", " ".join(ssh_cmd), flush=True)
     ssh = subprocess.Popen(ssh_cmd, stdin=subprocess.DEVNULL)
     time.sleep(1.0)
     if ssh.poll() is not None:
         print(f"SSH failed (exit {ssh.returncode})", file=sys.stderr, flush=True)
         return
-    print(f"Waiting for tunnel 127.0.0.1:{backend_port} …", flush=True)
+    print(f"Waiting for tunnel {_backend_host}:{backend_port} …", flush=True)
     try:
-        _wait_port("127.0.0.1", backend_port, 120.0)
+        _wait_port(_backend_host, backend_port, 120.0)
     except SystemExit as e:
         print(str(e), file=sys.stderr, flush=True)
         return
-    ready.set()
-    print("SSH tunnel ready.", flush=True)
+    _tunnel_ready.set()
+    print("SSH tunnel ready — proxying HTTP -> HTTPS Dashboards.", flush=True)
     ssh.wait()
 
 
-def _handle_client(
-    client: socket.socket,
-    backend: tuple[str, int],
-    tunnel_ready: threading.Event,
-) -> None:
-    try:
-        client.settimeout(30)
-        first = client.recv(4096)
-    except OSError:
-        client.close()
-        return
-
-    if _is_platform_health(first):
-        if tunnel_ready.is_set():
-            client.sendall(_http_response(200, "OK"))
-        else:
-            client.sendall(_http_response(503, "tunnel starting"))
-        client.close()
-        return
-
-    if not tunnel_ready.wait(timeout=120):
-        try:
-            client.sendall(_http_response(503, "tunnel timeout"))
-        except OSError:
-            pass
-        client.close()
-        return
-
-    _relay(client, first, backend)
-
-
 def main() -> int:
+    global _backend_port
     app_port = int(
         os.environ.get("CDSW_APP_PORT")
         or os.environ.get("CDSW_READONLY_PORT")
         or "8090"
     )
-    backend_port = int(os.environ.get("DASHBOARD_TUNNEL_LOCAL_PORT", "15601"))
+    _backend_port = int(os.environ.get("DASHBOARD_TUNNEL_LOCAL_PORT", "15601"))
 
     identity = os.path.expanduser(_env("SSH_IDENTITY"))
     user = _env("SSH_USER")
@@ -160,7 +181,7 @@ def main() -> int:
     dash = os.environ.get("DASHBOARD_HOST", jump).strip() or jump
     remote_dashboard_port = int(os.environ.get("DASHBOARD_REMOTE_PORT", "5601"))
 
-    bind = f"127.0.0.1:{backend_port}:{dash}:{remote_dashboard_port}"
+    bind = f"127.0.0.1:{_backend_port}:{dash}:{remote_dashboard_port}"
     ssh_cmd = [
         "ssh",
         "-i",
@@ -177,40 +198,25 @@ def main() -> int:
         f"{user}@{jump}",
     ]
 
-    tunnel_ready = threading.Event()
     threading.Thread(
         target=_start_ssh_tunnel,
-        args=(ssh_cmd, backend_port, tunnel_ready),
+        args=(ssh_cmd, _backend_port),
         daemon=True,
     ).start()
 
-    listen = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    listen.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    listen.bind(("127.0.0.1", app_port))
-    listen.listen(64)
+    server = ThreadingHTTPServer(("127.0.0.1", app_port), _DashboardsProxyHandler)
     print(
-        f"CAI Application listening 127.0.0.1:{app_port} "
-        f"(health on GET /; HTTPS proxy -> 127.0.0.1:{backend_port} when tunnel up)",
+        f"CAI HTTP proxy on 127.0.0.1:{app_port} "
+        f"-> https://{_backend_host}:{_backend_port}/ (OpenSearch Dashboards)",
         flush=True,
     )
-    print(
-        "Open the application from CAI Applications page (subdomain URL).",
-        flush=True,
-    )
-
-    backend = ("127.0.0.1", backend_port)
+    print("Open the application from the CAI Applications subdomain link.", flush=True)
     try:
-        while True:
-            client, _addr = listen.accept()
-            threading.Thread(
-                target=_handle_client,
-                args=(client, backend, tunnel_ready),
-                daemon=True,
-            ).start()
+        server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
-        listen.close()
+        server.server_close()
     return 0
 
 
