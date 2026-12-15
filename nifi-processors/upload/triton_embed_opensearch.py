@@ -61,43 +61,6 @@ def document_from_record(
     return doc
 
 
-_MODEL_CACHE: dict[str, Any] = {}
-
-
-def embed_texts_local(
-    texts: list[str],
-    *,
-    model_name: str,
-    hf_token: str,
-    expected_dim: int,
-) -> list[list[float]]:
-    if not texts:
-        return []
-    if not model_name:
-        raise ValueError("HuggingFace model name required")
-    try:
-        from sentence_transformers import SentenceTransformer
-    except ImportError as e:
-        raise RuntimeError(
-            "sentence-transformers required for local embeddings"
-        ) from e
-
-    if model_name not in _MODEL_CACHE:
-        kwargs: dict[str, Any] = {}
-        if hf_token:
-            kwargs["token"] = hf_token
-        _MODEL_CACHE[model_name] = SentenceTransformer(model_name, **kwargs)
-    model = _MODEL_CACHE[model_name]
-    encoded = model.encode(texts, normalize_embeddings=True, convert_to_numpy=True)
-    vectors: list[list[float]] = []
-    for row in encoded:
-        vec = [float(x) for x in row]
-        if expected_dim and len(vec) != expected_dim:
-            raise ValueError(f"embedding dim {len(vec)} != expected {expected_dim}")
-        vectors.append(vec)
-    return vectors
-
-
 def embed_texts_cloud(
     texts: list[str],
     *,
@@ -279,44 +242,6 @@ def ingest_flowfile_cloud(
         azure_endpoint=azure_endpoint,
         azure_deployment=azure_deployment,
         azure_api_version=azure_api_version,
-        expected_dim=expected_dim,
-    )
-    return _ingest_records(
-        records,
-        vectors,
-        index=index,
-        text_field=text_field,
-        vector_field=vector_field,
-        host=host,
-        username=username,
-        password=password,
-        insecure_tls=insecure_tls,
-        ranger_role=ranger_role,
-    )
-
-
-def ingest_flowfile_local(
-    body: bytes,
-    *,
-    index: str,
-    text_field: str,
-    vector_field: str,
-    model_name: str,
-    hf_token: str,
-    expected_dim: int,
-    host: str,
-    username: str,
-    password: str,
-    insecure_tls: bool,
-    ranger_role: list[str] | None,
-    max_chunks_per_flowfile: int,
-) -> dict[str, Any]:
-    records = _prepare_records(body, max_chunks_per_flowfile)
-    texts = [r.get("text") or "" for r in records]
-    vectors = embed_texts_local(
-        texts,
-        model_name=model_name,
-        hf_token=hf_token,
         expected_dim=expected_dim,
     )
     return _ingest_records(

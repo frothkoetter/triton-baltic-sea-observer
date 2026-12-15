@@ -27,8 +27,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     class ProcessorDetails:
         version = "1.1.0"
         description = (
-            "Cloud embeddings only (Azure OpenAI or public OpenAI) + OpenSearch bulk. "
-            "For on-cluster open-source embeddings use LocalEmbedPutOpenSearchVector."
+            "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
+            "Replaces stock PutOpenSearchVector for Azure API keys."
         )
         dependencies = ["openai"]
         tags = ["triton", "rag", "opensearch", "azure", "embeddings"]

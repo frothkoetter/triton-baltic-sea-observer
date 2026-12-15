@@ -88,7 +88,8 @@ Der ReadyFlow- und TRITON-**PutOpenSearchVector** (`Embedding Model` = **OpenAI 
 | **OpenAI (Standard)** | `nato.rag.openai.api.key` + `nato.rag.openai.model` in **PutOpenSearchVector** (wie Technical Preview ReadyFlow). |
 | **Azure OpenAI** | **`EmbedPutOpenSearchVector`**: **Azure OpenAI API Key** = `nato.rag.azure.openai.api.key` (nicht `nato.rag.openai.api.key`). |
 | **Public OpenAI** | Gleicher Prozessor, API Type `openai`, Key `nato.rag.openai.api.key`. |
-| **Lokal / air-gap** | **`LocalEmbedPutOpenSearchVector`** + `nato.rag.embedding.model` (768-d Index). Siehe [`EMBED_PUT_OPENSEARCH_VECTOR.md`](../nifi-processors/docs/EMBED_PUT_OPENSEARCH_VECTOR.md). |
+
+Siehe [`EMBED_PUT_OPENSEARCH_VECTOR.md`](../nifi-processors/docs/EMBED_PUT_OPENSEARCH_VECTOR.md).
 
 TTYD-Query (`QueryOpenSearchVector` / HTTP k-NN) muss dieselbe Embedding-Quelle und **Dimension** wie der Ingest-Index verwenden.
 

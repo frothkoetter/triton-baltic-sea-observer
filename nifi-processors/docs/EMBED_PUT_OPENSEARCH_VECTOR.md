@@ -1,25 +1,21 @@
-# TRITON RAG: custom OpenSearch ingest processors
+# TRITON RAG: EmbedPutOpenSearchVector (Azure / OpenAI)
 
-Stock **PutOpenSearchVector** only supports **api.openai.com** for embeddings. TRITON provides two replacements:
+Stock **PutOpenSearchVector** only supports **api.openai.com** for embeddings. Use **EmbedPutOpenSearchVector** for **Azure OpenAI** or public **OpenAI**, then bulk-index into Cloudera Semantic Search.
 
 | Processor | Embeddings | Index dim |
 |-----------|------------|-----------|
 | **EmbedPutOpenSearchVector** | Azure OpenAI or public OpenAI | **3072** (`text-embedding-3-large`) |
-| **LocalEmbedPutOpenSearchVector** | HuggingFace **sentence-transformers** (no external API) | **768** (e.g. `all-MiniLM-L6-v2`) |
 
 ## Flow placement
 
 ```text
 ChunkDocument / NatoRagChunkExtract (opensearch_jsonl)
-    → EmbedPutOpenSearchVector          (cloud)
-    → LocalEmbedPutOpenSearchVector     (air-gapped / dev)
+    → EmbedPutOpenSearchVector
 ```
 
-Upload both `.py` files plus `triton_embed_opensearch.py` to the NiFi Python extensions directory.
+Upload `EmbedPutOpenSearchVector.py` plus `triton_embed_opensearch.py` to the NiFi Python extensions directory.
 
----
-
-## EmbedPutOpenSearchVector (cloud)
+## Properties
 
 | Property | Parameter / notes |
 |----------|-------------------|
@@ -33,28 +29,9 @@ Upload both `.py` files plus `triton_embed_opensearch.py` to the NiFi Python ext
 | Vector Dimension | `3072` |
 | HTTP Host / Index / fields | `#{nato.rag.opensearch.*}` |
 
-Venv dependency: `openai`
+Venv dependency: `openai` (~50 MB on the NiFi python work volume).
 
 Index: `nifi-flow/opensearch/triton_ttyd_nato_rag_index_openai_3072.json`
-
----
-
-## LocalEmbedPutOpenSearchVector (open source, no external API)
-
-| Property | Parameter / notes |
-|----------|-------------------|
-| HuggingFace Model Name | `#{nato.rag.embedding.model}` |
-| HuggingFace API Token | optional `#{nato.rag.embedding.huggingface.api.key}` |
-| Vector Dimension | `768` |
-| HTTP Host / Index / fields | same as cloud |
-
-Venv dependency: `sentence-transformers` (downloads model on first run; needs disk + egress to HuggingFace hub unless cached).
-
-Index: `nifi-flow/opensearch/triton_ttyd_nato_rag_index.json` (**768** knn)
-
-**Do not** mix 3072 Azure index with local 768-d embeddings.
-
----
 
 ## Input format
 
