@@ -40,6 +40,10 @@
       },
       "region_tags": {
         "type": "keyword"
+      },
+      "ranger_role": {
+        "type": "keyword",
+        "doc": "Document-Level Security (Ranger). Required when DLS plugin is enabled; see docs/DLS_SECURITY_CSS_TESTING.md"
       }
     }
   }

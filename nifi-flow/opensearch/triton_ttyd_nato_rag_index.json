@@ -40,6 +40,9 @@
       },
       "region_tags": {
         "type": "keyword"
+      },
+      "ranger_role": {
+        "type": "keyword"
       }
     }
   }

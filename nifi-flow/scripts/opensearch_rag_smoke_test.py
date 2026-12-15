@@ -56,24 +56,12 @@ def _auth_headers() -> dict[str, str]:
     raise SystemExit("Set OPENSEARCH_JWT_TOKEN or OPENSEARCH_USER + OPENSEARCH_PASSWORD")
 
 
-class _PartialChainAdapter(HTTPAdapter):
-    def init_poolmanager(self, *args, **kwargs):
-        ca = os.environ.get("KNOX_CA_CERT") or os.environ.get("OPENSEARCH_CA_CERT")
-        ctx = ssl.create_default_context(cafile=ca) if ca else ssl.create_default_context()
-        if hasattr(ssl, "VERIFY_X509_PARTIAL_CHAIN"):
-            ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-        kwargs["ssl_context"] = ctx
-        return super().init_poolmanager(*args, **kwargs)
-
-
 def _http_session() -> requests.Session:
     session = requests.Session()
     ca = os.environ.get("KNOX_CA_CERT") or os.environ.get("OPENSEARCH_CA_CERT")
     if ca:
         session.verify = ca
-    if os.environ.get("KNOX_PARTIAL_CHAIN", "").strip().lower() in {"1", "true", "yes"}:
-        session.mount("https://", _PartialChainAdapter())
-    elif ca is None and os.environ.get("OPENSEARCH_INSECURE", "").strip() == "1":
+    elif os.environ.get("OPENSEARCH_INSECURE", "").strip() == "1":
         session.verify = False
     return session
 
@@ -128,6 +116,7 @@ def index_body() -> dict:
                 },
                 "chunk_id": {"type": "keyword"},
                 "source_id": {"type": "keyword"},
+                "ranger_role": {"type": "keyword"},
             }
         },
     }
