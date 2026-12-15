@@ -1,0 +1,40 @@
+# Python Kerberos client (Cloudera Semantic Search PbC)
+
+Based on *Client-side examples* — **opensearch-py** + **requests_kerberos**. Must run in the **same VPC** as the cluster (CDSW, Data Hub edge node, SSH on `*-master0`).
+
+## TRITON sandbox
+
+```bash
+# 1) Ticket (CDP user keytab)
+kinit -kt my.keytab frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE
+klist
+
+# 2) Copy from cluster / CM host when off-master:
+#    - cm-auto-global_cacerts.pem
+#    - /etc/krb5.conf (realm SE-SANDB.A465-9Q4K.CLOUDERA.SITE)
+
+export OPENSEARCH_HOST=triton-css-master0.se-sandb.a465-9q4k.cloudera.site
+export OPENSEARCH_PORT=9200
+export PRINCIPAL=frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE
+export CA_CERTIFICATE_PATH=/path/to/cm-auto-global_cacerts.pem
+
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+python3 client.py
+python3 client_vector.py
+```
+
+**Do not** use `triton-css-gateway…:9200` — OpenSearch listens on **master:9200**. External Knox URLs are in [`python-client-knox-jwt`](../python-client-knox-jwt/).
+
+Dev-only (matches `curl -k`): `export OPENSEARCH_INSECURE=1`.
+
+Ensure `ranger_authorized_role` has cluster monitor permissions ([`CSS_USER_AUTH_PBC.md`](../../docs/CSS_USER_AUTH_PBC.md)).
+
+## Java example
+
+The PbC guide also documents a **Java** HttpClient 5 + JAAS keytab client (`jaas.conf`, truststore JKS). Not vendored here; use Cloudera’s distribution or mirror under `example-clients/java-client-kerberos/` when needed.
+
+## References
+
+- [OpenSearch Python client](https://docs.opensearch.org/latest/clients/python-low-level/)
+- [k-NN basics sample](https://github.com/opensearch-project/opensearch-py/blob/main/samples/knn/knn_basics.py)

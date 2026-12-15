@@ -148,6 +148,8 @@ curl -k -u admin:admin -X PATCH \
 
 Helper script (on master, after kinit): [`../scripts/css-triton-opensearch-verify.sh`](../scripts/css-triton-opensearch-verify.sh).
 
+**PbC Python/Java clients** (opensearch-py, k-NN sample): [`CSS_CLIENT_SIDE_EXAMPLES.md`](./CSS_CLIENT_SIDE_EXAMPLES.md) → [`../example-clients/python-client-kerberos`](../example-clients/python-client-kerberos/).
+
 ## Troubleshooting
 
 | Symptom | Check |

@@ -115,7 +115,7 @@ python3 opensearch_rag_smoke_test.py --recreate
 
 Nur Index/k-NN ohne Azure: `python3 opensearch_rag_smoke_test.py --random-vectors --recreate`. Default-Index: `triton_ttyd_nato_rag_smoke`.
 
-CSS **Auth** (Basic / JWT / machine user): [`docs/CSS_USER_AUTH_PBC.md`](./docs/CSS_USER_AUTH_PBC.md). **DLS:** [`docs/DLS_SECURITY_CSS_TESTING.md`](./docs/DLS_SECURITY_CSS_TESTING.md).
+CSS **Auth**: [`docs/CSS_USER_AUTH_PBC.md`](./docs/CSS_USER_AUTH_PBC.md). **Clients** (Kerberos Python / Knox JWT): [`docs/CSS_CLIENT_SIDE_EXAMPLES.md`](./docs/CSS_CLIENT_SIDE_EXAMPLES.md). **DLS:** [`docs/DLS_SECURITY_CSS_TESTING.md`](./docs/DLS_SECURITY_CSS_TESTING.md).
 
 ### Nach Ingest
 

@@ -13,6 +13,7 @@ set -euo pipefail
 
 OPENSEARCH_HOST="${OPENSEARCH_HOST:-triton-css-master0.se-sandb.a465-9q4k.cloudera.site}"
 OPENSEARCH_URL="https://${OPENSEARCH_HOST}:9200"
+# Set CURL_EXTRA="" and add --cacert when you have cm-auto-global_cacerts.pem
 CURL_EXTRA="${CURL_EXTRA:--k}"
 
 echo "Kerberos ticket:"
@@ -22,7 +23,7 @@ if [[ "${PATCH_RANGER_ROLE:-}" == "1" ]]; then
   AU="${OPENSEARCH_ADMIN_USER:-admin}"
   AP="${OPENSEARCH_ADMIN_PASSWORD:?set OPENSEARCH_ADMIN_PASSWORD}"
   echo "PATCH ranger_authorized_role (admin)…"
-  curl "${CURL_EXTRA[@]}" -u "${AU}:${AP}" -X PATCH \
+  curl $CURL_EXTRA -u "${AU}:${AP}" -X PATCH \
     "${OPENSEARCH_URL}/_plugins/_security/api/roles/ranger_authorized_role" \
     -H 'Content-Type: application/json' \
     -d '[{"op":"add","path":"/cluster_permissions","value":["cluster:monitor/main","cluster:monitor/health"]}]'
@@ -30,15 +31,15 @@ if [[ "${PATCH_RANGER_ROLE:-}" == "1" ]]; then
 fi
 
 echo "GET / (negotiate)…"
-curl "${CURL_EXTRA[@]}" --negotiate -u : "${OPENSEARCH_URL}/"
+curl $CURL_EXTRA --negotiate -u : "${OPENSEARCH_URL}/"
 echo
 
 echo "authinfo (negotiate)…"
-curl "${CURL_EXTRA[@]}" --negotiate -u : \
+curl $CURL_EXTRA --negotiate -u : \
   "${OPENSEARCH_URL}/_plugins/_security/authinfo?pretty"
 echo
 
 echo "cluster health (negotiate)…"
-curl "${CURL_EXTRA[@]}" --negotiate -u : \
+curl $CURL_EXTRA --negotiate -u : \
   "${OPENSEARCH_URL}/_cluster/health?pretty"
 echo
