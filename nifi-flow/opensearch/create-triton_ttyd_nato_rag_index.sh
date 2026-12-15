@@ -15,8 +15,21 @@ import json
 import sys
 from pathlib import Path
 
+
+def drop_doc(obj):
+    if isinstance(obj, dict):
+        return {k: drop_doc(v) for k, v in obj.items() if k != "doc"}
+    if isinstance(obj, list):
+        return [drop_doc(x) for x in obj]
+    return obj
+
+
 d = json.loads(Path(sys.argv[1]).read_text())
-print(json.dumps({"settings": d["settings"], "mappings": d["mappings"]}))
+print(
+    json.dumps(
+        {"settings": d["settings"], "mappings": drop_doc(d["mappings"])}
+    )
+)
 PY
 )"
 
