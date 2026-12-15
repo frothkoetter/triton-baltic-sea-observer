@@ -1,12 +1,10 @@
 """Embed text chunks and bulk-index into OpenSearch (stdlib + optional openai)."""
 from __future__ import annotations
 
-import base64
 import json
-import ssl
-import urllib.error
-import urllib.request
 from typing import Any
+
+from triton_opensearch_kerberos import opensearch_bulk
 
 
 def parse_opensearch_jsonl(body: bytes) -> list[dict[str, Any]]:
@@ -129,38 +127,6 @@ def bulk_ndjson(
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def opensearch_bulk(
-    host: str,
-    bulk_body: bytes,
-    *,
-    username: str,
-    password: str,
-    insecure_tls: bool,
-) -> tuple[int, dict[str, Any]]:
-    base = host.rstrip("/")
-    url = f"{base}/_bulk?refresh=wait_for"
-    headers = {"Content-Type": "application/x-ndjson"}
-    if username:
-        token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
-        headers["Authorization"] = f"Basic {token}"
-    ctx = ssl.create_default_context()
-    if insecure_tls:
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-    req = urllib.request.Request(url, data=bulk_body, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, context=ctx, timeout=300) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-            return resp.status, payload
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="replace")
-        try:
-            payload = json.loads(body)
-        except json.JSONDecodeError:
-            payload = {"error": body[:2000]}
-        return e.code, payload
-
-
 def _ingest_records(
     records: list[dict[str, Any]],
     vectors: list[list[float]],
@@ -171,8 +137,11 @@ def _ingest_records(
     host: str,
     username: str,
     password: str,
+    ca_certificate_path: str,
     insecure_tls: bool,
     ranger_role: list[str] | None,
+    jvm: Any,
+    kerberos_user: Any,
 ) -> dict[str, Any]:
     docs = [
         document_from_record(
@@ -190,7 +159,10 @@ def _ingest_records(
         bulk,
         username=username,
         password=password,
+        ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
+        jvm=jvm,
+        kerberos_user=kerberos_user,
     )
     errors = payload.get("errors") is True
     return {
@@ -227,9 +199,12 @@ def ingest_flowfile_cloud(
     host: str,
     username: str,
     password: str,
+    ca_certificate_path: str,
     insecure_tls: bool,
     ranger_role: list[str] | None,
     max_chunks_per_flowfile: int,
+    jvm: Any = None,
+    kerberos_user: Any = None,
 ) -> dict[str, Any]:
     records = _prepare_records(body, max_chunks_per_flowfile)
     texts = [r.get("text") or "" for r in records]
@@ -253,8 +228,11 @@ def ingest_flowfile_cloud(
         host=host,
         username=username,
         password=password,
+        ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
         ranger_role=ranger_role,
+        jvm=jvm,
+        kerberos_user=kerberos_user,
     )
 
 
@@ -278,6 +256,7 @@ def ingest_flowfile_body(
     insecure_tls: bool,
     ranger_role: list[str] | None,
     max_chunks_per_flowfile: int,
+    ca_certificate_path: str = "",
 ) -> dict[str, Any]:
     azure_key = api_key if api_type == "azure" else ""
     openai_key = api_key if api_type == "openai" else ""
@@ -297,6 +276,7 @@ def ingest_flowfile_body(
         host=host,
         username=username,
         password=password,
+        ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
         ranger_role=ranger_role,
         max_chunks_per_flowfile=max_chunks_per_flowfile,

@@ -21,6 +21,12 @@
         "sourceParameterGroupId": null
       },
       {
+        "name": "nato.rag.opensearch.ca.path",
+        "assetReferences": [],
+        "value": "/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem",
+        "sourceParameterGroupId": null
+      },
+      {
         "name": "nato.rag.opensearch.index",
         "assetReferences": [],
         "value": "triton_ttyd_nato_rag",

@@ -2,20 +2,25 @@
 
 Stock **PutOpenSearchVector** only supports **api.openai.com** for embeddings. Use **EmbedPutOpenSearchVector** for **Azure OpenAI** or public **OpenAI**, then bulk-index into Cloudera Semantic Search.
 
-| Processor | Embeddings | Index dim |
-|-----------|------------|-----------|
-| **EmbedPutOpenSearchVector** | Azure OpenAI or public OpenAI | **3072** (`text-embedding-3-large`) |
+| Processor | Embeddings | OpenSearch auth | Index dim |
+|-----------|------------|-----------------|-----------|
+| **EmbedPutOpenSearchVector** | Azure OpenAI or public OpenAI | **Kerberos User Service** + CA, or Knox Basic | **3072** |
 
 ## Flow placement
 
 ```text
-ChunkDocument / NatoRagChunkExtract (opensearch_jsonl)
+FetchCDPObjectStore (KerberosPasswordUserService)
+    → … → ChunkDocument / NatoRagChunkExtract
     → EmbedPutOpenSearchVector
 ```
 
-Upload `EmbedPutOpenSearchVector.py` plus `triton_embed_opensearch.py` to the NiFi Python extensions directory.
+Upload to NiFi Python extensions (same directory):
 
-## Properties
+- `EmbedPutOpenSearchVector.py`
+- `triton_embed_opensearch.py`
+- `triton_opensearch_kerberos.py`
+
+## Embeddings (Azure)
 
 | Property | Parameter / notes |
 |----------|-------------------|
@@ -24,12 +29,23 @@ Upload `EmbedPutOpenSearchVector.py` plus `triton_embed_opensearch.py` to the Ni
 | Azure OpenAI Endpoint | `#{nato.rag.azure.openai.endpoint}` |
 | Azure Deployment Name | `#{nato.rag.azure.openai.deployment}` |
 | Azure API Version | `#{nato.rag.azure.openai.api.version}` |
-| **OpenAI API Key** | `#{nato.rag.openai.api.key}` — **public OpenAI only** |
-| OpenAI Model | `#{nato.rag.openai.model}` when type = `openai` |
 | Vector Dimension | `3072` |
-| HTTP Host / Index / fields | `#{nato.rag.opensearch.*}` |
 
-Venv dependency: `openai` (~50 MB on the NiFi python work volume).
+## OpenSearch (CSS master, like Kerberos smoke tests)
+
+Use the **same** controller service as **FetchCDPObjectStore**:
+
+| Property | Value |
+|----------|--------|
+| **HTTP Host** | `https://triton-css-master0…:9200` (`#{nato.rag.opensearch.host}`) |
+| **Kerberos User Service** | `KerberosPasswordUserService` → `#{CDP Workload User}` / password on the service |
+| **Certificate Path** | Cluster CA on the NiFi node (e.g. `cm-auto-global_cacerts.pem`) |
+| **Username / Password** | Leave **empty** when using Kerberos |
+| Index / Text / Vector fields | `#{nato.rag.opensearch.index}`, `text`, `vector_embedding` |
+
+**Knox** (`cdp-proxy-api`): omit Kerberos User Service; set **Username** / **Password** and Knox URL in **HTTP Host**.
+
+Venv dependency: `openai` (~50 MB).
 
 Index: `nifi-flow/opensearch/triton_ttyd_nato_rag_index_openai_3072.json`
 

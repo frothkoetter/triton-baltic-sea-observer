@@ -37,6 +37,16 @@ class TestBulk(unittest.TestCase):
         self.assertEqual(meta["index"]["_id"], "id-1")
 
 
+class TestSsl(unittest.TestCase):
+    def test_ssl_insecure_context(self) -> None:
+        import ssl
+
+        from upload.triton_opensearch_kerberos import ssl_context_for_opensearch
+
+        ctx = ssl_context_for_opensearch(ca_certificate_path="", insecure_tls=True)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_NONE)
+
+
 class TestEmbed(unittest.TestCase):
     @patch("upload.triton_embed_opensearch.embed_texts_cloud")
     @patch("upload.triton_embed_opensearch.opensearch_bulk")

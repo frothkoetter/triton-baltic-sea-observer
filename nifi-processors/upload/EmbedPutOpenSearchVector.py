@@ -17,6 +17,14 @@ if _EXTENSIONS_DIR.as_posix() not in sys.path:
 from nifiapi.flowfiletransform import FlowFileTransform, FlowFileTransformResult
 from nifiapi.properties import PropertyDescriptor, StandardValidators
 
+try:
+    from nifiapi.__jvm__ import JvmHolder
+except ImportError:
+
+    class JvmHolder:  # type: ignore[no-redef]
+        jvm = None
+
+
 from triton_embed_opensearch import ingest_flowfile_cloud
 
 
@@ -25,9 +33,10 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.1.0"
+        version = "1.2.0"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
+            "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
             "Replaces stock PutOpenSearchVector for Azure API keys."
         )
         dependencies = ["openai"]
@@ -102,16 +111,30 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         default_value="vector_embedding",
         required=True,
     )
+    KERBEROS_USER_SERVICE = PropertyDescriptor(
+        name="Kerberos User Service",
+        description=(
+            "Same KerberosPasswordUserService as FetchCDPObjectStore "
+            "(#{CDP Workload User}). SPNEGO to CSS master:9200 — leave Username/Password empty."
+        ),
+        required=False,
+        controller_service_definition="org.apache.nifi.kerberos.KerberosUserService",
+    )
     USERNAME = PropertyDescriptor(
         name="Username",
-        description="OpenSearch basic auth (Knox cdp-proxy-api or internal user).",
+        description="Basic auth only (e.g. Knox cdp-proxy-api). Not used with Kerberos User Service.",
         required=False,
     )
     PASSWORD = PropertyDescriptor(
         name="Password",
-        description="OpenSearch password.",
+        description="Basic auth password. Not used with Kerberos User Service.",
         required=False,
         sensitive=True,
+    )
+    CERTIFICATE_PATH = PropertyDescriptor(
+        name="Certificate Path",
+        description="Cluster CA bundle on NiFi node (e.g. cm-auto-global_cacerts.pem).",
+        required=False,
     )
     INSECURE_TLS = PropertyDescriptor(
         name="Insecure TLS",
@@ -146,16 +169,38 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         INDEX_NAME,
         TEXT_FIELD,
         VECTOR_FIELD,
+        KERBEROS_USER_SERVICE,
         USERNAME,
         PASSWORD,
+        CERTIFICATE_PATH,
         INSECURE_TLS,
         RANGER_ROLE,
         MAX_CHUNKS,
     ]
 
     def __init__(self, **kwargs):
+        JvmHolder.jvm = kwargs.get("jvm") or JvmHolder.jvm
         kwargs.pop("jvm", None)
         super().__init__(**kwargs)
+        self._kerberos_user = None
+
+    def onScheduled(self, context):
+        self._kerberos_user = None
+        krb_prop = context.getProperty(self.KERBEROS_USER_SERVICE)
+        if krb_prop is None or not krb_prop.isSet():
+            return
+        service = krb_prop.asControllerService()
+        krb_user = service.createKerberosUser()
+        krb_user.login()
+        self._kerberos_user = krb_user
+
+    def onStopped(self, context):
+        if self._kerberos_user is not None:
+            try:
+                self._kerberos_user.logout()
+            except Exception:
+                pass
+        self._kerberos_user = None
 
     def transform(self, context, flowfile):
         api_type = context.getProperty(self.EMBEDDING_API_TYPE).getValue()
@@ -172,6 +217,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         vec_f = context.getProperty(self.VECTOR_FIELD).getValue()
         user = context.getProperty(self.USERNAME).getValue() or ""
         password = context.getProperty(self.PASSWORD).getValue() or ""
+        ca_path = context.getProperty(self.CERTIFICATE_PATH).getValue() or ""
         insecure = (
             context.getProperty(self.INSECURE_TLS).getValue() or "false"
         ).lower() == "true"
@@ -196,6 +242,22 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 relationship="failure",
                 attributes={"rag.error": "OpenAI API Key required for openai type"},
             )
+        krb_prop = context.getProperty(self.KERBEROS_USER_SERVICE)
+        krb_configured = krb_prop is not None and krb_prop.isSet()
+        if krb_configured and not self._kerberos_user:
+            return FlowFileTransformResult(
+                relationship="failure",
+                attributes={
+                    "rag.error": "Kerberos User Service set but login failed in onScheduled",
+                },
+            )
+        if krb_configured and (user or password):
+            return FlowFileTransformResult(
+                relationship="failure",
+                attributes={
+                    "rag.error": "Use Kerberos User Service OR Username/Password, not both",
+                },
+            )
 
         try:
             result = ingest_flowfile_cloud(
@@ -214,9 +276,12 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 host=host,
                 username=user,
                 password=password,
+                ca_certificate_path=ca_path,
                 insecure_tls=insecure,
                 ranger_role=ranger,
                 max_chunks_per_flowfile=max_chunks,
+                jvm=JvmHolder.jvm,
+                kerberos_user=self._kerberos_user,
             )
         except Exception as exc:
             return FlowFileTransformResult(
