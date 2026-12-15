@@ -7,12 +7,14 @@ Dashboards on the cluster listens on HTTPS :5601 — use an HTTP reverse proxy, 
 Health (optional): GET /healthz -> 200 OK. All other paths proxy to the tunnel.
 
 Script: example-clients/python-client-kerberos/cai_dashboard_application.py
-Env: SSH_IDENTITY, SSH_USER, SSH_JUMP_HOST, DASHBOARD_HOST
+Env: SSH_IDENTITY, SSH_USER, SSH_JUMP_HOST, DASHBOARD_HOST,
+     DASHBOARDS_PUBLIC_BASE=https://<subdomain>.<ml-domain>  (rewrite redirects/assets)
 """
 from __future__ import annotations
 
 import http.client
 import os
+import re
 import socket
 import ssl
 import subprocess
@@ -20,6 +22,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
 
 
 def _env(name: str) -> str:
@@ -55,8 +58,51 @@ def _ssl() -> ssl.SSLContext:
     return _ssl_context
 
 
+def _public_base() -> str:
+    base = os.environ.get("DASHBOARDS_PUBLIC_BASE", "").strip().rstrip("/")
+    if base:
+        return base
+    domain = os.environ.get("CDSW_DOMAIN", "").strip()
+    sub = os.environ.get("APPLICATION_SUBDOMAIN", "").strip()
+    if domain and sub:
+        return f"https://{sub}.{domain}".rstrip("/")
+    return ""
+
+
+def _backend_origin() -> str:
+    dash = os.environ.get("DASHBOARD_HOST", "").strip()
+    port = os.environ.get("DASHBOARD_REMOTE_PORT", "5601")
+    if not dash:
+        return ""
+    return f"https://{dash}:{port}"
+
+
+def _rewrite_url(value: str) -> str:
+    public = _public_base()
+    if not public:
+        return value
+    origin = _backend_origin()
+    if origin:
+        value = value.replace(origin, public)
+        # Some redirects omit port or use http
+        host = urlparse(origin).hostname or ""
+        if host:
+            value = re.sub(
+                rf"https?://{re.escape(host)}(:\d+)?",
+                public,
+                value,
+            )
+    return value
+
+
 class _DashboardsProxyHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except (ConnectionResetError, BrokenPipeError):
+            pass
 
     def log_message(self, fmt: str, *args) -> None:
         print(f"{self.address_string()} - {fmt % args}", flush=True)
@@ -107,11 +153,27 @@ class _DashboardsProxyHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0") or "0")
         body = self.rfile.read(length) if length else None
 
+        if self.headers.get("Upgrade", "").lower() == "websocket":
+            body = b"WebSocket not supported via CAI HTTP proxy; use laptop ssh -L\n"
+            self.send_response(501)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         headers = {k: v for k, v in self.headers.items()}
-        # CAI sets Host to subdomain; Dashboards expects cluster host or accepts any
         dash_fqdn = os.environ.get("DASHBOARD_HOST", "").strip()
+        remote_port = os.environ.get("DASHBOARD_REMOTE_PORT", "5601")
         if dash_fqdn:
-            headers["Host"] = f"{dash_fqdn}:{os.environ.get('DASHBOARD_REMOTE_PORT', '5601')}"
+            headers["Host"] = f"{dash_fqdn}:{remote_port}"
+        public = _public_base()
+        if public:
+            p = urlparse(public)
+            headers["X-Forwarded-Host"] = p.netloc
+            headers["X-Forwarded-Proto"] = p.scheme or "https"
+            headers["X-Forwarded-Port"] = str(p.port or 443)
         headers.pop("Connection", None)
 
         try:
@@ -123,20 +185,29 @@ class _DashboardsProxyHandler(BaseHTTPRequestHandler):
             )
             conn.request(self.command, self.path, body=body, headers=headers)
             resp = conn.getresponse()
-            self.send_response(resp.status, resp.reason)
-            skip = {"transfer-encoding", "connection", "keep-alive"}
-            for key, val in resp.getheaders():
-                if key.lower() not in skip:
-                    self.send_header(key, val)
-            self.end_headers()
-            if self.command != "HEAD":
-                while True:
-                    chunk = resp.read(65536)
-                    if not chunk:
-                        break
-                    self.wfile.write(chunk)
+            raw = resp.read()
             resp.close()
             conn.close()
+
+            ctype = resp.getheader("Content-Type", "")
+            if _public_base() and "text/html" in ctype.lower() and len(raw) < 8_000_000:
+                raw = _rewrite_url(raw.decode("utf-8", errors="replace")).encode("utf-8")
+
+            self.send_response(resp.status, resp.reason)
+            skip = {"transfer-encoding", "connection", "keep-alive", "content-length"}
+            for key, val in resp.getheaders():
+                lk = key.lower()
+                if lk in skip:
+                    continue
+                if lk == "location":
+                    val = _rewrite_url(val)
+                self.send_header(key, val)
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if self.command != "HEAD" and raw:
+                self.wfile.write(raw)
+            self.close_connection = True
         except OSError as exc:
             print(f"proxy error: {exc}", file=sys.stderr, flush=True)
             err = f"proxy error: {exc}\n".encode()
@@ -210,6 +281,15 @@ def main() -> int:
         f"-> https://{_backend_host}:{_backend_port}/ (OpenSearch Dashboards)",
         flush=True,
     )
+    pub = _public_base()
+    if pub:
+        print(f"Set DASHBOARDS_PUBLIC_BASE={pub} (redirect rewrite active).", flush=True)
+    else:
+        print(
+            "Set DASHBOARDS_PUBLIC_BASE to your Application URL "
+            "(https://<subdomain>.<ml-domain>) so login/assets load.",
+            flush=True,
+        )
     print("Open the application from the CAI Applications subdomain link.", flush=True)
     try:
         server.serve_forever()

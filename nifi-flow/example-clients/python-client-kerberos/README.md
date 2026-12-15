@@ -59,7 +59,8 @@ Use **`cai_dashboard_application.py`**: SSH `-L` to gateway:5601 on an internal 
    | `SSH_USER` | `frothkoetter` |
    | `SSH_JUMP_HOST` | `triton-css-gateway0.se-sandb.a465-9q4k.cloudera.site` |
    | `DASHBOARD_HOST` | same as jump, or `triton-css-master0...` if Dashboards is on master |
-   | `OPENSEARCH_INSECURE` | `1` (optional; browser talks to CAI proxy) |
+   | `DASHBOARDS_PUBLIC_BASE` | **Required for full UI** — copy Application URL, e.g. `https://opensearch-dashboards.ml-….cloudera.site` (no trailing `/`) |
+   | `APPLICATION_SUBDOMAIN` | optional; with `CDSW_DOMAIN` auto-builds public base if set |
 
 2. **Applications → Create Application**
 
