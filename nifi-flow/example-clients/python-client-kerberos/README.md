@@ -19,14 +19,40 @@ export PRINCIPAL=frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE
 export CA_CERTIFICATE_PATH=/path/to/cm-auto-global_cacerts.pem
 
 python3 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
+# CDSW: use PIP_USER=0 or install-deps.sh (avoids "Can not perform a '--user' install")
+export PIP_USER=0
+pip install --no-user -r requirements.txt
 python3 client.py
 python3 client_vector.py
 ```
 
 **Do not** use `triton-css-gateway…:9200` — OpenSearch listens on **master:9200**. External Knox URLs are in [`python-client-knox-jwt`](../python-client-knox-jwt/).
 
-Dev-only (matches `curl -k`): `export OPENSEARCH_INSECURE=1`.
+### CDSW / no CA PEM yet
+
+1. **Kerberos smoke without Python** (after `kinit`):
+
+```bash
+export OPENSEARCH_HOST=triton-css-master0.se-sandb.a465-9q4k.cloudera.site
+bash ../../../scripts/css-triton-opensearch-verify.sh
+# uses curl -k + --negotiate (same as your successful admin PATCH host)
+```
+
+2. **Python without PEM** (dev only):
+
+```bash
+export OPENSEARCH_INSECURE=1
+export OPENSEARCH_VECTOR_DIM=8   # quick knn smoke; use 3072 for production index
+bash install-deps.sh
+python3 client.py && python3 client_vector.py
+```
+
+`klist` may show a principal like `frothkoetter/<workbench-id>.mlx.cloudera.site@REALM` — that is normal on CDSW if `kinit` succeeded.
+
+**CA later:** from master/gateway Knox homepage → TLS Public Certificate PEM, or CM API  
+`/api/v58/certs/truststore?type=PEM` → save as `cm-auto-global_cacerts.pem`, then unset `OPENSEARCH_INSECURE` and set `CA_CERTIFICATE_PATH`.
+
+Dev-only TLS skip (matches `curl -k`): `export OPENSEARCH_INSECURE=1`.
 
 Ensure `ranger_authorized_role` has cluster monitor permissions ([`CSS_USER_AUTH_PBC.md`](../../docs/CSS_USER_AUTH_PBC.md)).
 
