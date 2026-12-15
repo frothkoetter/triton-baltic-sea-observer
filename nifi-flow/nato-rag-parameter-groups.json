@@ -65,6 +65,24 @@
         "sourceParameterGroupId": null
       },
       {
+        "name": "nato.rag.azure.openai.endpoint",
+        "assetReferences": [],
+        "value": "https://CHANGEME.openai.azure.com/",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.azure.openai.deployment",
+        "assetReferences": [],
+        "value": "CHANGEME-embedding-deployment",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.azure.openai.api.version",
+        "assetReferences": [],
+        "value": "2024-02-01",
+        "sourceParameterGroupId": null
+      },
+      {
         "name": "nato.rag.embedding.url",
         "assetReferences": [],
         "value": "",
