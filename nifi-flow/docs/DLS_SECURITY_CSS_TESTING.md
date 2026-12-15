@@ -9,6 +9,8 @@ Source: Cloudera field guide *Configuring Document-Level Security for Cloudera S
 - **Phase 1 rollout:** documents **without** `ranger_role` stay visible to any authenticated user who can search the index. After backfill, optional strict mode hides them.
 - Bypass users (hardcoded): admin-style roles such as **admin**, **kibanaserver**, **opensearch** — not subject to DLS.
 
+User authentication (machine user, Basic, Kerberos, Knox): [`CSS_USER_AUTH_PBC.md`](./CSS_USER_AUTH_PBC.md).
+
 ## Gateways (TRITON sandbox)
 
 | Topology | URL pattern | Auth for tests |

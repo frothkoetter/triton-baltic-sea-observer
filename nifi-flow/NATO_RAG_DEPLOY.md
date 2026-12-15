@@ -115,7 +115,7 @@ python3 opensearch_rag_smoke_test.py --recreate
 
 Nur Index/k-NN ohne Azure: `python3 opensearch_rag_smoke_test.py --random-vectors --recreate`. Default-Index: `triton_ttyd_nato_rag_smoke`.
 
-Document-Level Security (Ranger): siehe [`docs/DLS_SECURITY_CSS_TESTING.md`](./docs/DLS_SECURITY_CSS_TESTING.md) — Feld `ranger_role`, Test via **cdp-proxy-api** + Profile API.
+CSS **Auth** (Basic / JWT / machine user): [`docs/CSS_USER_AUTH_PBC.md`](./docs/CSS_USER_AUTH_PBC.md). **DLS:** [`docs/DLS_SECURITY_CSS_TESTING.md`](./docs/DLS_SECURITY_CSS_TESTING.md).
 
 ### Nach Ingest
 

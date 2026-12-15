@@ -204,6 +204,7 @@ def main() -> int:
         vectors = azure_embeddings(texts)
         print(f"   {len(vectors)} vectors, dim={len(vectors[0])}")
 
+    dls_role = os.environ.get("OPENSEARCH_DLS_ROLE", "triton_rag_read").strip()
     lines: list[str] = []
     for (doc_id, text), vec in zip(SAMPLE_DOCS, vectors, strict=True):
         action = {"index": {"_index": args.index, "_id": doc_id}}
@@ -213,6 +214,8 @@ def main() -> int:
             "chunk_id": doc_id,
             "source_id": "smoke",
         }
+        if dls_role:
+            doc["ranger_role"] = [r.strip() for r in dls_role.split(",") if r.strip()]
         lines.append(json.dumps(action))
         lines.append(json.dumps(doc))
     bulk = "\n".join(lines) + "\n"

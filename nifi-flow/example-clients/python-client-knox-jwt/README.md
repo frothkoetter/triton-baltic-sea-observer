@@ -24,6 +24,17 @@ Cluster state URL (equivalent):
 
 If TLS verification fails with only `gateway-client-trust.pem`, use `--partial-chain` or the staging root above.
 
+## Auth verification (Cloudera PbC)
+
+After TLS works, confirm the principal OpenSearch sees (same as direct `:9200` **authinfo** in the User Auth guide):
+
+```bash
+curl --cacert "$KNOX_CA_CERT" -H "Authorization: Bearer $KNOX_JWT" \
+  "${KNOX_GATEWAY}/${KNOX_GATEWAY_NAME}/cdp-proxy-token/opensearch/_plugins/_security/authinfo?pretty"
+```
+
+For **cdp-proxy-api** use `-u 'user:pass'` instead of Bearer. See [`../../docs/CSS_USER_AUTH_PBC.md`](../../docs/CSS_USER_AUTH_PBC.md).
+
 ## RAG smoke test
 
 After cluster state works, run [`../../scripts/opensearch_rag_smoke_test.py`](../../scripts/opensearch_rag_smoke_test.py) with:
