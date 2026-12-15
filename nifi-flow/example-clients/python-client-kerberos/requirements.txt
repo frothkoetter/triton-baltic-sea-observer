@@ -1,2 +1,3 @@
 opensearch-py>=2.4.0,<4
 requests_kerberos>=0.14.0
+# Azure step-2 ingest: pip install openai
