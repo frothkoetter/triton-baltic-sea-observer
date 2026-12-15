@@ -47,38 +47,38 @@ python3 dashboard_tunnel_smoke.py --info-only   # pod hostname / CAI env
 
 ### OpenSearch Dashboards UI — CAI Application (Option 2)
 
-Knox does **not** expose Dashboards. `https://127.0.0.1:5601` works **inside the session pod only**; your laptop `localhost` is a different machine.
+Knox does **not** expose Dashboards. There is **no Port field** in Create Application — CAI injects **`CDSW_APP_PORT`**; your script must listen on **`127.0.0.1:$CDSW_APP_PORT`** ([Cloudera ML Applications](https://docs.cloudera.com/machine-learning/cloud/applications/topics/ml-applications-c.html)).
 
-1. **Project environment variables** (Session → Environment or Project Settings):
+Use **`cai_dashboard_application.py`**: SSH `-L` to gateway:5601 on an internal port, then TCP-proxy `CDSW_APP_PORT` → that tunnel (HTTPS passthrough).
+
+1. **Project or Application environment variables**
 
    | Variable | Example |
    |----------|---------|
    | `SSH_IDENTITY` | `/home/cdsw/id_rsa.pem` (`chmod 600`) |
    | `SSH_USER` | `frothkoetter` |
    | `SSH_JUMP_HOST` | `triton-css-gateway0.se-sandb.a465-9q4k.cloudera.site` |
-   | `DASHBOARD_HOST` | same as jump host, or `triton-css-master0...` if 5601 is on master |
-   | `OPENSEARCH_INSECURE` | `1` (tunnel to HTTPS with lab cert) |
-   | `LOCAL_PORT` | `5601` |
-   | `LOCAL_BIND` | `0.0.0.0` (listen in pod for CAI Application proxy) |
+   | `DASHBOARD_HOST` | same as jump, or `triton-css-master0...` if Dashboards is on master |
+   | `OPENSEARCH_INSECURE` | `1` (optional; browser talks to CAI proxy) |
 
-2. **Project → Applications → New Application**
+2. **Applications → Create Application**
 
    | Field | Value |
    |-------|--------|
-   | Name | `opensearch-dashboards` |
-   | Subdomain | `opensearch-dashboards` (or default) |
-   | Port | `5601` |
-   | Command | absolute path to `run-dashboard-cai-app.sh` |
+   | **Name** | `opensearch-dashboards` |
+   | **Subdomain** | `opensearch-dashboards` (letters, digits, hyphen) |
+   | **Script** | `example-clients/python-client-kerberos/cai_dashboard_application.py` |
+   | **Runtime** | Python 3.13 (your workbench image) |
 
-   Example command:
+   Or Script: `example-clients/python-client-kerberos/run-dashboard-cai-app.sh`
 
-   `/home/cdsw/nifi-flow/example-clients/python-client-kerberos/run-dashboard-cai-app.sh`
+3. **Create** → wait for **Running** → open the app link  
+   `https://opensearch-dashboards.<your-ml-domain>/`  
+   (from the Applications page — **not** laptop `localhost`).
 
-3. **Launch** the application. Open the **HTTPS URL** the CAI UI shows (workspace domain + subdomain), **not** `localhost` on your laptop.
+4. Stop any manual `dashboard_tunnel_smoke.py --keep-alive` in a session (frees resources; different engine).
 
-4. **Stop** the old manual tunnel in the terminal (Ctrl+C) if it also binds 5601 — only one listener on the port.
-
-**Laptop (Option 1):** `ssh -i id_rsa.pem -L 5601:<gateway>:5601 frothkoetter@<gateway>` then `https://localhost:5601`.
+**Laptop (Option 1):** `ssh -i id_rsa.pem -L 5601:<gateway>:5601 frothkoetter@<gateway>` → `https://localhost:5601`.
 
 **Do not** use `triton-css-gateway…:9200` — OpenSearch listens on **master:9200**. External Knox URLs are in [`python-client-knox-jwt`](../python-client-knox-jwt/).
 
