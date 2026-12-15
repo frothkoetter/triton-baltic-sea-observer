@@ -34,6 +34,14 @@ export AZURE_OPENAI_API_VERSION='2024-02-01'
 pip install openai
 python3 ingest_smoke.py
 # Or: python3 ingest_smoke.py --random-vectors
+
+# Dashboards SSH tunnel (single CAI terminal — no 2nd shell):
+chmod 600 ~/id_rsa.pem
+export SSH_IDENTITY=~/id_rsa.pem SSH_USER=frothkoetter
+export SSH_JUMP_HOST=triton-css-gateway0.se-sandb.a465-9q4k.cloudera.site
+export DASHBOARD_HOST=$SSH_JUMP_HOST
+python3 dashboard_tunnel_smoke.py
+python3 dashboard_tunnel_smoke.py --keep-alive   # hold tunnel until Ctrl+C
 ```
 
 **Do not** use `triton-css-gateway…:9200` — OpenSearch listens on **master:9200**. External Knox URLs are in [`python-client-knox-jwt`](../python-client-knox-jwt/).
