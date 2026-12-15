@@ -56,16 +56,32 @@ def main() -> int:
     dls = os.environ.get("OPENSEARCH_DLS_ROLE", "").strip()
     if dls:
         doc["ranger_role"] = [r.strip() for r in dls.split(",") if r.strip()]
-    client.index(index=INDEX, id="smoke-1", body=doc, refresh=True)
+    # opensearch-py 3.x prefers `document=`; keep `body=` fallback
+    try:
+        client.index(index=INDEX, id="smoke-1", document=doc, refresh="wait_for")
+    except TypeError:
+        client.index(index=INDEX, id="smoke-1", body=doc, refresh=True)
+    got = client.get(index=INDEX, id="smoke-1")
+    src = got.get("_source", {})
+    stored = src.get("vector_embedding") or []
     count = client.count(index=INDEX)["count"]
-    print(f"indexed 1 doc, dim {DIM}, _count={count} (ranger_role only if OPENSEARCH_DLS_ROLE set)")
+    roles = src.get("ranger_role", "<none>")
+    print(f"indexed 1 doc, dim {DIM}, _count={count}, ranger_role={roles}, vector_len={len(stored)}")
     query = {
         "size": 3,
         "query": {"knn": {"vector_embedding": {"vector": vec, "k": 3}}},
         "_source": ["text", "ranger_role"],
     }
     resp = client.search(index=INDEX, body=query)
-    print(json.dumps(resp["hits"]["hits"], indent=2))
+    total = resp.get("hits", {}).get("total", {})
+    print(f"k-NN total: {total}")
+    hits = resp["hits"]["hits"]
+    if not hits:
+        print("k-NN returned 0 hits — try match_all (DLS may hide docs with ranger_role you lack):")
+        ma = client.search(index=INDEX, body={"size": 1, "query": {"match_all": {}}})
+        print(json.dumps(ma["hits"], indent=2)[:1500])
+    else:
+        print(json.dumps(hits, indent=2))
     return 0
 
 
