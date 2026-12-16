@@ -1,10 +1,27 @@
 """Resolve NiFi KerberosUserService from ProcessContext (CDF Python CS picker workaround)."""
 from __future__ import annotations
 
+import re
 from typing import Any, Iterator
 
 
 KERBEROS_USER_SERVICE_FQN = "org.apache.nifi.kerberos.KerberosUserService"
+_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def parse_kerberos_service_hint(raw: str | None) -> tuple[str | None, str | None]:
+    """
+    Parse Kerberos User Service Hint into (service_id, service_name).
+    UUID-shaped values are treated as controller-service IDs; otherwise as PG Name column.
+    """
+    text = (raw or "").strip()
+    if not text:
+        return None, None
+    if _UUID_RE.match(text):
+        return text, None
+    return None, text
 
 
 def controller_service_lookup(context: Any, jvm: Any) -> Any:
@@ -34,7 +51,7 @@ def controller_service_lookup(context: Any, jvm: Any) -> Any:
     return None
 
 
-def _iter_java_set(jvm, java_set: Any) -> Iterator[Any]:
+def _iter_java_set(java_set: Any) -> Iterator[Any]:
     if java_set is None:
         return
     it = java_set.iterator()
@@ -97,17 +114,41 @@ def sole_enabled_kerberos_service(lookup: Any, jvm: Any) -> Any:
     return None
 
 
+def legacy_kerberos_override_set(context: Any) -> bool:
+    """True if a retired ID/Name property is still set on the processor (versioned flow)."""
+    for name in ("Kerberos User Service ID", "Kerberos User Service Name"):
+        if _legacy_property_value(context, name):
+            return True
+    return False
+
+
+def _legacy_property_value(context: Any, prop_name: str) -> str:
+    prop = context.getProperty(_LegacyDescriptor(prop_name))
+    if prop is None:
+        return ""
+    return (prop.getValue() or "").strip()
+
+
+class _LegacyDescriptor:
+    """Minimal stand-in for nifiapi PropertyDescriptor when reading retired property names."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
 def resolve_kerberos_controller_service(
     context: Any,
     *,
     krb_descriptor: Any,
-    krb_id_descriptor: Any,
-    krb_name_descriptor: Any,
+    krb_hint_descriptor: Any | None = None,
+    krb_id_descriptor: Any | None = None,
+    krb_name_descriptor: Any | None = None,
     jvm: Any,
     allow_singleton: bool = True,
 ) -> Any:
     """
-    Resolve KerberosUserService: CS property → ID → Name → sole ENABLED service in PG.
+    Resolve KerberosUserService: CS property → Hint (UUID or Name) → legacy ID/Name
+    properties → sole ENABLED service in PG.
     """
     krb_prop = context.getProperty(krb_descriptor)
     if krb_prop is not None and krb_prop.isSet():
@@ -119,18 +160,33 @@ def resolve_kerberos_controller_service(
     if lookup is None and jvm is None:
         return None
 
-    id_prop = context.getProperty(krb_id_descriptor)
-    raw_id = id_prop.getValue() if id_prop is not None else None
+    hint_raw = ""
+    if krb_hint_descriptor is not None:
+        hint_prop = context.getProperty(krb_hint_descriptor)
+        hint_raw = (hint_prop.getValue() if hint_prop is not None else None) or ""
+    hint_id, hint_name = parse_kerberos_service_hint(hint_raw)
+
+    raw_id = hint_id
+    raw_name = hint_name
+    if not raw_id and krb_id_descriptor is not None:
+        id_prop = context.getProperty(krb_id_descriptor)
+        raw_id = (id_prop.getValue() if id_prop is not None else None) or ""
+    if not raw_name and krb_name_descriptor is not None:
+        name_prop = context.getProperty(krb_name_descriptor)
+        raw_name = (name_prop.getValue() if name_prop is not None else None) or ""
+    if not raw_id:
+        raw_id = _legacy_property_value(context, "Kerberos User Service ID")
+    if not raw_name:
+        raw_name = _legacy_property_value(context, "Kerberos User Service Name")
+
     if (raw_id or "").strip():
         if lookup is None:
             raise RuntimeError(
-                "Kerberos User Service ID is set but ProcessContext has no "
+                "Kerberos service hint/ID is set but ProcessContext has no "
                 "ControllerServiceLookup (CDF Python limitation)."
             )
         return service_from_id(lookup, raw_id, jvm)
 
-    name_prop = context.getProperty(krb_name_descriptor)
-    raw_name = name_prop.getValue() if name_prop is not None else None
     if lookup is not None and (raw_name or "").strip():
         return service_from_name(lookup, jvm, raw_name)
 

@@ -27,7 +27,7 @@ except ImportError:
 
 from triton_embed_opensearch import ingest_flowfile_cloud
 from triton_nifi_kerberos import (
-    KERBEROS_USER_SERVICE_FQN,
+    legacy_kerberos_override_set,
     login_kerberos_user,
     resolve_kerberos_controller_service,
 )
@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.4"
+        version = "1.3.5"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -131,27 +131,21 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     KERBEROS_USER_SERVICE = PropertyDescriptor(
         name="Kerberos User Service",
         description=(
-            "ENABLED KerberosPasswordUserService — same instance as FetchCDPObjectStore "
-            "(#{CDP Workload User} + workload password). SPNEGO to CSS :9200; clear Username/Password."
+            "Optional when CDF drop-down works: same ENABLED KerberosPasswordUserService as "
+            "FetchCDPObjectStore. On CDF Flow Designer (broken CS picker) leave empty — use "
+            "Kerberos User Service Hint or rely on auto-wire (one ENABLED Kerberos CS in PG)."
         ),
         required=False,
-        controller_service_definition=KERBEROS_USER_SERVICE_FQN,
+        # Literal FQN required: NiFi 2 AST manifest inspection does not resolve imported constants.
+        controller_service_definition="org.apache.nifi.kerberos.KerberosUserService",
     )
-    KERBEROS_USER_SERVICE_ID = PropertyDescriptor(
-        name="Kerberos User Service ID",
+    KERBEROS_USER_SERVICE_HINT = PropertyDescriptor(
+        name="Kerberos User Service Hint",
         description=(
-            "Optional: UUID of the ENABLED service (FetchCDP processor JSON, property "
-            "Kerberos User Service). Use when the CS drop-down is broken."
-        ),
-        required=False,
-    )
-    KERBEROS_USER_SERVICE_NAME = PropertyDescriptor(
-        name="Kerberos User Service Name",
-        description=(
-            "Optional: **Name** column from PG Controller Services (not Type). "
-            "Example: the display name of your KerberosPasswordUserService row. "
-            "If empty and Username/Password empty: **1.3.3+** uses the only ENABLED "
-            "KerberosUserService in the PG (ReadyFlow)."
+            "CDF workaround when Kerberos User Service drop-down is empty: paste either the "
+            "Controller Service UUID (from FetchCDP JSON) or the PG **Name** column (not Type). "
+            "Leave empty with Username/Password empty to auto-use the only ENABLED "
+            "KerberosPasswordUserService in the process group."
         ),
         required=False,
     )
@@ -169,8 +163,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     CERTIFICATE_PATH = PropertyDescriptor(
         name="Certificate Path",
         description=(
-            "Optional. Empty = auto-use cm-auto-global_cacerts.pem on the NiFi node "
-            "(/opt/cloudera/AutoTLS/…). Override only if the bundle lives elsewhere."
+            "Leave empty on CDP NiFi — auto-discovers cm-auto-global_cacerts.pem or JVM trustStore "
+            "(Kerberos bulk + Azure embeddings). Set only if AutoTLS uses a non-standard CA path."
         ),
         required=False,
     )
@@ -208,8 +202,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         TEXT_FIELD,
         VECTOR_FIELD,
         KERBEROS_USER_SERVICE,
-        KERBEROS_USER_SERVICE_ID,
-        KERBEROS_USER_SERVICE_NAME,
+        KERBEROS_USER_SERVICE_HINT,
         USERNAME,
         PASSWORD,
         CERTIFICATE_PATH,
@@ -239,11 +232,10 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         krb_prop = context.getProperty(self.KERBEROS_USER_SERVICE)
         if krb_prop is not None and krb_prop.isSet():
             return True
-        for desc in (self.KERBEROS_USER_SERVICE_ID, self.KERBEROS_USER_SERVICE_NAME):
-            prop = context.getProperty(desc)
-            if prop is not None and bool((prop.getValue() or "").strip()):
-                return True
-        return False
+        prop = context.getProperty(self.KERBEROS_USER_SERVICE_HINT)
+        if prop is not None and bool((prop.getValue() or "").strip()):
+            return True
+        return legacy_kerberos_override_set(context)
 
     def onScheduled(self, context):
         self._kerberos_user = None
@@ -257,15 +249,14 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
             service = resolve_kerberos_controller_service(
                 context,
                 krb_descriptor=self.KERBEROS_USER_SERVICE,
-                krb_id_descriptor=self.KERBEROS_USER_SERVICE_ID,
-                krb_name_descriptor=self.KERBEROS_USER_SERVICE_NAME,
+                krb_hint_descriptor=self.KERBEROS_USER_SERVICE_HINT,
                 jvm=JvmHolder.jvm,
                 allow_singleton=True,
             )
             if service is None:
                 self._kerberos_error = (
-                    "No ENABLED KerberosPasswordUserService found (enable the PG service "
-                    "or set Kerberos User Service Name to the Name column from Controller Services)"
+                    "No ENABLED KerberosPasswordUserService found — enable the PG Kerberos CS "
+                    "(same as FetchCDP) or set Kerberos User Service Hint (UUID or Name column)"
                 )
                 return
             self._kerberos_user = login_kerberos_user(service)

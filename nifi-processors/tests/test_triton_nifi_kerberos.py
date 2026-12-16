@@ -1,60 +1,100 @@
 import unittest
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from triton_nifi_kerberos import (
     login_kerberos_user,
+    parse_kerberos_service_hint,
     resolve_kerberos_controller_service,
     service_from_id,
+    sole_enabled_kerberos_service,
 )
 
 
 class TestTritonNiFiKerberos(unittest.TestCase):
+    def test_parse_kerberos_hint_uuid_vs_name(self):
+        uid = "5255aa74-0000-4000-8000-000000000001"
+        got_id, got_name = parse_kerberos_service_hint(uid)
+        self.assertEqual(got_id, uid)
+        self.assertIsNone(got_name)
+        got_id, got_name = parse_kerberos_service_hint("CDP Workload User Kerberos")
+        self.assertIsNone(got_id)
+        self.assertEqual(got_name, "CDP Workload User Kerberos")
+
+    def test_resolve_from_hint_name(self):
+        krb_prop = MagicMock(isSet=lambda: False)
+        hint_prop = MagicMock(getValue=lambda: "my-kerberos-cs")
+        context = MagicMock()
+        context.getProperty.side_effect = lambda d: (
+            krb_prop
+            if d.name == "Kerberos User Service"
+            else hint_prop
+            if d.name == "Kerberos User Service Hint"
+            else MagicMock(getValue=lambda: "")
+        )
+        empty_it = MagicMock()
+        empty_it.hasNext.return_value = False
+        empty_set = MagicMock()
+        empty_set.iterator.return_value = empty_it
+        lookup = MagicMock()
+        lookup.getControllerServiceIdentifiers.return_value = empty_set
+        context.getControllerServiceLookup.return_value = lookup
+        jvm = MagicMock()
+
+        class _D:
+            name = "Kerberos User Service"
+
+        class _H:
+            name = "Kerberos User Service Hint"
+
+        with self.assertRaises(RuntimeError) as ctx:
+            resolve_kerberos_controller_service(
+                context,
+                krb_descriptor=_D(),
+                krb_hint_descriptor=_H(),
+                jvm=jvm,
+                allow_singleton=False,
+            )
+        self.assertIn("my-kerberos-cs", str(ctx.exception))
+
     def test_resolve_from_cs_property(self):
         svc = object()
         krb_prop = MagicMock(isSet=lambda: True)
         krb_prop.asControllerService.return_value = svc
-        id_prop = MagicMock(getValue=lambda: "")
-        name_prop = MagicMock(getValue=lambda: "")
+        hint_prop = MagicMock(getValue=lambda: "")
         context = MagicMock()
 
         def get_prop(d):
             if d.name == "Kerberos User Service":
                 return krb_prop
-            if d.name == "Kerberos User Service ID":
-                return id_prop
-            return name_prop
+            return hint_prop
 
         context.getProperty.side_effect = get_prop
 
         class _D:
             name = "Kerberos User Service"
 
-        class _Id:
-            name = "Kerberos User Service ID"
-
-        class _Name:
-            name = "Kerberos User Service Name"
+        class _H:
+            name = "Kerberos User Service Hint"
 
         got = resolve_kerberos_controller_service(
             context,
             krb_descriptor=_D(),
-            krb_id_descriptor=_Id(),
-            krb_name_descriptor=_Name(),
+            krb_hint_descriptor=_H(),
             jvm=None,
         )
         self.assertIs(got, svc)
 
     def test_resolve_from_id(self):
         krb_prop = MagicMock(isSet=lambda: False)
-        id_prop = MagicMock(getValue=lambda: "5255aa74-0000-4000-8000-000000000001")
-        name_prop = MagicMock(getValue=lambda: "")
+        hint_prop = MagicMock(getValue=lambda: "5255aa74-0000-4000-8000-000000000001")
         context = MagicMock()
         context.getProperty.side_effect = lambda d: (
             krb_prop
             if d.name == "Kerberos User Service"
-            else id_prop
-            if d.name == "Kerberos User Service ID"
-            else name_prop
+            else hint_prop
+            if d.name == "Kerberos User Service Hint"
+            else MagicMock(getValue=lambda: "")
         )
         context.getControllerServiceLookup.return_value = MagicMock()
 
@@ -67,17 +107,13 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         class _D:
             name = "Kerberos User Service"
 
-        class _Id:
-            name = "Kerberos User Service ID"
-
-        class _Name:
-            name = "Kerberos User Service Name"
+        class _H:
+            name = "Kerberos User Service Hint"
 
         got = resolve_kerberos_controller_service(
             context,
             krb_descriptor=_D(),
-            krb_id_descriptor=_Id(),
-            krb_name_descriptor=_Name(),
+            krb_hint_descriptor=_H(),
             jvm=None,
             allow_singleton=False,
         )
@@ -89,6 +125,23 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         svc.createKerberosUser.return_value = krb_user
         self.assertIs(login_kerberos_user(svc), krb_user)
         krb_user.login.assert_called_once()
+
+    def test_sole_enabled_kerberos_iterates_java_set(self):
+        sid = "5255aa74-0000-4000-8000-000000000099"
+        it = MagicMock()
+        it.hasNext.side_effect = [True, False]
+        it.next.return_value = sid
+        java_set = MagicMock()
+        java_set.iterator.return_value = it
+        lookup = MagicMock()
+        lookup.getControllerServiceIdentifiers.return_value = java_set
+        lookup.getControllerService.return_value = MagicMock(
+            getState=lambda: SimpleNamespace(name="ENABLED"),
+            getService=lambda: object(),
+        )
+        jvm = MagicMock()
+        got = sole_enabled_kerberos_service(lookup, jvm)
+        self.assertIsNotNone(got)
 
     def test_service_from_id_missing(self):
         lookup = MagicMock()

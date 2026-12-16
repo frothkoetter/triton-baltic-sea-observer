@@ -84,7 +84,7 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 
 **`rag.error` SSL CERTIFICATE_VERIFY_FAILED (self-signed in chain)**:
 
-1. **OpenSearch** (`https://…:9200`): **Certificate Path** can stay empty on CDP NiFi — **1.3.1+** loads `cm-auto-global_cacerts.pem` from the node. Use **Kerberos User Service** or **Kerberos User Service ID**; override Certificate Path only if AutoTLS uses a non-standard path.
+1. **OpenSearch** (`https://…:9200`): **Certificate Path** — leave empty on CDP NiFi (**1.3.1+** auto CA + JVM trustStore). Override only for non-standard AutoTLS paths. Kerberos: **1.3.5+** uses **Kerberos User Service Hint** (UUID or PG Name) when the CS drop-down is broken; or auto-wire when exactly one ENABLED Kerberos CS exists in the PG.
 2. **Azure embeddings** (stdlib HTTP): **1.3.4+** uses the same **CA / truststore / Insecure TLS** as OpenSearch for `urllib` to `*.openai.azure.com`. `rag.error` with `urlopen` + `CERTIFICATE_VERIFY_FAILED` is almost always **embeddings egress**, not CSS — try **Insecure TLS** = `true` briefly, or set **Certificate Path** if a corporate CA pem exists on the pod.
 
 **`rag.error` embeddings HTTP 404 Resource not found**: almost always **wrong Deployment Name** — use the name from Azure Portal → your resource → **Deployments** (example in repo smoke test: `cemea-hol-text-embedding-3-large`), not **`text-embedding-3-large`** (`nato.rag.openai.model`). Endpoint must match the **same** resource as the API key (`#{nato.rag.azure.openai.endpoint}`).
@@ -93,11 +93,11 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 
 **Kerberos User Service drop-down empty** (CDF NiFi 2.11):
 
-1. **Upgrade EmbedPut to 1.3.0+** — `controller_service_definition` must be **`org.apache.nifi.kerberos.KerberosUserService`** (same as FetchCDP). After reload, processor JSON should show a non-null `identifiesControllerService` / bundle (not `Requires Service: from null - null`).
-2. **Picker broken on CDF (null-null)?** Ignore **Kerberos User Service** drop-down (Python limitation). **1.3.3+**: leave Username/Password empty → if the PG has **exactly one ENABLED** `KerberosPasswordUserService`, EmbedPut auto-wires it (same table as FetchCDP). Or set **Kerberos User Service Name** = **Name** column (not Type). Or **Kerberos User Service ID** = UUID from FetchCDP JSON.
+1. **Upgrade EmbedPut to 1.3.5+** — `controller_service_definition` must be the **literal** FQN `org.apache.nifi.kerberos.KerberosUserService` in source (not an imported constant): NiFi 2’s AST manifest parser does not resolve imports, which left CDF Flow Designer at `identifiesControllerService: null` through 1.3.4.
+2. **Picker still broken on CDF?** Leave **Kerberos User Service** empty. **1.3.5+**: one field **Kerberos User Service Hint** — paste UUID from FetchCDP JSON **or** the PG **Name** column. **Or** leave Hint empty too: with Username/Password empty, **auto-wire** the only ENABLED `KerberosPasswordUserService` in the PG (ReadyFlow).
 3. **1.2.9** used short name `KerberosUserService` (still `identifiesControllerService: null` on some CDF builds).
 4. In the **same process group** as EmbedPut, open **Controller Services** (wrench). You need an **ENABLED** `KerberosPasswordUserService` with **Kerberos Principal** = `#{CDP Workload User}` and **Kerberos Password** set (ReadyFlow parameter / Vault) — **not** blank fields on a new unused service.
-5. On **FetchCDPObjectStore**, note which Kerberos service is wired; select **that same** service on EmbedPut (or paste its UUID into **Kerberos User Service ID**).
+5. On **FetchCDPObjectStore**, note which Kerberos service is wired; select it on EmbedPut when the drop-down works, or paste its UUID into **Kerberos User Service Hint**.
 6. If there is **no** Kerberos CS in the PG, add one (+) → `KerberosPasswordUserService` → principal/password → **Enable** → then select it on EmbedPut.
 
 **Add Service dialog → “No data to display”** (CDF / NiFi 2 Flow Designer):
