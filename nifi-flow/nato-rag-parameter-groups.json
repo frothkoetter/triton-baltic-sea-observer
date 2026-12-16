@@ -21,6 +21,12 @@
         "sourceParameterGroupId": null
       },
       {
+        "name": "nato.rag.opensearch.ca.path",
+        "assetReferences": [],
+        "value": "/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem",
+        "sourceParameterGroupId": null
+      },
+      {
         "name": "nato.rag.opensearch.index",
         "assetReferences": [],
         "value": "triton_ttyd_nato_rag",
@@ -59,9 +65,34 @@
         "sensitive": true
       },
       {
+        "name": "nato.rag.azure.openai.api.key",
+        "assetReferences": [],
+        "value": "CHANGEME_USE_SECRET",
+        "sourceParameterGroupId": null,
+        "sensitive": true
+      },
+      {
         "name": "nato.rag.openai.model",
         "assetReferences": [],
         "value": "text-embedding-3-large",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.azure.openai.endpoint",
+        "assetReferences": [],
+        "value": "https://CHANGEME.openai.azure.com/",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.azure.openai.deployment",
+        "assetReferences": [],
+        "value": "CHANGEME-embedding-deployment",
+        "sourceParameterGroupId": null
+      },
+      {
+        "name": "nato.rag.azure.openai.api.version",
+        "assetReferences": [],
+        "value": "2024-02-01",
         "sourceParameterGroupId": null
       },
       {

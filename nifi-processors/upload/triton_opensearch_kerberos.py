@@ -1,0 +1,201 @@
+"""OpenSearch _bulk over HTTPS with optional JVM Kerberos (NiFi KerberosUserService)."""
+from __future__ import annotations
+
+import json
+import ssl
+import urllib.error
+import urllib.request
+from typing import Any
+
+
+def ssl_context_for_opensearch(
+    *,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    ca = (ca_certificate_path or "").strip()
+    if ca:
+        ctx.load_verify_locations(cafile=ca)
+    if insecure_tls:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def opensearch_bulk_basic(
+    host: str,
+    bulk_body: bytes,
+    *,
+    username: str,
+    password: str,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+) -> tuple[int, dict[str, Any]]:
+    base = host.rstrip("/")
+    url = f"{base}/_bulk?refresh=wait_for"
+    headers = {"Content-Type": "application/x-ndjson"}
+    if username:
+        import base64
+
+        token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
+        headers["Authorization"] = f"Basic {token}"
+    ctx = ssl_context_for_opensearch(
+        ca_certificate_path=ca_certificate_path,
+        insecure_tls=insecure_tls,
+    )
+    req = urllib.request.Request(url, data=bulk_body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, context=ctx, timeout=300) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+            return resp.status, payload
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError:
+            payload = {"error": body[:2000]}
+        return e.code, payload
+
+
+def _read_java_stream(jvm, stream) -> bytes:
+    if stream is None:
+        return b""
+    baos = jvm.java.io.ByteArrayOutputStream()
+    buf = jvm.java.lang.reflect.Array.newInstance(jvm.java.lang.Byte.TYPE, 8192)
+    while True:
+        n = stream.read(buf)
+        if n == -1:
+            break
+        baos.write(buf, 0, n)
+    stream.close()
+    return bytes(baos.toByteArray())
+
+
+def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
+    if not jvm.javax.net.ssl.HttpsURLConnection.isInstance(conn):
+        return
+    if insecure_tls:
+
+        class _AcceptAllHostname:
+            class Java:
+                implements = ["javax.net.ssl.HostnameVerifier"]
+
+            def verify(self, hostname, session):  # noqa: ARG002
+                return True
+
+        sc = jvm.javax.net.ssl.SSLContext.getInstance("TLS")
+        sc.init(None, None, None)
+        conn.setSSLSocketFactory(sc.getSocketFactory())
+        conn.setHostnameVerifier(_AcceptAllHostname())
+        return
+    ca = (ca_certificate_path or "").strip()
+    if not ca:
+        return
+    File = jvm.java.io.File
+    SSLContexts = jvm.org.apache.http.ssl.SSLContexts
+    ssl_context = SSLContexts.custom().loadTrustMaterial(File(ca), None).build()
+    conn.setSSLSocketFactory(ssl_context.getSocketFactory())
+
+
+def _java_http_post(
+    jvm,
+    url_str: str,
+    body_bytes: bytes,
+    *,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+) -> tuple[int, str]:
+    URL = jvm.java.net.URL
+    url_obj = URL(url_str)
+    conn = url_obj.openConnection()
+    _apply_tls(jvm, conn, ca_certificate_path, insecure_tls)
+    conn.setRequestMethod("POST")
+    conn.setRequestProperty("Content-Type", "application/x-ndjson")
+    conn.setDoOutput(True)
+    out = conn.getOutputStream()
+    out.write(body_bytes)
+    out.flush()
+    out.close()
+    code = int(conn.getResponseCode())
+    if code < 400:
+        raw = _read_java_stream(jvm, conn.getInputStream())
+    else:
+        raw = _read_java_stream(jvm, conn.getErrorStream())
+    return code, raw.decode("utf-8", errors="replace")
+
+
+def opensearch_bulk_kerberos(
+    jvm,
+    kerberos_user,
+    host: str,
+    bulk_body: bytes,
+    *,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+) -> tuple[int, dict[str, Any]]:
+    if jvm is None:
+        raise RuntimeError("NiFi JVM gateway required for Kerberos OpenSearch bulk")
+    if kerberos_user is None:
+        raise RuntimeError("Kerberos user not logged in (Kerberos User Service)")
+
+    url = f"{host.rstrip('/')}/_bulk?refresh=wait_for"
+    holder: dict[str, Any] = {}
+
+    def _run_post() -> None:
+        code, text = _java_http_post(
+            jvm,
+            url,
+            bulk_body,
+            ca_certificate_path=ca_certificate_path,
+            insecure_tls=insecure_tls,
+        )
+        holder["code"] = code
+        holder["text"] = text
+
+    class BulkPrivilegedAction:
+        class Java:
+            implements = ["java.security.PrivilegedExceptionAction"]
+
+        def run(self):
+            _run_post()
+            return None
+
+    kerberos_user.doAs(BulkPrivilegedAction())
+    code = int(holder.get("code", 500))
+    text = holder.get("text", "")
+    try:
+        payload = json.loads(text) if text else {"error": "empty response"}
+    except json.JSONDecodeError:
+        payload = {"error": text[:2000]}
+    return code, payload
+
+
+def opensearch_bulk(
+    host: str,
+    bulk_body: bytes,
+    *,
+    username: str,
+    password: str,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+    jvm=None,
+    kerberos_user=None,
+) -> tuple[int, dict[str, Any]]:
+    if kerberos_user is not None:
+        return opensearch_bulk_kerberos(
+            jvm,
+            kerberos_user,
+            host,
+            bulk_body,
+            ca_certificate_path=ca_certificate_path,
+            insecure_tls=insecure_tls,
+        )
+    return opensearch_bulk_basic(
+        host,
+        bulk_body,
+        username=username,
+        password=password,
+        ca_certificate_path=ca_certificate_path,
+        insecure_tls=insecure_tls,
+    )

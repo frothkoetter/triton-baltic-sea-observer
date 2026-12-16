@@ -86,7 +86,11 @@ Der ReadyFlow- und TRITON-**PutOpenSearchVector** (`Embedding Model` = **OpenAI 
 | Ziel | Empfehlung |
 |------|------------|
 | **OpenAI (Standard)** | `nato.rag.openai.api.key` + `nato.rag.openai.model` in **PutOpenSearchVector** (wie Technical Preview ReadyFlow). |
-| **Azure OpenAI** | Prozessor **EmbedData** mit *Embedding Function* = **OpenAI Model** und den Zusatz-Properties **OpenAI API Base Path**, **OpenAI API Deployment Type** (`azure`), **OpenAI API Version** (siehe `EmbeddingUtils.py` in NiFi Python Extensions) — dann Vektoren per **InvokeHTTP** / eigenem Put oder OpenSearch **ML connector**; **PutOpenSearchVector** allein reindexiert nicht zuverlässig mit vorberechneten Vektoren. Alternativ: Azure **v1**-Endpoint (`https://{resource}.openai.azure.com/openai/v1/`) nur nutzbar, wenn eine zukünftige NiFi-Version **OpenAI API Base** auch auf **PutOpenSearchVector** mappt (derzeit nicht). |
+| **Azure OpenAI** | **`EmbedPutOpenSearchVector`**: **Azure OpenAI API Key** = `nato.rag.azure.openai.api.key` (nicht `nato.rag.openai.api.key`). |
+| **Public OpenAI** | Gleicher Prozessor, API Type `openai`, Key `nato.rag.openai.api.key`. |
+| **OpenSearch (CSS)** | Gleiche **`KerberosPasswordUserService`** wie **FetchCDPObjectStore** → Property **Kerberos User Service**; **Certificate Path** = `nato.rag.opensearch.ca.path` (CM CA pem). Username/Password leer lassen. |
+
+Siehe [`EMBED_PUT_OPENSEARCH_VECTOR.md`](../nifi-processors/docs/EMBED_PUT_OPENSEARCH_VECTOR.md).
 
 TTYD-Query (`QueryOpenSearchVector` / HTTP k-NN) muss dieselbe Embedding-Quelle und **Dimension** wie der Ingest-Index verwenden.
 
