@@ -85,7 +85,7 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 **`rag.error` SSL CERTIFICATE_VERIFY_FAILED (self-signed in chain)**:
 
 1. **OpenSearch** (`https://…:9200`): **Certificate Path** can stay empty on CDP NiFi — **1.3.1+** loads `cm-auto-global_cacerts.pem` from the node. Use **Kerberos User Service** or **Kerberos User Service ID**; override Certificate Path only if AutoTLS uses a non-standard path.
-2. **Azure embeddings** (stdlib HTTP): **1.2.7+** uses NiFi venv **truststore** for outbound TLS; if egress uses SSL inspection, set **Insecure TLS** = `true` on the processor (dev only) or import the corporate CA into the node trust store.
+2. **Azure embeddings** (stdlib HTTP): **1.3.4+** uses the same **CA / truststore / Insecure TLS** as OpenSearch for `urllib` to `*.openai.azure.com`. `rag.error` with `urlopen` + `CERTIFICATE_VERIFY_FAILED` is almost always **embeddings egress**, not CSS — try **Insecure TLS** = `true` briefly, or set **Certificate Path** if a corporate CA pem exists on the pod.
 
 **`rag.error` embeddings HTTP 404 Resource not found**: almost always **wrong Deployment Name** — use the name from Azure Portal → your resource → **Deployments** (example in repo smoke test: `cemea-hol-text-embedding-3-large`), not **`text-embedding-3-large`** (`nato.rag.openai.model`). Endpoint must match the **same** resource as the API key (`#{nato.rag.azure.openai.endpoint}`).
 

@@ -93,6 +93,7 @@ def _http_post_json(
     headers: dict[str, str],
     payload: dict[str, Any],
     *,
+    ca_certificate_path: str = "",
     insecure_tls: bool = False,
 ) -> dict[str, Any]:
     import urllib.error
@@ -106,12 +107,21 @@ def _http_post_json(
         headers={**headers, "Content-Type": "application/json"},
     )
     ctx = ssl_context_for_opensearch(
-        ca_certificate_path="",
+        ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
     )
     try:
         with urllib.request.urlopen(req, context=ctx, timeout=180) as resp:
             return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.URLError as e:
+        reason = str(getattr(e, "reason", e))
+        if "CERTIFICATE_VERIFY_FAILED" in reason:
+            raise RuntimeError(
+                "Azure/OpenAI embeddings HTTPS TLS verify failed "
+                f"({reason[:200]}). On CDP NiFi: enable Insecure TLS on EmbedPut "
+                "(dev), or ensure CM CA / egress trust (same as OpenSearch)."
+            ) from e
+        raise
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace")
         hint = ""
@@ -148,6 +158,7 @@ def _embed_azure_http(
     azure_deployment: str,
     azure_api_version: str,
     expected_dim: int,
+    ca_certificate_path: str = "",
     insecure_tls: bool = False,
 ) -> list[list[float]]:
     if not azure_api_key:
@@ -172,6 +183,7 @@ def _embed_azure_http(
         url,
         {"api-key": azure_api_key},
         {"input": texts},
+        ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
     )
     return _vectors_from_embedding_response(payload, expected_dim)
@@ -183,6 +195,7 @@ def _embed_openai_http(
     openai_api_key: str,
     model: str,
     expected_dim: int,
+    ca_certificate_path: str = "",
     insecure_tls: bool = False,
 ) -> list[list[float]]:
     if not openai_api_key:
@@ -190,7 +203,11 @@ def _embed_openai_http(
     url = "https://api.openai.com/v1/embeddings"
     headers = {"Authorization": f"Bearer {openai_api_key}"}
     payload = _http_post_json(
-        url, headers, {"model": model, "input": texts}, insecure_tls=insecure_tls
+        url,
+        headers,
+        {"model": model, "input": texts},
+        ca_certificate_path=ca_certificate_path,
+        insecure_tls=insecure_tls,
     )
     return _vectors_from_embedding_response(payload, expected_dim)
 
@@ -206,73 +223,39 @@ def embed_texts_cloud(
     azure_deployment: str,
     azure_api_version: str,
     expected_dim: int,
+    ca_certificate_path: str = "",
     insecure_tls: bool = False,
 ) -> list[list[float]]:
     if not texts:
         return []
     api_type = api_type.strip().lower()
-    try:
-        from openai import AzureOpenAI, OpenAI
-    except ImportError:
-        if api_type == "azure":
-            base, dep, ver = normalize_azure_openai_config(
-                azure_endpoint,
-                azure_deployment or model,
-                azure_api_version,
-            )
-            return _embed_azure_http(
-                texts,
-                azure_api_key=azure_api_key,
-                azure_endpoint=base,
-                azure_deployment=dep,
-                azure_api_version=ver,
-                expected_dim=expected_dim,
-                insecure_tls=insecure_tls,
-            )
+    # Stdlib HTTPS only — respects NiFi truststore / CA path / Insecure TLS (openai SDK ignores these).
+    if api_type == "azure":
+        base, dep, ver = normalize_azure_openai_config(
+            azure_endpoint,
+            azure_deployment or model,
+            azure_api_version,
+        )
+        return _embed_azure_http(
+            texts,
+            azure_api_key=azure_api_key,
+            azure_endpoint=base,
+            azure_deployment=dep,
+            azure_api_version=ver,
+            expected_dim=expected_dim,
+            ca_certificate_path=ca_certificate_path,
+            insecure_tls=insecure_tls,
+        )
+    if api_type == "openai":
         return _embed_openai_http(
             texts,
             openai_api_key=openai_api_key,
             model=model,
             expected_dim=expected_dim,
+            ca_certificate_path=ca_certificate_path,
             insecure_tls=insecure_tls,
         )
-    if api_type == "azure":
-        if not azure_api_key:
-            raise ValueError("Azure OpenAI API Key required")
-        base, deployment, api_ver = normalize_azure_openai_config(
-            azure_endpoint,
-            azure_deployment or model,
-            azure_api_version,
-        )
-        if "CHANGEME" in base.upper() or "CHANGEME" in (deployment or "").upper():
-            raise ValueError(
-                "Azure Endpoint/Deployment still CHANGEME — set Parameters/Vault for Azure OpenAI"
-            )
-        client = AzureOpenAI(
-            api_version=api_ver,
-            azure_endpoint=base,
-            api_key=azure_api_key,
-        )
-        vectors: list[list[float]] = []
-        for t in texts:
-            resp = client.embeddings.create(input=[t], model=deployment)
-            vec = list(resp.data[0].embedding)
-            if expected_dim and len(vec) != expected_dim:
-                raise ValueError(f"embedding dim {len(vec)} != expected {expected_dim}")
-            vectors.append(vec)
-        return vectors
-
-    if not openai_api_key:
-        raise ValueError("OpenAI API Key required for public OpenAI API")
-    client = OpenAI(api_key=openai_api_key)
-    vectors = []
-    for t in texts:
-        resp = client.embeddings.create(input=[t], model=model)
-        vec = list(resp.data[0].embedding)
-        if expected_dim and len(vec) != expected_dim:
-            raise ValueError(f"embedding dim {len(vec)} != expected {expected_dim}")
-        vectors.append(vec)
-    return vectors
+    raise ValueError(f"unsupported Embedding API Type: {api_type!r}")
 
 
 def bulk_ndjson(
@@ -381,6 +364,7 @@ def ingest_flowfile_cloud(
         azure_deployment=azure_deployment,
         azure_api_version=azure_api_version,
         expected_dim=expected_dim,
+        ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
     )
     return _ingest_records(
