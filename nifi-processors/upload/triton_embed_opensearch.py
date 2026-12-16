@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
 from typing import Any
 
 from triton_opensearch_kerberos import opensearch_bulk
@@ -87,7 +88,28 @@ def normalize_azure_openai_config(
     return ep, dep, ver
 
 
-def _http_post_json(url: str, headers: dict[str, str], payload: dict[str, Any]) -> dict[str, Any]:
+def _urllib_ssl_context(*, insecure_tls: bool) -> ssl.SSLContext:
+    if insecure_tls:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        return ctx
+    try:
+        import truststore
+
+        truststore.inject_into_ssl()
+    except ImportError:
+        pass
+    return ssl.create_default_context()
+
+
+def _http_post_json(
+    url: str,
+    headers: dict[str, str],
+    payload: dict[str, Any],
+    *,
+    insecure_tls: bool = False,
+) -> dict[str, Any]:
     import urllib.error
     import urllib.request
 
@@ -98,8 +120,9 @@ def _http_post_json(url: str, headers: dict[str, str], payload: dict[str, Any]) 
         method="POST",
         headers={**headers, "Content-Type": "application/json"},
     )
+    ctx = _urllib_ssl_context(insecure_tls=insecure_tls)
     try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
+        with urllib.request.urlopen(req, context=ctx, timeout=180) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace")
@@ -137,6 +160,7 @@ def _embed_azure_http(
     azure_deployment: str,
     azure_api_version: str,
     expected_dim: int,
+    insecure_tls: bool = False,
 ) -> list[list[float]]:
     if not azure_api_key:
         raise ValueError("Azure OpenAI API Key required")
@@ -156,7 +180,12 @@ def _embed_azure_http(
         f"{base}/openai/deployments/{deployment}/embeddings"
         f"?api-version={api_ver}"
     )
-    payload = _http_post_json(url, {"api-key": azure_api_key}, {"input": texts})
+    payload = _http_post_json(
+        url,
+        {"api-key": azure_api_key},
+        {"input": texts},
+        insecure_tls=insecure_tls,
+    )
     return _vectors_from_embedding_response(payload, expected_dim)
 
 
@@ -166,12 +195,15 @@ def _embed_openai_http(
     openai_api_key: str,
     model: str,
     expected_dim: int,
+    insecure_tls: bool = False,
 ) -> list[list[float]]:
     if not openai_api_key:
         raise ValueError("OpenAI API Key required for public OpenAI API")
     url = "https://api.openai.com/v1/embeddings"
     headers = {"Authorization": f"Bearer {openai_api_key}"}
-    payload = _http_post_json(url, headers, {"model": model, "input": texts})
+    payload = _http_post_json(
+        url, headers, {"model": model, "input": texts}, insecure_tls=insecure_tls
+    )
     return _vectors_from_embedding_response(payload, expected_dim)
 
 
@@ -186,6 +218,7 @@ def embed_texts_cloud(
     azure_deployment: str,
     azure_api_version: str,
     expected_dim: int,
+    insecure_tls: bool = False,
 ) -> list[list[float]]:
     if not texts:
         return []
@@ -206,12 +239,14 @@ def embed_texts_cloud(
                 azure_deployment=dep,
                 azure_api_version=ver,
                 expected_dim=expected_dim,
+                insecure_tls=insecure_tls,
             )
         return _embed_openai_http(
             texts,
             openai_api_key=openai_api_key,
             model=model,
             expected_dim=expected_dim,
+            insecure_tls=insecure_tls,
         )
     if api_type == "azure":
         if not azure_api_key:
@@ -358,6 +393,7 @@ def ingest_flowfile_cloud(
         azure_deployment=azure_deployment,
         azure_api_version=azure_api_version,
         expected_dim=expected_dim,
+        insecure_tls=insecure_tls,
     )
     return _ingest_records(
         records,
