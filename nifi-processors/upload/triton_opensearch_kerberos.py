@@ -139,6 +139,16 @@ def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
     conn.setSSLSocketFactory(default_ctx.getSocketFactory())
 
 
+def _read_http_response_body(jvm, conn, code: int) -> bytes:
+    if code < 400:
+        raw = _read_java_stream(jvm, conn.getInputStream())
+    else:
+        raw = _read_java_stream(jvm, conn.getErrorStream())
+        if not raw:
+            raw = _read_java_stream(jvm, conn.getInputStream())
+    return raw
+
+
 def _java_http_post(
     jvm,
     url_str: str,
@@ -154,19 +164,17 @@ def _java_http_post(
     conn = url_obj.openConnection()
     _apply_tls(jvm, conn, ca_certificate_path, insecure_tls)
     conn.setRequestMethod("POST")
+    conn.setDoOutput(True)
     conn.setRequestProperty("Content-Type", content_type)
+    conn.setRequestProperty("Content-Length", str(len(body_bytes)))
     for key, value in (extra_headers or {}).items():
         conn.setRequestProperty(key, value)
-    conn.setDoOutput(True)
     out = conn.getOutputStream()
     out.write(body_bytes)
     out.flush()
     out.close()
     code = int(conn.getResponseCode())
-    if code < 400:
-        raw = _read_java_stream(jvm, conn.getInputStream())
-    else:
-        raw = _read_java_stream(jvm, conn.getErrorStream())
+    raw = _read_http_response_body(jvm, conn, code)
     return code, raw.decode("utf-8", errors="replace")
 
 
@@ -193,6 +201,8 @@ def java_http_post_json(
         extra_headers=extra,
         content_type=merged.get("Content-Type", "application/json"),
     )
+    from triton_embed_opensearch import parse_embeddings_json_response
+
     if code >= 400:
         hint = ""
         if code == 404:
@@ -200,9 +210,7 @@ def java_http_post_json(
                 " — check Azure OpenAI Endpoint (resource base only) and Deployment Name"
             )
         raise RuntimeError(f"embeddings HTTP {code}: {text[:800]}{hint}")
-    if not text:
-        raise RuntimeError("embeddings HTTP empty response body")
-    return json.loads(text)
+    return parse_embeddings_json_response(text, http_code=code, url=url_str)
 
 
 def opensearch_bulk_kerberos(

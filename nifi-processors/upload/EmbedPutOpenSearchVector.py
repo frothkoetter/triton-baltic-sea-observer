@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.8"
+        version = "1.3.9"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -145,12 +145,14 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     KERBEROS_USER_SERVICE_HINT = PropertyDescriptor(
         name="Kerberos User Service Hint",
         description=(
-            "CDF workaround when Kerberos User Service drop-down is empty: paste either the "
-            "Controller Service UUID (from FetchCDP JSON) or the PG **Name** column (not Type). "
-            "Leave empty with Username/Password empty to auto-use the only ENABLED "
-            "KerberosPasswordUserService in the process group."
+            "Usually leave empty: with Username/Password empty, EmbedPut auto-uses the only "
+            "ENABLED KerberosPasswordUserService in this PG (same as FetchCDP). CDF Flow Designer "
+            "often cannot link Kerberos from the processor UI (Add Service shows no data) — "
+            "that is OK. Set this only if auto-wire fails: paste CS UUID from FetchCDP JSON "
+            "or the PG Controller Services **Name** column."
         ),
         required=False,
+        display_name="Kerberos Service Override",
     )
     USERNAME = PropertyDescriptor(
         name="Username",
@@ -204,7 +206,6 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         INDEX_NAME,
         TEXT_FIELD,
         VECTOR_FIELD,
-        KERBEROS_USER_SERVICE,
         KERBEROS_USER_SERVICE_HINT,
         USERNAME,
         PASSWORD,
