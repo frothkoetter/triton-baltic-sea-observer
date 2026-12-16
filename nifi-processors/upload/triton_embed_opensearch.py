@@ -6,7 +6,7 @@ import re
 import ssl
 from typing import Any
 
-from triton_opensearch_kerberos import opensearch_bulk
+from triton_opensearch_kerberos import opensearch_bulk, ssl_context_for_opensearch
 
 
 def parse_opensearch_jsonl(body: bytes) -> list[dict[str, Any]]:
@@ -88,21 +88,6 @@ def normalize_azure_openai_config(
     return ep, dep, ver
 
 
-def _urllib_ssl_context(*, insecure_tls: bool) -> ssl.SSLContext:
-    if insecure_tls:
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        return ctx
-    try:
-        import truststore
-
-        truststore.inject_into_ssl()
-    except ImportError:
-        pass
-    return ssl.create_default_context()
-
-
 def _http_post_json(
     url: str,
     headers: dict[str, str],
@@ -120,7 +105,10 @@ def _http_post_json(
         method="POST",
         headers={**headers, "Content-Type": "application/json"},
     )
-    ctx = _urllib_ssl_context(insecure_tls=insecure_tls)
+    ctx = ssl_context_for_opensearch(
+        ca_certificate_path="",
+        insecure_tls=insecure_tls,
+    )
     try:
         with urllib.request.urlopen(req, context=ctx, timeout=180) as resp:
             return json.loads(resp.read().decode("utf-8"))

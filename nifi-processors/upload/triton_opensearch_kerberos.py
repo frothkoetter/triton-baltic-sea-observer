@@ -13,13 +13,21 @@ def ssl_context_for_opensearch(
     ca_certificate_path: str,
     insecure_tls: bool,
 ) -> ssl.SSLContext:
+    if insecure_tls:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        return ctx
+    try:
+        import truststore
+
+        truststore.inject_into_ssl()
+    except ImportError:
+        pass
     ctx = ssl.create_default_context()
     ca = (ca_certificate_path or "").strip()
     if ca:
         ctx.load_verify_locations(cafile=ca)
-    if insecure_tls:
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
     return ctx
 
 
@@ -91,6 +99,7 @@ def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
         return
     ca = (ca_certificate_path or "").strip()
     if not ca:
+        # Without CM CA, JVM default trust often rejects CSS :9200 (self-signed chain).
         return
     File = jvm.java.io.File
     SSLContexts = jvm.org.apache.http.ssl.SSLContexts
