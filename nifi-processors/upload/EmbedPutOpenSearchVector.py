@@ -33,7 +33,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.2"
+        version = "1.2.3"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -124,11 +124,14 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     KERBEROS_USER_SERVICE = PropertyDescriptor(
         name="Kerberos User Service",
         description=(
-            "Same KerberosPasswordUserService as FetchCDPObjectStore "
-            "(#{CDP Workload User}). SPNEGO to CSS master:9200 — leave Username/Password empty."
+            "Enabled KerberosPasswordUserService in this process group (same instance as "
+            "FetchCDPObjectStore: #{CDP Workload User} principal + workload password). "
+            "SPNEGO to CSS master :9200 — leave Username/Password empty."
         ),
         required=False,
-        controller_service_definition="org.apache.nifi.kerberos.KerberosUserService",
+        # CDF/Python: KerberosUserService API from python-extensions NAR often fails bundle
+        # compatibility with nifi-kerberos-user-service-nar ("incompatible service configured").
+        controller_service_definition="org.apache.nifi.kerberos.KerberosPasswordUserService",
     )
     USERNAME = PropertyDescriptor(
         name="Username",
