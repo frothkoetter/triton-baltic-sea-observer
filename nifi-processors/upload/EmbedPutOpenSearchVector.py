@@ -33,7 +33,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.0"
+        version = "1.2.1"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -103,11 +103,13 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     )
     TEXT_FIELD = PropertyDescriptor(
         name="Text Field Name",
+        description="OpenSearch document field for chunk text.",
         default_value="text",
         required=True,
     )
     VECTOR_FIELD = PropertyDescriptor(
         name="Vector Field Name",
+        description="OpenSearch knn_vector field (e.g. vector_embedding).",
         default_value="vector_embedding",
         required=True,
     )
