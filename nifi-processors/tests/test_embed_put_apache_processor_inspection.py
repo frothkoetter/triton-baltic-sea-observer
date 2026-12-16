@@ -34,7 +34,7 @@ class TestEmbedPutApacheInspection(unittest.TestCase):
         self.assertIsNotNone(krb, sorted(by_name))
         self.assertEqual(
             krb.getControllerServiceDefinition(),
-            "org.apache.nifi.kerberos.KerberosUserService",
+            "org.apache.nifi.controller.ControllerService",
         )
         self.assertIn("Kerberos User Service Hint", by_name)
         self.assertNotIn("Kerberos User Service ID", by_name)

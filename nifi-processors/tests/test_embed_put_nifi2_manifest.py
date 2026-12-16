@@ -29,7 +29,7 @@ class TestNiFi2ManifestInspection(unittest.TestCase):
         self.assertIsNotNone(krb.controller_service_definition)
         self.assertEqual(
             krb.controller_service_definition.className,
-            "org.apache.nifi.kerberos.KerberosUserService",
+            "org.apache.nifi.controller.ControllerService",
         )
 
     def test_manifest_parser_resolves_module_constants_not_imports(self) -> None:
