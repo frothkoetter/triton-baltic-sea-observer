@@ -94,6 +94,20 @@ Siehe [`EMBED_PUT_OPENSEARCH_VECTOR.md`](../nifi-processors/docs/EMBED_PUT_OPENS
 
 TTYD-Query (`QueryOpenSearchVector` / HTTP k-NN) muss dieselbe Embedding-Quelle und **Dimension** wie der Ingest-Index verwenden.
 
+## PartitionPdf — „downloading third-party dependencies“ (INVALID)
+
+**PartitionPdf** ist ein **Cloudera**-Python-Prozessor (`org.apache.nifi` · `python-extensions` · **`2.11.0.4.13.0.2-1`**). Die Meldung *In the process of downloading third-party dependencies required by the Processor* ist **normal für 1–5 Minuten** nach erstem Deploy/Upgrade — erst dann wird der Prozessor **VALID**.
+
+Bleibt er hängen:
+
+1. **Bundle prüfen** — Processor-JSON: `artifact: python-extensions`, `version: 2.11.0.4.13.0.2-1` (nicht `1.1.0` → Ghost/Invalid).
+2. **`nifi-app.log`** auf dem NiFi-Pod: `PartitionPdf`, `pip install`, `Failed to install`, `No space left on device`.
+3. **Disk** — DFX-Pods haben kleine Volumes; viele Python-Extensions legen je ein venv unter `/var/opt/nifi/python/work/extensions/` an. `du -sh /var/opt/nifi/python/work/extensions/*` — alte/fehlgeschlagene Dirs löschen (Flow stoppen), **`upload/requirements.txt` leer** halten.
+4. **Egress** — pip braucht PyPI (oder CDP-internen Mirror); ohne Netz bleibt der Download-Status dauerhaft.
+5. **Nur PartitionPdf laden** — Flow-Gruppe stoppen → einen **PartitionPdf** enable/start → warten bis VALID → restliche Prozessoren starten.
+
+**Workaround:** **FetchCDPObjectStore** (PDF) → **`NatoRagChunkExtract`** (`opensearch_jsonl`) → **EmbedPutOpenSearchVector**; PartitionPdf/ChunkDocument überspringen. Für CDF-Layout-Chunking bleibt **PartitionPdf → ChunkDocument** empfohlen.
+
 ## 5. Smoke
 
 ### OpenSearch / CSS (vor NiFi)
