@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-from triton_tls_ca import resolve_ca_certificate_path
+from triton_tls_ca import discover_ca_certificate_path, resolve_ca_certificate_path
 
 
 class TestResolveCa(unittest.TestCase):
@@ -29,6 +29,33 @@ class TestResolveCa(unittest.TestCase):
             else:
                 os.environ["CA_CERTIFICATE_PATH"] = old
             os.unlink(path)
+
+
+    def test_discover_under_cloudera_tree(self) -> None:
+        import shutil
+        import tempfile
+
+        root = tempfile.mkdtemp()
+        try:
+            sub = os.path.join(root, "AutoTLS")
+            os.makedirs(sub)
+            pem = os.path.join(sub, "cm-auto-global_cacerts.pem")
+            with open(pem, "w", encoding="utf-8") as f:
+                f.write("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")
+            # Patch search to temp tree only for this test
+            import triton_tls_ca as mod
+
+            old_roots = mod.CA_SEARCH_ROOTS
+            old_candidates = mod.NIFI_NODE_CA_CANDIDATES
+            try:
+                mod.CA_SEARCH_ROOTS = (root,)
+                mod.NIFI_NODE_CA_CANDIDATES = ()
+                self.assertEqual(discover_ca_certificate_path(), pem)
+            finally:
+                mod.CA_SEARCH_ROOTS = old_roots
+                mod.NIFI_NODE_CA_CANDIDATES = old_candidates
+        finally:
+            shutil.rmtree(root)
 
 
 if __name__ == "__main__":

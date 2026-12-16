@@ -31,7 +31,7 @@ from triton_nifi_kerberos import (
     login_kerberos_user,
     resolve_kerberos_controller_service,
 )
-from triton_tls_ca import resolve_ca_certificate_path
+from triton_tls_ca import https_tls_viable, resolve_ca_certificate_path
 
 
 class EmbedPutOpenSearchVector(FlowFileTransform):
@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.1"
+        version = "1.3.2"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -263,7 +263,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         user = context.getProperty(self.USERNAME).getValue() or ""
         password = context.getProperty(self.PASSWORD).getValue() or ""
         ca_path = resolve_ca_certificate_path(
-            context.getProperty(self.CERTIFICATE_PATH).getValue()
+            context.getProperty(self.CERTIFICATE_PATH).getValue(),
+            jvm=JvmHolder.jvm,
         )
         insecure = (
             context.getProperty(self.INSECURE_TLS).getValue() or "false"
@@ -305,13 +306,17 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 },
             )
         host_l = (host or "").strip().lower()
-        if host_l.startswith("https://") and not insecure and not (ca_path or "").strip():
+        if host_l.startswith("https://") and not https_tls_viable(
+            ca_certificate_path=ca_path,
+            insecure_tls=insecure,
+            jvm=JvmHolder.jvm,
+        ):
             return FlowFileTransformResult(
                 relationship="failure",
                 attributes={
                     "rag.error": (
-                        "No CM CA bundle on NiFi node for HTTPS OpenSearch "
-                        "(expected cm-auto-global_cacerts.pem under /opt/cloudera/AutoTLS). "
+                        "No TLS trust for HTTPS OpenSearch on this NiFi node "
+                        "(no cm-auto-global_cacerts.pem found; JVM trustStore fallback failed). "
                         "Set Certificate Path, or Insecure TLS=true for dev only."
                     ),
                 },
