@@ -46,6 +46,22 @@ class TestSsl(unittest.TestCase):
         ctx = ssl_context_for_opensearch(ca_certificate_path="", insecure_tls=True)
         self.assertEqual(ctx.verify_mode, ssl.CERT_NONE)
 
+    def test_is_https_url_connection_uses_class_forname(self) -> None:
+        from unittest.mock import MagicMock
+
+        from upload.triton_opensearch_kerberos import _is_https_url_connection
+
+        jvm = MagicMock()
+        https_cls = MagicMock()
+        https_cls.isInstance.return_value = True
+        jvm.java.lang.Class.forName.return_value = https_cls
+        conn = object()
+        self.assertTrue(_is_https_url_connection(jvm, conn))
+        jvm.java.lang.Class.forName.assert_called_once_with(
+            "javax.net.ssl.HttpsURLConnection"
+        )
+        https_cls.isInstance.assert_called_once_with(conn)
+
 
 class TestAzureNormalize(unittest.TestCase):
     def test_normalize_pasted_embeddings_url(self) -> None:

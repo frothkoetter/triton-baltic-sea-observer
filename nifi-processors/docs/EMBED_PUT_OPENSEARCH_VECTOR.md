@@ -85,7 +85,7 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 **`rag.error` SSL CERTIFICATE_VERIFY_FAILED (self-signed in chain)**:
 
 1. **OpenSearch** (`https://…:9200`): **Certificate Path** — leave empty on CDP NiFi (**1.3.1+** auto CA + JVM trustStore). Override only for non-standard AutoTLS paths. Kerberos: **1.3.5+** uses **Kerberos User Service Hint** (UUID or PG Name) when the CS drop-down is broken; or auto-wire when exactly one ENABLED Kerberos CS exists in the PG.
-2. **Azure embeddings TLS**: `rag.error` with `urlopen` + `CERTIFICATE_VERIFY_FAILED` is **Azure OpenAI egress** (not CSS Kerberos bulk). On DFX pods without `cm-auto-global_cacerts.pem`, Python `urllib` used the OS trust store and failed on corporate TLS. **1.3.6+** calls Azure through the **NiFi JVM trustStore** (same as Kerberos bulk). Until upgraded: **Insecure TLS** = `true` on EmbedPut, or set **Certificate Path** if you have a PEM on the pod.
+2. **Azure embeddings TLS**: `urlopen` + `CERTIFICATE_VERIFY_FAILED` = Azure egress (not CSS). **1.3.6+** uses JVM HTTPS for embeddings; **1.3.8+** fixes Py4J `HttpsURLConnection.isInstance` (`rag.error` mentioning `isInstance does not exist in the JVM`). Until then: **Insecure TLS** = `true`, or stay on 1.3.5 without JVM embed path.
 
 **`rag.error` embeddings HTTP 404 Resource not found**: almost always **wrong Deployment Name** — use the name from Azure Portal → your resource → **Deployments** (example in repo smoke test: `cemea-hol-text-embedding-3-large`), not **`text-embedding-3-large`** (`nato.rag.openai.model`). Endpoint must match the **same** resource as the API key (`#{nato.rag.azure.openai.endpoint}`).
 
