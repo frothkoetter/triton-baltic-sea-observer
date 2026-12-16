@@ -27,7 +27,7 @@ Upload to NiFi Python extensions (same directory):
 | Embedding API Type | `azure` (default) or `openai` |
 | **Azure OpenAI API Key** | `#{nato.rag.azure.openai.api.key}` |
 | Azure OpenAI Endpoint | `#{nato.rag.azure.openai.endpoint}` |
-| Azure Deployment Name | `#{nato.rag.azure.openai.deployment}` |
+| Azure Deployment Name | `#{nato.rag.azure.openai.deployment}` — **Portal deployment id** (e.g. `cemea-hol-text-embedding-3-large`), **not** the model name `text-embedding-3-large` |
 | Azure API Version | `#{nato.rag.azure.openai.api.version}` |
 | Vector Dimension | `3072` |
 
@@ -80,7 +80,9 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 2. Upload all three files to the **same** extensions directory; restart or wait for auto-loader sync.
 3. Processor version in Flow Designer should match **ProcessorDetails.version** on the node.
 
-**Azure OpenAI Endpoint**: use the **resource base** only, e.g. `https://cemea-demo.openai.azure.com/` — not the full `/openai/deployments/…/embeddings?api-version=…` URL (deployment + API version are separate properties).
+**Azure OpenAI Endpoint**: use the **resource base** only, e.g. `https://cemea-demo.openai.azure.com/` — not the full `/openai/deployments/…/embeddings?api-version=…` URL (deployment + API version are separate properties). **1.2.6+** strips a pasted full URL automatically.
+
+**`rag.error` embeddings HTTP 404 Resource not found**: almost always **wrong Deployment Name** — use the name from Azure Portal → your resource → **Deployments** (example in repo smoke test: `cemea-hol-text-embedding-3-large`), not **`text-embedding-3-large`** (`nato.rag.openai.model`). Endpoint must match the **same** resource as the API key (`#{nato.rag.azure.openai.endpoint}`).
 
 **HTTP Host**: Kerberos path → `https://<css-master>:9200` + Kerberos User Service. Knox path → gateway `…/cdp-proxy-api/opensearch/` + **Username/Password** (no Kerberos User Service).
 
