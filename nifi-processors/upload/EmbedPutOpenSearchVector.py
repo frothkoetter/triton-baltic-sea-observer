@@ -33,7 +33,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.7"
+        version = "1.2.8"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -282,6 +282,18 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 relationship="failure",
                 attributes={
                     "rag.error": "Use Kerberos User Service OR Username/Password, not both",
+                },
+            )
+        host_l = (host or "").strip().lower()
+        if host_l.startswith("https://") and not insecure and not (ca_path or "").strip():
+            return FlowFileTransformResult(
+                relationship="failure",
+                attributes={
+                    "rag.error": (
+                        "Certificate Path required for HTTPS OpenSearch "
+                        "(#{nato.rag.opensearch.ca.path} — CM CA pem on NiFi node). "
+                        "Kerberos bulk needs the same CA. Dev only: Insecure TLS=true."
+                    ),
                 },
             )
 
