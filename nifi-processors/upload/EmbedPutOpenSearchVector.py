@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.2"
+        version = "1.3.3"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -140,9 +140,18 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     KERBEROS_USER_SERVICE_ID = PropertyDescriptor(
         name="Kerberos User Service ID",
         description=(
-            "CDF workaround when the picker shows 'Requires Service: from null - null': "
-            "paste the ENABLED service UUID from PG Controller Services (JSON id on FetchCDP's "
-            "Kerberos wire). Leave Kerberos User Service empty if you use this."
+            "Optional: UUID of the ENABLED service (FetchCDP processor JSON, property "
+            "Kerberos User Service). Use when the CS drop-down is broken."
+        ),
+        required=False,
+    )
+    KERBEROS_USER_SERVICE_NAME = PropertyDescriptor(
+        name="Kerberos User Service Name",
+        description=(
+            "Optional: **Name** column from PG Controller Services (not Type). "
+            "Example: the display name of your KerberosPasswordUserService row. "
+            "If empty and Username/Password empty: **1.3.3+** uses the only ENABLED "
+            "KerberosUserService in the PG (ReadyFlow)."
         ),
         required=False,
     )
@@ -200,6 +209,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         VECTOR_FIELD,
         KERBEROS_USER_SERVICE,
         KERBEROS_USER_SERVICE_ID,
+        KERBEROS_USER_SERVICE_NAME,
         USERNAME,
         PASSWORD,
         CERTIFICATE_PATH,
@@ -214,30 +224,53 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         kwargs.pop("jvm", None)
         super().__init__(**kwargs)
         self._kerberos_user = None
+        self._kerberos_error: str | None = None
 
     def getPropertyDescriptors(self):
         return self.property_descriptors
 
-    def _kerberos_configured(self, context) -> bool:
+    @staticmethod
+    def _expects_kerberos(host: str, user: str, password: str) -> bool:
+        if (user or "").strip() or (password or "").strip():
+            return False
+        return ":9200" in (host or "")
+
+    def _kerberos_explicit(self, context) -> bool:
         krb_prop = context.getProperty(self.KERBEROS_USER_SERVICE)
         if krb_prop is not None and krb_prop.isSet():
             return True
-        id_prop = context.getProperty(self.KERBEROS_USER_SERVICE_ID)
-        return id_prop is not None and bool((id_prop.getValue() or "").strip())
+        for desc in (self.KERBEROS_USER_SERVICE_ID, self.KERBEROS_USER_SERVICE_NAME):
+            prop = context.getProperty(desc)
+            if prop is not None and bool((prop.getValue() or "").strip()):
+                return True
+        return False
 
     def onScheduled(self, context):
         self._kerberos_user = None
-        if not self._kerberos_configured(context):
+        self._kerberos_error = None
+        user = (context.getProperty(self.USERNAME).getValue() or "").strip()
+        password = (context.getProperty(self.PASSWORD).getValue() or "").strip()
+        host = context.getProperty(self.HTTP_HOST).getValue() or ""
+        if not self._expects_kerberos(host, user, password):
             return
-        service = resolve_kerberos_controller_service(
-            context,
-            krb_descriptor=self.KERBEROS_USER_SERVICE,
-            krb_id_descriptor=self.KERBEROS_USER_SERVICE_ID,
-            jvm=JvmHolder.jvm,
-        )
-        if service is None:
-            return
-        self._kerberos_user = login_kerberos_user(service)
+        try:
+            service = resolve_kerberos_controller_service(
+                context,
+                krb_descriptor=self.KERBEROS_USER_SERVICE,
+                krb_id_descriptor=self.KERBEROS_USER_SERVICE_ID,
+                krb_name_descriptor=self.KERBEROS_USER_SERVICE_NAME,
+                jvm=JvmHolder.jvm,
+                allow_singleton=True,
+            )
+            if service is None:
+                self._kerberos_error = (
+                    "No ENABLED KerberosPasswordUserService found (enable the PG service "
+                    "or set Kerberos User Service Name to the Name column from Controller Services)"
+                )
+                return
+            self._kerberos_user = login_kerberos_user(service)
+        except Exception as exc:
+            self._kerberos_error = str(exc)[:2000]
 
     def onStopped(self, context):
         if self._kerberos_user is not None:
@@ -246,6 +279,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
             except Exception:
                 pass
         self._kerberos_user = None
+        self._kerberos_error = None
 
     def transform(self, context, flowfile):
         api_type = context.getProperty(self.EMBEDDING_API_TYPE).getValue()
@@ -290,15 +324,23 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 relationship="failure",
                 attributes={"rag.error": "OpenAI API Key required for openai type"},
             )
-        krb_configured = self._kerberos_configured(context)
-        if krb_configured and not self._kerberos_user:
-            return FlowFileTransformResult(
-                relationship="failure",
-                attributes={
-                    "rag.error": "Kerberos User Service set but login failed in onScheduled",
-                },
-            )
-        if krb_configured and (user or password):
+        if self._expects_kerberos(host, user, password):
+            if self._kerberos_error:
+                return FlowFileTransformResult(
+                    relationship="failure",
+                    attributes={"rag.error": self._kerberos_error},
+                )
+            if not self._kerberos_user:
+                return FlowFileTransformResult(
+                    relationship="failure",
+                    attributes={
+                        "rag.error": (
+                            "Kerberos required for CSS :9200 but no login — stop/start processor "
+                            "after PG KerberosPasswordUserService is ENABLED (same as FetchCDP)"
+                        ),
+                    },
+                )
+        if self._kerberos_explicit(context) and (user or password):
             return FlowFileTransformResult(
                 relationship="failure",
                 attributes={
