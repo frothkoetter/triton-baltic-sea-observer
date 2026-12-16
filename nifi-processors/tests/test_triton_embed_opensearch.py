@@ -47,6 +47,20 @@ class TestSsl(unittest.TestCase):
         self.assertEqual(ctx.verify_mode, ssl.CERT_NONE)
 
 
+class TestAzureNormalize(unittest.TestCase):
+    def test_normalize_pasted_embeddings_url(self) -> None:
+        from upload.triton_embed_opensearch import normalize_azure_openai_config
+
+        ep = (
+            "https://cemea-demo.openai.azure.com/openai/deployments/"
+            "cemea-hol-text-embedding-3-large/embeddings?api-version=2024-02-01"
+        )
+        base, dep, ver = normalize_azure_openai_config(ep, "", "2024-02-01")
+        self.assertEqual(base, "https://cemea-demo.openai.azure.com")
+        self.assertEqual(dep, "cemea-hol-text-embedding-3-large")
+        self.assertEqual(ver, "2024-02-01")
+
+
 class TestEmbedHttpFallback(unittest.TestCase):
     def test_embed_azure_http(self) -> None:
         from upload import triton_embed_opensearch as te

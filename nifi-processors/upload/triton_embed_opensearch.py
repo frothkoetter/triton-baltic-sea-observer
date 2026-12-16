@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from triton_opensearch_kerberos import opensearch_bulk
@@ -59,6 +60,33 @@ def document_from_record(
     return doc
 
 
+def normalize_azure_openai_config(
+    endpoint: str,
+    deployment: str,
+    api_version: str,
+) -> tuple[str, str, str]:
+    """Strip pasted deployment URLs; return (resource_base, deployment_name, api_version)."""
+    ep = (endpoint or "").strip()
+    dep = (deployment or "").strip()
+    ver = (api_version or "2024-02-01").strip()
+    if not ep:
+        return ep, dep, ver
+    if "/openai/deployments/" in ep:
+        root = re.match(r"(https?://[^/?#]+)", ep, re.IGNORECASE)
+        if root:
+            ep = root.group(1)
+        mdep = re.search(r"/openai/deployments/([^/?#]+)", endpoint, re.IGNORECASE)
+        if mdep and (not dep or "CHANGEME" in dep.upper()):
+            dep = mdep.group(1)
+        mver = re.search(r"[?&]api-version=([^&]+)", endpoint, re.IGNORECASE)
+        if mver:
+            ver = mver.group(1)
+    ep = ep.rstrip("/")
+    if ep.lower().endswith("/openai"):
+        ep = ep[: -len("/openai")]
+    return ep, dep, ver
+
+
 def _http_post_json(url: str, headers: dict[str, str], payload: dict[str, Any]) -> dict[str, Any]:
     import urllib.error
     import urllib.request
@@ -75,7 +103,14 @@ def _http_post_json(url: str, headers: dict[str, str], payload: dict[str, Any]) 
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"embeddings HTTP {e.code}: {detail[:800]}") from e
+        hint = ""
+        if e.code == 404:
+            hint = (
+                " — check Azure OpenAI Endpoint (resource base only) and Deployment Name "
+                "(Azure Portal *deployment* id, e.g. cemea-hol-text-embedding-3-large, "
+                "not the model name text-embedding-3-large)"
+            )
+        raise RuntimeError(f"embeddings HTTP {e.code}: {detail[:800]}{hint}") from e
 
 
 def _vectors_from_embedding_response(
@@ -105,13 +140,21 @@ def _embed_azure_http(
 ) -> list[list[float]]:
     if not azure_api_key:
         raise ValueError("Azure OpenAI API Key required")
-    deployment = azure_deployment or ""
+    base, deployment, api_ver = normalize_azure_openai_config(
+        azure_endpoint,
+        azure_deployment,
+        azure_api_version,
+    )
     if not deployment:
         raise ValueError("Azure Deployment Name required")
-    base = azure_endpoint.rstrip("/")
+    if "CHANGEME" in base.upper() or "CHANGEME" in deployment.upper():
+        raise ValueError(
+            "Azure Endpoint/Deployment still CHANGEME — set nato.rag.azure.openai.endpoint "
+            "and .deployment to your Azure resource (see NATO_RAG_DEPLOY.md smoke example)"
+        )
     url = (
         f"{base}/openai/deployments/{deployment}/embeddings"
-        f"?api-version={azure_api_version}"
+        f"?api-version={api_ver}"
     )
     payload = _http_post_json(url, {"api-key": azure_api_key}, {"input": texts})
     return _vectors_from_embedding_response(payload, expected_dim)
@@ -151,12 +194,17 @@ def embed_texts_cloud(
         from openai import AzureOpenAI, OpenAI
     except ImportError:
         if api_type == "azure":
+            base, dep, ver = normalize_azure_openai_config(
+                azure_endpoint,
+                azure_deployment or model,
+                azure_api_version,
+            )
             return _embed_azure_http(
                 texts,
                 azure_api_key=azure_api_key,
-                azure_endpoint=azure_endpoint,
-                azure_deployment=azure_deployment or model,
-                azure_api_version=azure_api_version,
+                azure_endpoint=base,
+                azure_deployment=dep,
+                azure_api_version=ver,
                 expected_dim=expected_dim,
             )
         return _embed_openai_http(
@@ -168,12 +216,20 @@ def embed_texts_cloud(
     if api_type == "azure":
         if not azure_api_key:
             raise ValueError("Azure OpenAI API Key required")
+        base, deployment, api_ver = normalize_azure_openai_config(
+            azure_endpoint,
+            azure_deployment or model,
+            azure_api_version,
+        )
+        if "CHANGEME" in base.upper() or "CHANGEME" in (deployment or "").upper():
+            raise ValueError(
+                "Azure Endpoint/Deployment still CHANGEME — set Parameters/Vault for Azure OpenAI"
+            )
         client = AzureOpenAI(
-            api_version=azure_api_version,
-            azure_endpoint=azure_endpoint.rstrip("/"),
+            api_version=api_ver,
+            azure_endpoint=base,
             api_key=azure_api_key,
         )
-        deployment = azure_deployment or model
         vectors: list[list[float]] = []
         for t in texts:
             resp = client.embeddings.create(input=[t], model=deployment)
