@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.6"
+        version = "1.3.8"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -131,13 +131,16 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     KERBEROS_USER_SERVICE = PropertyDescriptor(
         name="Kerberos User Service",
         description=(
-            "Optional when CDF drop-down works: same ENABLED KerberosPasswordUserService as "
-            "FetchCDPObjectStore. On CDF Flow Designer (broken CS picker) leave empty — use "
-            "Kerberos User Service Hint or rely on auto-wire (one ENABLED Kerberos CS in PG)."
+            "ENABLED **KerberosPasswordUserService** in this PG (same instance as FetchCDPObjectStore). "
+            "Do not pick Keytab/TicketCache types unless they implement createKerberosUser(). "
+            "After upgrading EmbedPut: if UI shows Incompatible Service Configured, clear this property "
+            "and re-select the PG service (or leave empty + Kerberos User Service Hint / auto-wire)."
         ),
         required=False,
-        # Literal FQN required: NiFi 2 AST manifest inspection does not resolve imported constants.
-        controller_service_definition="org.apache.nifi.kerberos.KerberosUserService",
+        # CDF Python 2.11: KerberosUserService API in manifest wires drop-down but marks
+        # nifi-kerberos-user-service-nar instances "Incompatible Service Configured" (1.3.5–1.3.6).
+        # Broad ControllerService + runtime createKerberosUser() check (1.2.4 pattern).
+        controller_service_definition="org.apache.nifi.controller.ControllerService",
     )
     KERBEROS_USER_SERVICE_HINT = PropertyDescriptor(
         name="Kerberos User Service Hint",

@@ -85,7 +85,7 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 **`rag.error` SSL CERTIFICATE_VERIFY_FAILED (self-signed in chain)**:
 
 1. **OpenSearch** (`https://…:9200`): **Certificate Path** — leave empty on CDP NiFi (**1.3.1+** auto CA + JVM trustStore). Override only for non-standard AutoTLS paths. Kerberos: **1.3.5+** uses **Kerberos User Service Hint** (UUID or PG Name) when the CS drop-down is broken; or auto-wire when exactly one ENABLED Kerberos CS exists in the PG.
-2. **Azure embeddings TLS**: `rag.error` with `urlopen` + `CERTIFICATE_VERIFY_FAILED` is **Azure OpenAI egress** (not CSS Kerberos bulk). On DFX pods without `cm-auto-global_cacerts.pem`, Python `urllib` used the OS trust store and failed on corporate TLS. **1.3.6+** calls Azure through the **NiFi JVM trustStore** (same as Kerberos bulk). Until upgraded: **Insecure TLS** = `true` on EmbedPut, or set **Certificate Path** if you have a PEM on the pod.
+2. **Azure embeddings TLS**: `urlopen` + `CERTIFICATE_VERIFY_FAILED` = Azure egress (not CSS). **1.3.6+** uses JVM HTTPS for embeddings; **1.3.8+** fixes Py4J `HttpsURLConnection.isInstance` (`rag.error` mentioning `isInstance does not exist in the JVM`). Until then: **Insecure TLS** = `true`, or stay on 1.3.5 without JVM embed path.
 
 **`rag.error` embeddings HTTP 404 Resource not found**: almost always **wrong Deployment Name** — use the name from Azure Portal → your resource → **Deployments** (example in repo smoke test: `cemea-hol-text-embedding-3-large`), not **`text-embedding-3-large`** (`nato.rag.openai.model`). Endpoint must match the **same** resource as the API key (`#{nato.rag.azure.openai.endpoint}`).
 
@@ -93,7 +93,7 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 
 **Kerberos User Service drop-down empty** (CDF NiFi 2.11):
 
-1. **Upgrade EmbedPut to 1.3.5+** — `controller_service_definition` must be the **literal** FQN `org.apache.nifi.kerberos.KerberosUserService` in source (not an imported constant): NiFi 2’s AST manifest parser does not resolve imports, which left CDF Flow Designer at `identifiesControllerService: null` through 1.3.4.
+1. **EmbedPut 1.3.7+** — Kerberos property uses `org.apache.nifi.controller.ControllerService` on CDF Python so you can select the PG **KerberosPasswordUserService** without **Incompatible Service Configured** (1.3.5–1.3.6 used `KerberosUserService` FQN for manifest; that breaks bundle pairing with `nifi-kerberos-user-service-nar`). After upgrade: **clear** Kerberos User Service, then re-pick the ENABLED password service (same as FetchCDP).
 2. **Picker still broken on CDF?** Leave **Kerberos User Service** empty. **1.3.5+**: one field **Kerberos User Service Hint** — paste UUID from FetchCDP JSON **or** the PG **Name** column. **Or** leave Hint empty too: with Username/Password empty, **auto-wire** the only ENABLED `KerberosPasswordUserService` in the PG (ReadyFlow).
 3. **1.2.9** used short name `KerberosUserService` (still `identifiesControllerService: null` on some CDF builds).
 4. In the **same process group** as EmbedPut, open **Controller Services** (wrench). You need an **ENABLED** `KerberosPasswordUserService` with **Kerberos Principal** = `#{CDP Workload User}` and **Kerberos Password** set (ReadyFlow parameter / Vault) — **not** blank fields on a new unused service.
@@ -109,4 +109,4 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 5. **Search** — Clear the filter; search `Kerberos` or `Password`. Remove tag filters.
 6. **From processor property** — Prefer **Configure** on the PG over “create new service” inside the processor property (Python processors can show an empty catalog there); pick an existing service from the drop-down after **1.2.4+**.
 
-**“incompatible service configured”** (1.2.2–1.2.3): fixed by **1.2.4** (skips bundle API check). If it persists, use **Knox** (gateway HTTP Host + Username/Password, Kerberos property empty).
+**“Incompatible Service Configured”** — (a) stale reference after descriptor change: **clear** Kerberos User Service and re-select, or leave empty and use **Hint** / auto-wire; (b) on **1.3.5–1.3.6** with `KerberosUserService` FQN: deploy **1.3.7+**; (c) wrong type: pick **KerberosPasswordUserService** instance, not Keytab/TicketCache unless you know it works. Knox fallback: HTTP Host gateway + Username/Password, Kerberos empty.

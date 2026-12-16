@@ -84,8 +84,17 @@ def _read_java_stream(jvm, stream) -> bytes:
     return bytes(baos.toByteArray())
 
 
+def _is_https_url_connection(jvm, conn) -> bool:
+    """Py4J: static isInstance is on java.lang.Class, not the HttpsURLConnection type."""
+    try:
+        https_cls = jvm.java.lang.Class.forName("javax.net.ssl.HttpsURLConnection")
+        return bool(https_cls.isInstance(conn))
+    except Exception:
+        return False
+
+
 def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
-    if not jvm.javax.net.ssl.HttpsURLConnection.isInstance(conn):
+    if not _is_https_url_connection(jvm, conn):
         return
     if insecure_tls:
 
