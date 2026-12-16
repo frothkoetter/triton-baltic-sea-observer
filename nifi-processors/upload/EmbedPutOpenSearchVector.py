@@ -26,6 +26,11 @@ except ImportError:
 
 
 from triton_embed_opensearch import ingest_flowfile_cloud
+from triton_nifi_kerberos import (
+    KERBEROS_USER_SERVICE_FQN,
+    login_kerberos_user,
+    resolve_kerberos_controller_service,
+)
 
 
 class EmbedPutOpenSearchVector(FlowFileTransform):
@@ -33,7 +38,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.9"
+        version = "1.3.0"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -122,7 +127,24 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=True,
     )
-    KERBEROS_USER_SERVICE_NAME = "Kerberos User Service"
+    KERBEROS_USER_SERVICE = PropertyDescriptor(
+        name="Kerberos User Service",
+        description=(
+            "ENABLED KerberosPasswordUserService — same instance as FetchCDPObjectStore "
+            "(#{CDP Workload User} + workload password). SPNEGO to CSS :9200; clear Username/Password."
+        ),
+        required=False,
+        controller_service_definition=KERBEROS_USER_SERVICE_FQN,
+    )
+    KERBEROS_USER_SERVICE_ID = PropertyDescriptor(
+        name="Kerberos User Service ID",
+        description=(
+            "CDF workaround when the picker shows 'Requires Service: from null - null': "
+            "paste the ENABLED service UUID from PG Controller Services (JSON id on FetchCDP's "
+            "Kerberos wire). Leave Kerberos User Service empty if you use this."
+        ),
+        required=False,
+    )
     USERNAME = PropertyDescriptor(
         name="Username",
         description="Basic auth only (e.g. Knox cdp-proxy-api). Not used with Kerberos User Service.",
@@ -172,6 +194,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         INDEX_NAME,
         TEXT_FIELD,
         VECTOR_FIELD,
+        KERBEROS_USER_SERVICE,
+        KERBEROS_USER_SERVICE_ID,
         USERNAME,
         PASSWORD,
         CERTIFICATE_PATH,
@@ -186,46 +210,30 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         kwargs.pop("jvm", None)
         super().__init__(**kwargs)
         self._kerberos_user = None
-        # CDF: class-level controller_service_definition can yield identifiesControllerService=null
-        # in Flow Designer (no CS drop-down). Match NiFi LookupAddress.py — build in __init__.
-        self.kerberos_user_service = PropertyDescriptor(
-            name=self.KERBEROS_USER_SERVICE_NAME,
-            description=(
-                "KerberosPasswordUserService (same ENABLED instance as FetchCDPObjectStore: "
-                "#{CDP Workload User} + workload password). SPNEGO to CSS :9200 — "
-                "clear Username/Password."
-            ),
-            required=False,
-            controller_service_definition="KerberosUserService",
-        )
-        self.descriptors = list(self.property_descriptors)
-        insert_at = next(
-            i
-            for i, d in enumerate(self.descriptors)
-            if d.name == "Vector Field Name"
-        )
-        self.descriptors.insert(insert_at + 1, self.kerberos_user_service)
 
     def getPropertyDescriptors(self):
-        return self.descriptors
+        return self.property_descriptors
+
+    def _kerberos_configured(self, context) -> bool:
+        krb_prop = context.getProperty(self.KERBEROS_USER_SERVICE)
+        if krb_prop is not None and krb_prop.isSet():
+            return True
+        id_prop = context.getProperty(self.KERBEROS_USER_SERVICE_ID)
+        return id_prop is not None and bool((id_prop.getValue() or "").strip())
 
     def onScheduled(self, context):
         self._kerberos_user = None
-        krb_prop = context.getProperty(self.kerberos_user_service)
-        if krb_prop is None or not krb_prop.isSet():
+        if not self._kerberos_configured(context):
             return
-        service = krb_prop.asControllerService()
+        service = resolve_kerberos_controller_service(
+            context,
+            krb_descriptor=self.KERBEROS_USER_SERVICE,
+            krb_id_descriptor=self.KERBEROS_USER_SERVICE_ID,
+            jvm=JvmHolder.jvm,
+        )
         if service is None:
             return
-        if not hasattr(service, "createKerberosUser"):
-            raise RuntimeError(
-                "Kerberos User Service must be KerberosPasswordUserService "
-                "(or another KerberosUserService), not "
-                + type(service).__name__
-            )
-        krb_user = service.createKerberosUser()
-        krb_user.login()
-        self._kerberos_user = krb_user
+        self._kerberos_user = login_kerberos_user(service)
 
     def onStopped(self, context):
         if self._kerberos_user is not None:
@@ -275,8 +283,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 relationship="failure",
                 attributes={"rag.error": "OpenAI API Key required for openai type"},
             )
-        krb_prop = context.getProperty(self.kerberos_user_service)
-        krb_configured = krb_prop is not None and krb_prop.isSet()
+        krb_configured = self._kerberos_configured(context)
         if krb_configured and not self._kerberos_user:
             return FlowFileTransformResult(
                 relationship="failure",
