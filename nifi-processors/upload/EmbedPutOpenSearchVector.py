@@ -33,7 +33,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.1"
+        version = "1.2.2"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -65,22 +65,26 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         name="OpenAI Model",
         description="Public OpenAI embedding model (openai type only).",
         default_value="text-embedding-3-large",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=True,
     )
     AZURE_ENDPOINT = PropertyDescriptor(
         name="Azure OpenAI Endpoint",
-        description="e.g. https://cemea-demo.openai.azure.com/",
+        description="Resource base URL only, e.g. https://cemea-demo.openai.azure.com/ (not the /embeddings path).",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=False,
     )
     AZURE_DEPLOYMENT = PropertyDescriptor(
         name="Azure Deployment Name",
         description="Embedding deployment name (azure type).",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=False,
     )
     AZURE_API_VERSION = PropertyDescriptor(
         name="Azure API Version",
         description="Azure OpenAI API version.",
         default_value="2024-02-01",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=False,
     )
     VECTOR_DIMENSION = PropertyDescriptor(
@@ -92,25 +96,29 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     )
     HTTP_HOST = PropertyDescriptor(
         name="HTTP Host",
-        description="OpenSearch base URL, e.g. https://triton-css-master0...:9200",
+        description="OpenSearch URL: CSS master :9200 (Kerberos) or Knox cdp-proxy-api base.",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=True,
     )
     INDEX_NAME = PropertyDescriptor(
         name="Index Name",
         description="Target index (must exist with matching knn_vector dimension).",
         default_value="triton_ttyd_nato_rag",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=True,
     )
     TEXT_FIELD = PropertyDescriptor(
         name="Text Field Name",
         description="OpenSearch document field for chunk text.",
         default_value="text",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=True,
     )
     VECTOR_FIELD = PropertyDescriptor(
         name="Vector Field Name",
         description="OpenSearch knn_vector field (e.g. vector_embedding).",
         default_value="vector_embedding",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=True,
     )
     KERBEROS_USER_SERVICE = PropertyDescriptor(
@@ -185,6 +193,10 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         kwargs.pop("jvm", None)
         super().__init__(**kwargs)
         self._kerberos_user = None
+        self.descriptors = list(self.property_descriptors)
+
+    def getPropertyDescriptors(self):
+        return self.descriptors
 
     def onScheduled(self, context):
         self._kerberos_user = None

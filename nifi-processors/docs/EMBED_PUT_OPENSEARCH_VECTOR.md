@@ -67,3 +67,15 @@ NDJSON per line:
 ```bash
 cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 ```
+
+## Troubleshooting
+
+**All properties invalid** (`… is not a supported property or has no Validator`):
+
+1. NiFi node has **not** loaded the Python class (check `nifi-app.log` for `Failed to load code … EmbedPutOpenSearchVector`). Redeploy **1.2.1+** (`PropertyDescriptor` must include `description` on every property).
+2. Upload all three files to the **same** extensions directory; restart or wait for auto-loader sync.
+3. Processor version in Flow Designer should match **ProcessorDetails.version** on the node.
+
+**Azure OpenAI Endpoint**: use the **resource base** only, e.g. `https://cemea-demo.openai.azure.com/` — not the full `/openai/deployments/…/embeddings?api-version=…` URL (deployment + API version are separate properties).
+
+**HTTP Host**: Kerberos path → `https://<css-master>:9200` + Kerberos User Service. Knox path → gateway `…/cdp-proxy-api/opensearch/` + **Username/Password** (no Kerberos User Service).
