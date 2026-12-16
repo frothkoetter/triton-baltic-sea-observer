@@ -7,12 +7,15 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from triton_tls_ca import resolve_ca_certificate_path
+
 
 def ssl_context_for_opensearch(
     *,
     ca_certificate_path: str,
     insecure_tls: bool,
 ) -> ssl.SSLContext:
+    ca_certificate_path = resolve_ca_certificate_path(ca_certificate_path)
     if insecure_tls:
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
@@ -191,13 +194,14 @@ def opensearch_bulk(
     jvm=None,
     kerberos_user=None,
 ) -> tuple[int, dict[str, Any]]:
+    ca = resolve_ca_certificate_path(ca_certificate_path)
     if kerberos_user is not None:
         return opensearch_bulk_kerberos(
             jvm,
             kerberos_user,
             host,
             bulk_body,
-            ca_certificate_path=ca_certificate_path,
+            ca_certificate_path=ca,
             insecure_tls=insecure_tls,
         )
     return opensearch_bulk_basic(
@@ -205,6 +209,6 @@ def opensearch_bulk(
         bulk_body,
         username=username,
         password=password,
-        ca_certificate_path=ca_certificate_path,
+        ca_certificate_path=ca,
         insecure_tls=insecure_tls,
     )

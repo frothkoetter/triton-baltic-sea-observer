@@ -39,7 +39,7 @@ Use the **same** controller service as **FetchCDPObjectStore**:
 |----------|--------|
 | **HTTP Host** | `https://triton-css-master0…:9200` (`#{nato.rag.opensearch.host}`) |
 | **Kerberos User Service** | `KerberosPasswordUserService` → `#{CDP Workload User}` / password on the service |
-| **Certificate Path** | Cluster CA on the NiFi node (e.g. `cm-auto-global_cacerts.pem`) |
+| **Certificate Path** | Optional — **1.3.1+** auto-detects `cm-auto-global_cacerts.pem` on the NiFi node (`/opt/cloudera/AutoTLS/…`) |
 | **Username / Password** | Leave **empty** when using Kerberos |
 | Index / Text / Vector fields | `#{nato.rag.opensearch.index}`, `text`, `vector_embedding` |
 
@@ -84,7 +84,7 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 
 **`rag.error` SSL CERTIFICATE_VERIFY_FAILED (self-signed in chain)**:
 
-1. **OpenSearch** (`https://…:9200`): set **Certificate Path** to the CM CA on the NiFi node (`#{nato.rag.opensearch.ca.path}`), and use **Kerberos User Service** (preferred). Empty CA + TLS verify fails on CDP self-signed certs.
+1. **OpenSearch** (`https://…:9200`): **Certificate Path** can stay empty on CDP NiFi — **1.3.1+** loads `cm-auto-global_cacerts.pem` from the node. Use **Kerberos User Service** or **Kerberos User Service ID**; override Certificate Path only if AutoTLS uses a non-standard path.
 2. **Azure embeddings** (stdlib HTTP): **1.2.7+** uses NiFi venv **truststore** for outbound TLS; if egress uses SSL inspection, set **Insecure TLS** = `true` on the processor (dev only) or import the corporate CA into the node trust store.
 
 **`rag.error` embeddings HTTP 404 Resource not found**: almost always **wrong Deployment Name** — use the name from Azure Portal → your resource → **Deployments** (example in repo smoke test: `cemea-hol-text-embedding-3-large`), not **`text-embedding-3-large`** (`nato.rag.openai.model`). Endpoint must match the **same** resource as the API key (`#{nato.rag.azure.openai.endpoint}`).

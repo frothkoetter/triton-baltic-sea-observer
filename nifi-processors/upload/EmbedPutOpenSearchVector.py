@@ -31,6 +31,7 @@ from triton_nifi_kerberos import (
     login_kerberos_user,
     resolve_kerberos_controller_service,
 )
+from triton_tls_ca import resolve_ca_certificate_path
 
 
 class EmbedPutOpenSearchVector(FlowFileTransform):
@@ -38,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.0"
+        version = "1.3.1"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -158,7 +159,10 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     )
     CERTIFICATE_PATH = PropertyDescriptor(
         name="Certificate Path",
-        description="Cluster CA bundle on NiFi node (e.g. cm-auto-global_cacerts.pem).",
+        description=(
+            "Optional. Empty = auto-use cm-auto-global_cacerts.pem on the NiFi node "
+            "(/opt/cloudera/AutoTLS/…). Override only if the bundle lives elsewhere."
+        ),
         required=False,
     )
     INSECURE_TLS = PropertyDescriptor(
@@ -258,7 +262,9 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         vec_f = context.getProperty(self.VECTOR_FIELD).getValue()
         user = context.getProperty(self.USERNAME).getValue() or ""
         password = context.getProperty(self.PASSWORD).getValue() or ""
-        ca_path = context.getProperty(self.CERTIFICATE_PATH).getValue() or ""
+        ca_path = resolve_ca_certificate_path(
+            context.getProperty(self.CERTIFICATE_PATH).getValue()
+        )
         insecure = (
             context.getProperty(self.INSECURE_TLS).getValue() or "false"
         ).lower() == "true"
@@ -304,9 +310,9 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 relationship="failure",
                 attributes={
                     "rag.error": (
-                        "Certificate Path required for HTTPS OpenSearch "
-                        "(#{nato.rag.opensearch.ca.path} — CM CA pem on NiFi node). "
-                        "Kerberos bulk needs the same CA. Dev only: Insecure TLS=true."
+                        "No CM CA bundle on NiFi node for HTTPS OpenSearch "
+                        "(expected cm-auto-global_cacerts.pem under /opt/cloudera/AutoTLS). "
+                        "Set Certificate Path, or Insecure TLS=true for dev only."
                     ),
                 },
             )
