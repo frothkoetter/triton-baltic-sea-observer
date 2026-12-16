@@ -82,6 +82,11 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 
 **Azure OpenAI Endpoint**: use the **resource base** only, e.g. `https://cemea-demo.openai.azure.com/` — not the full `/openai/deployments/…/embeddings?api-version=…` URL (deployment + API version are separate properties). **1.2.6+** strips a pasted full URL automatically.
 
+**`rag.error` SSL CERTIFICATE_VERIFY_FAILED (self-signed in chain)**:
+
+1. **OpenSearch** (`https://…:9200`): set **Certificate Path** to the CM CA on the NiFi node (`#{nato.rag.opensearch.ca.path}`), and use **Kerberos User Service** (preferred). Empty CA + TLS verify fails on CDP self-signed certs.
+2. **Azure embeddings** (stdlib HTTP): **1.2.7+** uses NiFi venv **truststore** for outbound TLS; if egress uses SSL inspection, set **Insecure TLS** = `true` on the processor (dev only) or import the corporate CA into the node trust store.
+
 **`rag.error` embeddings HTTP 404 Resource not found**: almost always **wrong Deployment Name** — use the name from Azure Portal → your resource → **Deployments** (example in repo smoke test: `cemea-hol-text-embedding-3-large`), not **`text-embedding-3-large`** (`nato.rag.openai.model`). Endpoint must match the **same** resource as the API key (`#{nato.rag.azure.openai.endpoint}`).
 
 **HTTP Host**: Kerberos path → `https://<css-master>:9200` + Kerberos User Service. Knox path → gateway `…/cdp-proxy-api/opensearch/` + **Username/Password** (no Kerberos User Service).
