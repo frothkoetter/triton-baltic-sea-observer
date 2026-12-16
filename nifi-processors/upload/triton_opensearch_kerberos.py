@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from triton_tls_ca import resolve_ca_certificate_path
+from triton_tls_ca import _usable_pem, resolve_ca_certificate_path
 
 
 def ssl_context_for_opensearch(
@@ -101,13 +101,32 @@ def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
         conn.setHostnameVerifier(_AcceptAllHostname())
         return
     ca = (ca_certificate_path or "").strip()
-    if not ca:
-        # Without CM CA, JVM default trust often rejects CSS :9200 (self-signed chain).
-        return
     File = jvm.java.io.File
     SSLContexts = jvm.org.apache.http.ssl.SSLContexts
-    ssl_context = SSLContexts.custom().loadTrustMaterial(File(ca), None).build()
-    conn.setSSLSocketFactory(ssl_context.getSocketFactory())
+    if ca and _usable_pem(ca):
+        ssl_context = SSLContexts.custom().loadTrustMaterial(File(ca), None).build()
+        conn.setSSLSocketFactory(ssl_context.getSocketFactory())
+        return
+    System = jvm.java.lang.System
+    ts_path = System.getProperty("javax.net.ssl.trustStore")
+    ts_pass = System.getProperty("javax.net.ssl.trustStorePassword") or ""
+    if ts_path:
+        ts_s = str(ts_path).strip()
+        f = File(ts_s)
+        if f.isFile():
+            pwd = str(ts_pass).strip()
+            if pwd:
+                ssl_context = (
+                    SSLContexts.custom()
+                    .loadTrustMaterial(f, pwd.toCharArray())
+                    .build()
+                )
+            else:
+                ssl_context = SSLContexts.custom().loadTrustMaterial(f, None).build()
+            conn.setSSLSocketFactory(ssl_context.getSocketFactory())
+            return
+    default_ctx = jvm.javax.net.ssl.SSLContext.getDefault()
+    conn.setSSLSocketFactory(default_ctx.getSocketFactory())
 
 
 def _java_http_post(
@@ -194,7 +213,7 @@ def opensearch_bulk(
     jvm=None,
     kerberos_user=None,
 ) -> tuple[int, dict[str, Any]]:
-    ca = resolve_ca_certificate_path(ca_certificate_path)
+    ca = resolve_ca_certificate_path(ca_certificate_path, jvm=jvm)
     if kerberos_user is not None:
         return opensearch_bulk_kerberos(
             jvm,

@@ -39,7 +39,7 @@ Use the **same** controller service as **FetchCDPObjectStore**:
 |----------|--------|
 | **HTTP Host** | `https://triton-css-master0…:9200` (`#{nato.rag.opensearch.host}`) |
 | **Kerberos User Service** | `KerberosPasswordUserService` → `#{CDP Workload User}` / password on the service |
-| **Certificate Path** | Optional — **1.3.1+** auto-detects `cm-auto-global_cacerts.pem` on the NiFi node (`/opt/cloudera/AutoTLS/…`) |
+| **Certificate Path** | Optional — **1.3.2+** discovers `cm-auto-global_cacerts.pem` on the NiFi pod or uses the **NiFi JVM trustStore** (Kerberos bulk) |
 | **Username / Password** | Leave **empty** when using Kerberos |
 | Index / Text / Vector fields | `#{nato.rag.opensearch.index}`, `text`, `vector_embedding` |
 
