@@ -91,4 +91,13 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 3. On **FetchCDPObjectStore**, note which Kerberos service is wired; select **that same** service on EmbedPut.
 4. If there is **no** Kerberos CS in the PG, add one (+) → `KerberosPasswordUserService` → principal/password → **Enable** → then select it on EmbedPut.
 
+**Add Service dialog → “No data to display”** (CDF / NiFi 2 Flow Designer):
+
+1. **Wrong scope** — Do **not** use **global** *Controller Settings* (hamburger menu). Those are *Management* controller services (reporting); processors cannot use them. Use **Configure** on the **process group** that contains **FetchCDPObjectStore** and **EmbedPut** → tab **Controller Services**.
+2. **Use existing ReadyFlow CS** — Technical Preview flows often **already** ship a `KerberosPasswordUserService`. On the PG **Controller Services** tab you should see a **list** (not only Add). Wire the **same** service on EmbedPut; you may not need Add at all.
+3. **Parent process group** — If the tab list is empty, select the **parent** PG on the canvas → **Configure** → **Controller Services**. Child PGs inherit parent services (unless policies block inheritance).
+4. **Permissions** — An empty type catalog on **(+)** often means your user lacks **view/create controller services** on that PG. Ask for modify/DFM rights on the flow PG (CDF Ranger policies).
+5. **Search** — Clear the filter; search `Kerberos` or `Password`. Remove tag filters.
+6. **From processor property** — Prefer **Configure** on the PG over “create new service” inside the processor property (Python processors can show an empty catalog there); pick an existing service from the drop-down after **1.2.4+**.
+
 **“incompatible service configured”** (1.2.2–1.2.3): fixed by **1.2.4** (skips bundle API check). If it persists, use **Knox** (gateway HTTP Host + Username/Password, Kerberos property empty).
