@@ -62,6 +62,20 @@ class TestAzureNormalize(unittest.TestCase):
 
 
 class TestEmbedHttpFallback(unittest.TestCase):
+    def test_http_post_json_prefers_jvm(self) -> None:
+        from upload import triton_embed_opensearch as te
+
+        jvm = object()
+        with patch.object(te, "java_http_post_json", return_value={"ok": True}) as mock_java:
+            got = te._http_post_json(
+                "https://example.test/embed",
+                {"api-key": "k"},
+                {"input": ["a"]},
+                jvm=jvm,
+            )
+        self.assertEqual(got, {"ok": True})
+        mock_java.assert_called_once()
+
     def test_embed_azure_http(self) -> None:
         from upload import triton_embed_opensearch as te
 
