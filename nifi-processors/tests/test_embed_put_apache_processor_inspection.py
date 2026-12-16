@@ -30,13 +30,8 @@ class TestEmbedPutApacheInspection(unittest.TestCase):
             get_property_descriptions(class_node, constants, str(EMBED_PUT), root)
         )
         by_name = {d.getName(): d for d in descriptions}
-        krb = by_name.get("Kerberos User Service")
-        self.assertIsNotNone(krb, sorted(by_name))
-        self.assertEqual(
-            krb.getControllerServiceDefinition(),
-            "org.apache.nifi.controller.ControllerService",
-        )
         self.assertIn("Kerberos User Service Hint", by_name)
+        # Kerberos User Service descriptor remains on class for legacy flows, not in UI list.
         self.assertNotIn("Kerberos User Service ID", by_name)
         self.assertNotIn("Kerberos User Service Name", by_name)
 

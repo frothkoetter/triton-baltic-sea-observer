@@ -65,6 +65,31 @@ def document_from_record(
     return doc
 
 
+def parse_embeddings_json_response(
+    text: str,
+    *,
+    http_code: int,
+    url: str = "",
+) -> dict[str, Any]:
+    """Azure/OpenAI embeddings body must be JSON; avoid opaque json.loads errors."""
+    body = (text or "").strip()
+    if not body:
+        safe_url = (url or "").split("?")[0]
+        raise RuntimeError(
+            f"Azure/OpenAI embeddings returned empty body (HTTP {http_code}). "
+            f"URL={safe_url or '(unknown)'} — check Endpoint, Deployment Name, and API key."
+        )
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError as exc:
+        snippet = body[:320].replace("\n", " ")
+        safe_url = (url or "").split("?")[0]
+        raise RuntimeError(
+            f"Azure/OpenAI embeddings returned non-JSON (HTTP {http_code}): {snippet!r} "
+            f"URL={safe_url or '(unknown)'} — proxy HTML, wrong host, or blocked egress?"
+        ) from exc
+
+
 def normalize_azure_openai_config(
     endpoint: str,
     deployment: str,
@@ -128,7 +153,8 @@ def _http_post_json(
     )
     try:
         with urllib.request.urlopen(req, context=ctx, timeout=180) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            raw = resp.read().decode("utf-8")
+            return parse_embeddings_json_response(raw, http_code=resp.status, url=url)
     except urllib.error.URLError as e:
         reason = str(getattr(e, "reason", e))
         msg = str(e)

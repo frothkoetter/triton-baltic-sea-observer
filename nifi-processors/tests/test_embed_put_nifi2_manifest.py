@@ -89,8 +89,8 @@ LITERAL = PropertyDescriptor(
         cls = find_processor_class(root, "EmbedPutOpenSearchVector")
         self.assertIsNotNone(cls)
         names = property_descriptors_in_class_list(cls, root)
-        self.assertIn("KERBEROS_USER_SERVICE", names)
         self.assertIn("KERBEROS_USER_SERVICE_HINT", names)
+        self.assertNotIn("KERBEROS_USER_SERVICE", names)
         self.assertNotIn("KERBEROS_USER_SERVICE_ID", names)
         self.assertNotIn("KERBEROS_USER_SERVICE_NAME", names)
 
