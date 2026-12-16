@@ -79,3 +79,10 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 **Azure OpenAI Endpoint**: use the **resource base** only, e.g. `https://cemea-demo.openai.azure.com/` — not the full `/openai/deployments/…/embeddings?api-version=…` URL (deployment + API version are separate properties).
 
 **HTTP Host**: Kerberos path → `https://<css-master>:9200` + Kerberos User Service. Knox path → gateway `…/cdp-proxy-api/opensearch/` + **Username/Password** (no Kerberos User Service).
+
+**Kerberos User Service → “incompatible service configured”** (CDF Flow Designer / NiFi 2.11):
+
+1. Use the **same** **KerberosPasswordUserService** as **FetchCDPObjectStore** (`org.apache.nifi.kerberos.KerberosPasswordUserService`), not Keytab/TicketCache-only services.
+2. Service must be **ENABLED** and in the **same process group** as EmbedPut.
+3. Processor **1.2.3+** references `KerberosPasswordUserService` directly (not `KerberosUserService`) to avoid Python-extension **bundle API mismatch**.
+4. Re-upload `EmbedPutOpenSearchVector.py` after upgrade; if the property still fails, use **Knox** (HTTP Host gateway + Username/Password, Kerberos property empty).
