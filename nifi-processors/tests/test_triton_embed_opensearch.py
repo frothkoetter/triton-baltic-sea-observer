@@ -47,6 +47,32 @@ class TestSsl(unittest.TestCase):
         self.assertEqual(ctx.verify_mode, ssl.CERT_NONE)
 
 
+class TestEmbedHttpFallback(unittest.TestCase):
+    def test_embed_azure_http(self) -> None:
+        from upload import triton_embed_opensearch as te
+
+        fake = {
+            "data": [
+                {"index": 0, "embedding": [0.1, 0.2]},
+                {"index": 1, "embedding": [0.3, 0.4]},
+            ]
+        }
+
+        with patch.object(te, "_http_post_json", return_value=fake) as mock_post:
+            vecs = te._embed_azure_http(
+                ["a", "b"],
+                azure_api_key="key",
+                azure_endpoint="https://x.openai.azure.com/",
+                azure_deployment="dep",
+                azure_api_version="2024-02-01",
+                expected_dim=2,
+            )
+        self.assertEqual(len(vecs), 2)
+        self.assertEqual(vecs[0], [0.1, 0.2])
+        mock_post.assert_called_once()
+        self.assertIn("api-key", mock_post.call_args[0][1])
+
+
 class TestEmbed(unittest.TestCase):
     @patch("upload.triton_embed_opensearch.embed_texts_cloud")
     @patch("upload.triton_embed_opensearch.opensearch_bulk")

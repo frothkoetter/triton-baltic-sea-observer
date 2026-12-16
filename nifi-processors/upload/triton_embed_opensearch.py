@@ -59,6 +59,79 @@ def document_from_record(
     return doc
 
 
+def _http_post_json(url: str, headers: dict[str, str], payload: dict[str, Any]) -> dict[str, Any]:
+    import urllib.error
+    import urllib.request
+
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={**headers, "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"embeddings HTTP {e.code}: {detail[:800]}") from e
+
+
+def _vectors_from_embedding_response(
+    data: dict[str, Any],
+    expected_dim: int,
+) -> list[list[float]]:
+    rows = sorted(data.get("data") or [], key=lambda row: int(row.get("index", 0)))
+    vectors: list[list[float]] = []
+    for row in rows:
+        vec = list(row["embedding"])
+        if expected_dim and len(vec) != expected_dim:
+            raise ValueError(f"embedding dim {len(vec)} != expected {expected_dim}")
+        vectors.append(vec)
+    if not vectors:
+        raise RuntimeError("embeddings response contained no vectors")
+    return vectors
+
+
+def _embed_azure_http(
+    texts: list[str],
+    *,
+    azure_api_key: str,
+    azure_endpoint: str,
+    azure_deployment: str,
+    azure_api_version: str,
+    expected_dim: int,
+) -> list[list[float]]:
+    if not azure_api_key:
+        raise ValueError("Azure OpenAI API Key required")
+    deployment = azure_deployment or ""
+    if not deployment:
+        raise ValueError("Azure Deployment Name required")
+    base = azure_endpoint.rstrip("/")
+    url = (
+        f"{base}/openai/deployments/{deployment}/embeddings"
+        f"?api-version={azure_api_version}"
+    )
+    payload = _http_post_json(url, {"api-key": azure_api_key}, {"input": texts})
+    return _vectors_from_embedding_response(payload, expected_dim)
+
+
+def _embed_openai_http(
+    texts: list[str],
+    *,
+    openai_api_key: str,
+    model: str,
+    expected_dim: int,
+) -> list[list[float]]:
+    if not openai_api_key:
+        raise ValueError("OpenAI API Key required for public OpenAI API")
+    url = "https://api.openai.com/v1/embeddings"
+    headers = {"Authorization": f"Bearer {openai_api_key}"}
+    payload = _http_post_json(url, headers, {"model": model, "input": texts})
+    return _vectors_from_embedding_response(payload, expected_dim)
+
+
 def embed_texts_cloud(
     texts: list[str],
     *,
@@ -73,14 +146,25 @@ def embed_texts_cloud(
 ) -> list[list[float]]:
     if not texts:
         return []
+    api_type = api_type.strip().lower()
     try:
         from openai import AzureOpenAI, OpenAI
-    except ImportError as e:
-        raise RuntimeError(
-            "openai package required in NiFi Python extension venv"
-        ) from e
-
-    api_type = api_type.strip().lower()
+    except ImportError:
+        if api_type == "azure":
+            return _embed_azure_http(
+                texts,
+                azure_api_key=azure_api_key,
+                azure_endpoint=azure_endpoint,
+                azure_deployment=azure_deployment or model,
+                azure_api_version=azure_api_version,
+                expected_dim=expected_dim,
+            )
+        return _embed_openai_http(
+            texts,
+            openai_api_key=openai_api_key,
+            model=model,
+            expected_dim=expected_dim,
+        )
     if api_type == "azure":
         if not azure_api_key:
             raise ValueError("Azure OpenAI API Key required")
