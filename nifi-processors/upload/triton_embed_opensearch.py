@@ -6,7 +6,11 @@ import re
 import ssl
 from typing import Any
 
-from triton_opensearch_kerberos import opensearch_bulk, ssl_context_for_opensearch
+from triton_opensearch_kerberos import (
+    java_http_post_json,
+    opensearch_bulk,
+    ssl_context_for_opensearch,
+)
 
 
 def parse_opensearch_jsonl(body: bytes) -> list[dict[str, Any]]:
@@ -95,9 +99,20 @@ def _http_post_json(
     *,
     ca_certificate_path: str = "",
     insecure_tls: bool = False,
+    jvm: Any = None,
 ) -> dict[str, Any]:
     import urllib.error
     import urllib.request
+
+    if jvm is not None:
+        return java_http_post_json(
+            jvm,
+            url,
+            headers,
+            payload,
+            ca_certificate_path=ca_certificate_path,
+            insecure_tls=insecure_tls,
+        )
 
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
@@ -109,19 +124,21 @@ def _http_post_json(
     ctx = ssl_context_for_opensearch(
         ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
+        jvm=jvm,
     )
     try:
         with urllib.request.urlopen(req, context=ctx, timeout=180) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.URLError as e:
         reason = str(getattr(e, "reason", e))
-        if "CERTIFICATE_VERIFY_FAILED" in reason:
+        msg = str(e)
+        if "CERTIFICATE_VERIFY_FAILED" in reason or "CERTIFICATE_VERIFY_FAILED" in msg:
             raise RuntimeError(
                 "Azure/OpenAI embeddings HTTPS TLS verify failed "
-                f"({reason[:200]}). On CDP NiFi: enable Insecure TLS on EmbedPut "
-                "(dev), or ensure CM CA / egress trust (same as OpenSearch)."
+                f"({reason[:200]}). On DFX without cm-auto-global_cacerts.pem, deploy "
+                "EmbedPut 1.3.6+ (JVM egress). Short-term: Insecure TLS=true on EmbedPut."
             ) from e
-        raise
+        raise RuntimeError(f"Azure/OpenAI embeddings request failed: {msg[:500]}") from e
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace")
         hint = ""
@@ -160,6 +177,7 @@ def _embed_azure_http(
     expected_dim: int,
     ca_certificate_path: str = "",
     insecure_tls: bool = False,
+    jvm: Any = None,
 ) -> list[list[float]]:
     if not azure_api_key:
         raise ValueError("Azure OpenAI API Key required")
@@ -185,6 +203,7 @@ def _embed_azure_http(
         {"input": texts},
         ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
+        jvm=jvm,
     )
     return _vectors_from_embedding_response(payload, expected_dim)
 
@@ -197,6 +216,7 @@ def _embed_openai_http(
     expected_dim: int,
     ca_certificate_path: str = "",
     insecure_tls: bool = False,
+    jvm: Any = None,
 ) -> list[list[float]]:
     if not openai_api_key:
         raise ValueError("OpenAI API Key required for public OpenAI API")
@@ -208,6 +228,7 @@ def _embed_openai_http(
         {"model": model, "input": texts},
         ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
+        jvm=jvm,
     )
     return _vectors_from_embedding_response(payload, expected_dim)
 
@@ -225,11 +246,12 @@ def embed_texts_cloud(
     expected_dim: int,
     ca_certificate_path: str = "",
     insecure_tls: bool = False,
+    jvm: Any = None,
 ) -> list[list[float]]:
     if not texts:
         return []
     api_type = api_type.strip().lower()
-    # Stdlib HTTPS only — respects NiFi truststore / CA path / Insecure TLS (openai SDK ignores these).
+    # Prefer NiFi JVM HTTPS when jvm is set (DFX trustStore); else stdlib urllib + CA / Insecure TLS.
     if api_type == "azure":
         base, dep, ver = normalize_azure_openai_config(
             azure_endpoint,
@@ -245,6 +267,7 @@ def embed_texts_cloud(
             expected_dim=expected_dim,
             ca_certificate_path=ca_certificate_path,
             insecure_tls=insecure_tls,
+            jvm=jvm,
         )
     if api_type == "openai":
         return _embed_openai_http(
@@ -254,6 +277,7 @@ def embed_texts_cloud(
             expected_dim=expected_dim,
             ca_certificate_path=ca_certificate_path,
             insecure_tls=insecure_tls,
+            jvm=jvm,
         )
     raise ValueError(f"unsupported Embedding API Type: {api_type!r}")
 
@@ -366,6 +390,7 @@ def ingest_flowfile_cloud(
         expected_dim=expected_dim,
         ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
+        jvm=jvm,
     )
     return _ingest_records(
         records,

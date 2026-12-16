@@ -14,8 +14,9 @@ def ssl_context_for_opensearch(
     *,
     ca_certificate_path: str,
     insecure_tls: bool,
+    jvm: Any = None,
 ) -> ssl.SSLContext:
-    ca_certificate_path = resolve_ca_certificate_path(ca_certificate_path)
+    ca_certificate_path = resolve_ca_certificate_path(ca_certificate_path, jvm=jvm)
     if insecure_tls:
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
@@ -136,13 +137,17 @@ def _java_http_post(
     *,
     ca_certificate_path: str,
     insecure_tls: bool,
+    extra_headers: dict[str, str] | None = None,
+    content_type: str = "application/x-ndjson",
 ) -> tuple[int, str]:
     URL = jvm.java.net.URL
     url_obj = URL(url_str)
     conn = url_obj.openConnection()
     _apply_tls(jvm, conn, ca_certificate_path, insecure_tls)
     conn.setRequestMethod("POST")
-    conn.setRequestProperty("Content-Type", "application/x-ndjson")
+    conn.setRequestProperty("Content-Type", content_type)
+    for key, value in (extra_headers or {}).items():
+        conn.setRequestProperty(key, value)
     conn.setDoOutput(True)
     out = conn.getOutputStream()
     out.write(body_bytes)
@@ -154,6 +159,41 @@ def _java_http_post(
     else:
         raw = _read_java_stream(jvm, conn.getErrorStream())
     return code, raw.decode("utf-8", errors="replace")
+
+
+def java_http_post_json(
+    jvm,
+    url_str: str,
+    headers: dict[str, str],
+    payload: dict[str, Any],
+    *,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+) -> dict[str, Any]:
+    """HTTPS POST via NiFi JVM trustStore (Azure/OpenAI embeddings on DFX pods without CM PEM)."""
+    body_bytes = json.dumps(payload).encode("utf-8")
+    merged = dict(headers)
+    merged.setdefault("Content-Type", "application/json")
+    extra = {k: v for k, v in merged.items() if k.lower() != "content-type"}
+    code, text = _java_http_post(
+        jvm,
+        url_str,
+        body_bytes,
+        ca_certificate_path=ca_certificate_path,
+        insecure_tls=insecure_tls,
+        extra_headers=extra,
+        content_type=merged.get("Content-Type", "application/json"),
+    )
+    if code >= 400:
+        hint = ""
+        if code == 404:
+            hint = (
+                " — check Azure OpenAI Endpoint (resource base only) and Deployment Name"
+            )
+        raise RuntimeError(f"embeddings HTTP {code}: {text[:800]}{hint}")
+    if not text:
+        raise RuntimeError("embeddings HTTP empty response body")
+    return json.loads(text)
 
 
 def opensearch_bulk_kerberos(
