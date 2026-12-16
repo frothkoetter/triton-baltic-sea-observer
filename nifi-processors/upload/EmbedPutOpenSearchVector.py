@@ -33,7 +33,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.3"
+        version = "1.2.4"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -124,14 +124,14 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     KERBEROS_USER_SERVICE = PropertyDescriptor(
         name="Kerberos User Service",
         description=(
-            "Enabled KerberosPasswordUserService in this process group (same instance as "
-            "FetchCDPObjectStore: #{CDP Workload User} principal + workload password). "
-            "SPNEGO to CSS master :9200 — leave Username/Password empty."
+            "KerberosPasswordUserService (same ENABLED instance as FetchCDPObjectStore: "
+            "#{CDP Workload User} + workload password). SPNEGO to CSS :9200 — "
+            "Username/Password empty. Pick from drop-down; must implement createKerberosUser()."
         ),
         required=False,
-        # CDF/Python: KerberosUserService API from python-extensions NAR often fails bundle
-        # compatibility with nifi-kerberos-user-service-nar ("incompatible service configured").
-        controller_service_definition="org.apache.nifi.kerberos.KerberosPasswordUserService",
+        # KerberosUserService / KerberosPasswordUserService APIs from python-extensions NAR
+        # yield empty drop-down or "incompatible service configured" on CDF NiFi 2.11.
+        controller_service_definition="org.apache.nifi.controller.ControllerService",
     )
     USERNAME = PropertyDescriptor(
         name="Username",
@@ -207,6 +207,14 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         if krb_prop is None or not krb_prop.isSet():
             return
         service = krb_prop.asControllerService()
+        if service is None:
+            return
+        if not hasattr(service, "createKerberosUser"):
+            raise RuntimeError(
+                "Kerberos User Service must be KerberosPasswordUserService "
+                "(or another KerberosUserService), not "
+                + type(service).__name__
+            )
         krb_user = service.createKerberosUser()
         krb_user.login()
         self._kerberos_user = krb_user

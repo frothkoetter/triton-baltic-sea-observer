@@ -80,9 +80,11 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 
 **HTTP Host**: Kerberos path → `https://<css-master>:9200` + Kerberos User Service. Knox path → gateway `…/cdp-proxy-api/opensearch/` + **Username/Password** (no Kerberos User Service).
 
-**Kerberos User Service → “incompatible service configured”** (CDF Flow Designer / NiFi 2.11):
+**Kerberos User Service drop-down empty** (CDF NiFi 2.11):
 
-1. Use the **same** **KerberosPasswordUserService** as **FetchCDPObjectStore** (`org.apache.nifi.kerberos.KerberosPasswordUserService`), not Keytab/TicketCache-only services.
-2. Service must be **ENABLED** and in the **same process group** as EmbedPut.
-3. Processor **1.2.3+** references `KerberosPasswordUserService` directly (not `KerberosUserService`) to avoid Python-extension **bundle API mismatch**.
-4. Re-upload `EmbedPutOpenSearchVector.py` after upgrade; if the property still fails, use **Knox** (HTTP Host gateway + Username/Password, Kerberos property empty).
+1. **Upgrade EmbedPut to 1.2.4+** — property API is `org.apache.nifi.controller.ControllerService` so all PG services appear (older versions filtered to `KerberosPasswordUserService` and often showed **no entries** on Python processors).
+2. In the **same process group** as EmbedPut, open **Controller Services** (wrench). You need an **ENABLED** `KerberosPasswordUserService` with **Kerberos Principal** = `#{CDP Workload User}` and **Kerberos Password** set (ReadyFlow parameter / Vault) — **not** blank fields on a new unused service.
+3. On **FetchCDPObjectStore**, note which Kerberos service is wired; select **that same** service on EmbedPut.
+4. If there is **no** Kerberos CS in the PG, add one (+) → `KerberosPasswordUserService` → principal/password → **Enable** → then select it on EmbedPut.
+
+**“incompatible service configured”** (1.2.2–1.2.3): fixed by **1.2.4** (skips bundle API check). If it persists, use **Knox** (gateway HTTP Host + Username/Password, Kerberos property empty).
