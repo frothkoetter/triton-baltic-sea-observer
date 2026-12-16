@@ -94,7 +94,7 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 **Kerberos User Service drop-down empty** (CDF NiFi 2.11):
 
 1. **Upgrade EmbedPut to 1.3.0+** — `controller_service_definition` must be **`org.apache.nifi.kerberos.KerberosUserService`** (same as FetchCDP). After reload, processor JSON should show a non-null `identifiesControllerService` / bundle (not `Requires Service: from null - null`).
-2. **Picker still broken on CDF?** Use **Kerberos User Service ID**: PG **Configure → Controller Services** → open the ENABLED `KerberosPasswordUserService` (or export FetchCDP JSON: property value is the UUID) → paste into **Kerberos User Service ID** on EmbedPut; leave **Kerberos User Service** empty. Clear **Username/Password**. Set **Certificate Path**.
+2. **Picker broken on CDF (null-null)?** Ignore **Kerberos User Service** drop-down (Python limitation). **1.3.3+**: leave Username/Password empty → if the PG has **exactly one ENABLED** `KerberosPasswordUserService`, EmbedPut auto-wires it (same table as FetchCDP). Or set **Kerberos User Service Name** = **Name** column (not Type). Or **Kerberos User Service ID** = UUID from FetchCDP JSON.
 3. **1.2.9** used short name `KerberosUserService` (still `identifiesControllerService: null` on some CDF builds).
 4. In the **same process group** as EmbedPut, open **Controller Services** (wrench). You need an **ENABLED** `KerberosPasswordUserService` with **Kerberos Principal** = `#{CDP Workload User}` and **Kerberos Password** set (ReadyFlow parameter / Vault) — **not** blank fields on a new unused service.
 5. On **FetchCDPObjectStore**, note which Kerberos service is wired; select **that same** service on EmbedPut (or paste its UUID into **Kerberos User Service ID**).

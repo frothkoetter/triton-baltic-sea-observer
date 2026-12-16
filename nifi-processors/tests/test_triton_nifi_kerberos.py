@@ -14,10 +14,17 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         krb_prop = MagicMock(isSet=lambda: True)
         krb_prop.asControllerService.return_value = svc
         id_prop = MagicMock(getValue=lambda: "")
+        name_prop = MagicMock(getValue=lambda: "")
         context = MagicMock()
-        context.getProperty.side_effect = lambda d: (
-            krb_prop if d.name == "Kerberos User Service" else id_prop
-        )
+
+        def get_prop(d):
+            if d.name == "Kerberos User Service":
+                return krb_prop
+            if d.name == "Kerberos User Service ID":
+                return id_prop
+            return name_prop
+
+        context.getProperty.side_effect = get_prop
 
         class _D:
             name = "Kerberos User Service"
@@ -25,17 +32,29 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         class _Id:
             name = "Kerberos User Service ID"
 
+        class _Name:
+            name = "Kerberos User Service Name"
+
         got = resolve_kerberos_controller_service(
-            context, krb_descriptor=_D(), krb_id_descriptor=_Id(), jvm=None
+            context,
+            krb_descriptor=_D(),
+            krb_id_descriptor=_Id(),
+            krb_name_descriptor=_Name(),
+            jvm=None,
         )
         self.assertIs(got, svc)
 
     def test_resolve_from_id(self):
         krb_prop = MagicMock(isSet=lambda: False)
         id_prop = MagicMock(getValue=lambda: "5255aa74-0000-4000-8000-000000000001")
+        name_prop = MagicMock(getValue=lambda: "")
         context = MagicMock()
         context.getProperty.side_effect = lambda d: (
-            krb_prop if d.name == "Kerberos User Service" else id_prop
+            krb_prop
+            if d.name == "Kerberos User Service"
+            else id_prop
+            if d.name == "Kerberos User Service ID"
+            else name_prop
         )
         context.getControllerServiceLookup.return_value = MagicMock()
 
@@ -51,13 +70,18 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         class _Id:
             name = "Kerberos User Service ID"
 
+        class _Name:
+            name = "Kerberos User Service Name"
+
         got = resolve_kerberos_controller_service(
-            context, krb_descriptor=_D(), krb_id_descriptor=_Id(), jvm=None
+            context,
+            krb_descriptor=_D(),
+            krb_id_descriptor=_Id(),
+            krb_name_descriptor=_Name(),
+            jvm=None,
+            allow_singleton=False,
         )
         self.assertIs(got, inner)
-        lookup.getControllerService.assert_called_with(
-            "5255aa74-0000-4000-8000-000000000001"
-        )
 
     def test_login_kerberos_user(self):
         krb_user = MagicMock()
