@@ -33,13 +33,14 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.4"
+        version = "1.2.5"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
             "Replaces stock PutOpenSearchVector for Azure API keys."
         )
-        dependencies = ["openai"]
+        # Optional on NiFi: stdlib HTTP fallback when pip install of openai fails on the node.
+        dependencies = ["openai>=1.40.0"]
         tags = ["triton", "rag", "opensearch", "azure", "embeddings"]
 
     EMBEDDING_API_TYPE = PropertyDescriptor(

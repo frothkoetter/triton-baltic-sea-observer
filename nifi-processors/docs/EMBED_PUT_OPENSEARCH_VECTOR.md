@@ -45,7 +45,11 @@ Use the **same** controller service as **FetchCDPObjectStore**:
 
 **Knox** (`cdp-proxy-api`): omit Kerberos User Service; set **Username** / **Password** and Knox URL in **HTTP Host**.
 
-Venv dependency: `openai` (~50 MB).
+**Python venv:** `ProcessorDetails.dependencies` installs `openai` when pip succeeds on the NiFi node. **1.2.5+** uses **stdlib HTTP** to Azure/public OpenAI when `openai` is missing (common if pip failed or venv was never built).
+
+If you still see `rag.error` = `openai package required in NiFi Python extension venv`, upgrade **EmbedPutOpenSearchVector** + **`triton_embed_opensearch.py`** to **1.2.5+** and reload the processor.
+
+To fix the venv instead: check `nifi-app.log` for `Failed to install` / `pip` under `EmbedPutOpenSearchVector`; ensure egress to PyPI (or mirror), disk free under `/var/opt/nifi/python/work/extensions/`; stop processor, delete its venv subdir, restart to recreate. Keep shared `upload/requirements.txt` **empty**.
 
 Index: `nifi-flow/opensearch/triton_ttyd_nato_rag_index_openai_3072.json`
 
