@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.13"
+        version = "1.3.14"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -241,6 +241,22 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
             return True
         return legacy_kerberos_override_set(context)
 
+    @staticmethod
+    def _azure_key_diagnostics(api_type: str, azure_key: str) -> dict[str, str]:
+        """Safe 401 hints (length only, no secret)."""
+        if (api_type or "").strip().lower() != "azure":
+            return {}
+        k = azure_key or ""
+        out: dict[str, str] = {"rag.azure.key.len": str(len(k))}
+        upper = k.upper()
+        if "CHANGEME" in upper:
+            out["rag.azure.key.hint"] = "placeholder_in_key"
+        elif len(k) < 20:
+            out["rag.azure.key.hint"] = "key_too_short_for_azure"
+        elif k and sum(1 for c in k if c == "*") >= max(4, len(k) // 2):
+            out["rag.azure.key.hint"] = "masked_asterisks_not_a_real_key"
+        return out
+
     def onScheduled(self, context):
         self._kerberos_user = None
         self._kerberos_error = None
@@ -394,12 +410,16 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 kerberos_user=self._kerberos_user,
             )
         except Exception as exc:
+            err = str(exc)[:2000]
+            fail_attrs = dict(flowfile.getAttributes())
+            fail_attrs["rag.error"] = err
+            if "embeddings HTTP 401" in err:
+                fail_attrs.update(
+                    self._azure_key_diagnostics(api_type, azure_key)
+                )
             return FlowFileTransformResult(
                 relationship="failure",
-                attributes={
-                    "rag.error": str(exc)[:2000],
-                    **dict(flowfile.getAttributes()),
-                },
+                attributes=fail_attrs,
             )
 
         if result.get("errors") or int(result.get("http_status", 500)) >= 400:
