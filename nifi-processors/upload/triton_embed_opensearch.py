@@ -387,15 +387,14 @@ def _ingest_records(
     from triton_opensearch_kerberos import (
         MODULE_VERSION,
         normalize_opensearch_host,
-        opensearch_bulk_url,
+        opensearch_ingest_documents,
     )
 
     host = normalize_opensearch_host(host)
-    bulk = bulk_ndjson(index, docs)
-    bulk_url = opensearch_bulk_url(host)
-    status, payload = opensearch_bulk(
+    status, payload, bulk_url, bulk_bytes = opensearch_ingest_documents(
         host,
-        bulk,
+        index,
+        docs,
         username=username,
         password=password,
         ca_certificate_path=ca_certificate_path,
@@ -410,7 +409,7 @@ def _ingest_records(
         "errors": errors,
         "opensearch": payload,
         "bulk_url": bulk_url,
-        "bulk_bytes": len(bulk),
+        "bulk_bytes": bulk_bytes,
         "jvm_helper": MODULE_VERSION,
     }
 

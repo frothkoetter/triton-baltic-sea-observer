@@ -115,6 +115,18 @@ PYTHONPATH=upload python3 scripts/embedput_knox_bulk_probe.py
 
 If **empty-vector curl** works from a laptop but **3072 probe** fails on the NiFi node, suspect payload size or node egress. If probe **succeeds** but the processor fails, compare `rag.opensearch.bulk.url` on the failure FF (must contain `refresh=true`, not `wait_for`).
 
+**Knox `_bulk` 500 with ~20KB k-NN JSON (3072-d) but tiny bulk OK:**
+
+TRITON sandbox Knox often returns `Service connectivity error` / `NonRepeatableRequestException` on `POST …/_bulk` with full embedding vectors. EmbedPut **1.3.19+** indexes via **`PUT …/{index}/_doc/{id}`** per chunk on `cdp-proxy-api` / `cdp-proxy-token` hosts (`rag.opensearch.bulk.url` shows `_doc/{id}`). Verify with:
+
+```bash
+curl -sS -u USER:PASS -H 'Content-Type: application/json' -X PUT \
+  'https://…/cdp-proxy-api/opensearch/triton-index/_doc/knox-smoke-3072?refresh=true' \
+  --data-binary @/tmp/doc.json
+```
+
+where `doc.json` is the same body as the second NDJSON line in bulk (no `_id` field).
+
 **Kerberos User Service drop-down empty** (CDF NiFi 2.11):
 
 1. **EmbedPut 1.3.7+** — Kerberos property uses `org.apache.nifi.controller.ControllerService` on CDF Python so you can select the PG **KerberosPasswordUserService** without **Incompatible Service Configured** (1.3.5–1.3.6 used `KerberosUserService` FQN for manifest; that breaks bundle pairing with `nifi-kerberos-user-service-nar`). After upgrade: **clear** Kerberos User Service, then re-pick the ENABLED password service (same as FetchCDP).

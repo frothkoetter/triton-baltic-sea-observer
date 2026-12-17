@@ -138,12 +138,17 @@ class TestEmbedHttpFallback(unittest.TestCase):
 
 class TestEmbed(unittest.TestCase):
     @patch("upload.triton_embed_opensearch.embed_texts_cloud")
-    @patch("upload.triton_embed_opensearch.opensearch_bulk")
-    def test_ingest(self, mock_bulk, mock_embed) -> None:
+    @patch("triton_opensearch_kerberos.opensearch_ingest_documents")
+    def test_ingest(self, mock_ingest, mock_embed) -> None:
         from upload.triton_embed_opensearch import ingest_flowfile_body
 
         mock_embed.return_value = [[0.0] * 3072]
-        mock_bulk.return_value = (200, {"errors": False})
+        mock_ingest.return_value = (
+            200,
+            {"errors": False},
+            "https://os:9200/_bulk?refresh=wait_for",
+            42,
+        )
         body = b'{"text": "NATO", "metadata": {"chunk_id": "x1", "source_id": "y"}}\n'
         out = ingest_flowfile_body(
             body,
