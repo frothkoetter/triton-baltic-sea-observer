@@ -32,7 +32,20 @@ aws s3 cp cdw-analyse/ontology/rag/sources.manifest.json \
 
 Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow-Muster [S3 → OpenSearch](https://docs.cloudera.com/dataflow/cloud/readyflow-overview-s3-opensearch/topics/cdf-readyflow-s3-opensearch.html).
 
-**S3-sichere Dateinamen:** Manifest-`source_id` kann Sonderzeichen enthalten (z. B. `SIPRI:CESM-not-nato-lake-2025`). Vor **PutCDPObjectStore** setzt **SetRagAttributes** `rag.s3_safe_id` = `${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}` und `filename` = `${rag.s3_safe_id}.pdf`; **Directory** = `${rag.s3_safe_id}`. `rag.source_id` bleibt unverändert für OpenSearch-Metadaten. Staged PDFs mit `fetch.s3_object_key` im Manifest sind davon unberührt.
+**S3-sichere Dateinamen:** Manifest-`source_id` kann Sonderzeichen enthalten (z. B. `SIPRI:CESM-not-nato-lake-2025`). **PutCDPObjectStore** hat **keine** Property „Filename“ — der Objektname kommt **nur** aus dem FlowFile-Attribut **`filename`** ([Cloudera-Doku](https://docs.cloudera.com/cfm/4.13.0/nifi-components-cfm/components/com.cloudera/nifi-cdf-objectstore-nar/2.11.0.4.13.0.0-948/org.apache.nifi.processors.hadoop.PutCDPObjectStore/)).
+
+TRITON-Export (**SetRagAttributes**): `rag.s3_safe_id` = `${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}`, `filename` = `${rag.s3_safe_id}.pdf`, **ArchiveRawPdf** **Directory** = `${rag.s3_safe_id}`. `rag.source_id` bleibt für OpenSearch unverändert.
+
+**Wenn UpdateAttribute `filename` im Flow Designer nicht setzen lässt** (ReadyFlow/reserviertes Attribut, Parameter-Kollision):
+
+| Option | Aktion |
+|--------|--------|
+| **A — PutCDP Directory (EL)** | Nur auf **PutCDPObjectStore**: **Directory** = `${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}`. Zusätzlich **ExecuteScript** (oder zweites UpdateAttribute per **Advanced → Rules**) setzt `filename` auf `${rag.s3_safe_id}.pdf`, falls die UI die Property `filename` dort erlaubt. |
+| **B — Konstantes Leaf** | **Directory** (Put oder UpdateAttribute) = sanitized `source_id`; **`filename`** = Literal **`source.pdf`** (ein Objekt pro Unterordner). Funktioniert, wenn die UI wenigstens ein **konstantes** `filename` erlaubt. |
+| **C — ExecuteScript** | Vor PutCDP: `source_id` lesen, `safe = re.sub(r'[^a-zA-Z0-9._-]+', '-', sid)`, `session.putAttribute(ff, 'filename', safe + '.pdf')`. |
+| **D — Manifest** | `source_id` ohne `:` pflegen (z. B. `SIPRI-CESM-not-nato-lake-2025`); `fetch.s3_object_key` für manuell gestagte PDFs unverändert. |
+
+UpdateAttribute: Property **`filename`** per **+ / Add property** (dynamisch) anlegen, nicht als Parameter `#{…}` binden. **Delete Attributes Expression** darf `filename` nicht löschen.
 ## 3. Flow import (empfohlen)
 
 1. CDF **Catalog → Import Flow Definition** (nicht Flow-Designer-Draft, nicht `flow-spec.json`):
