@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import tempfile
 from typing import Any, Iterator
 
@@ -288,16 +289,51 @@ def _krb5_login_module_name(jvm: Any) -> str:
     return "com.sun.security.auth.module.Krb5LoginModule"
 
 
-def _write_embedput_jaas_conf(principal: str, app_name: str, module: str) -> str:
+def _kinit_principal_password(principal: str, password: str) -> None:
+    """Same as CDSW: kinit -E for CDP workload principal (no Py4J CallbackHandler)."""
+    err_text = ""
+    for argv in (["kinit", "-E", principal], ["kinit", principal]):
+        proc = subprocess.run(
+            argv,
+            input=(password + "\n").encode("utf-8"),
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return
+        err_text = (proc.stderr or proc.stdout or b"").decode("utf-8", errors="replace")
+    raise RuntimeError(f"kinit failed: {err_text[:400]}")
+
+
+def _write_embedput_jaas_conf(
+    principal: str,
+    app_name: str,
+    module: str,
+    *,
+    use_ticket_cache: bool = False,
+) -> str:
     princ_esc = principal.replace("\\", "\\\\").replace('"', '\\"')
+    if use_ticket_cache:
+        opts = (
+            "  useTicketCache=true\n"
+            "  renewTicket=true\n"
+            "  doNotPrompt=true\n"
+            "  useKeyTab=false\n"
+            "  storeKey=true\n"
+            "  refreshKrb5Config=true\n"
+        )
+    else:
+        opts = (
+            "  useTicketCache=false\n"
+            "  useKeyTab=false\n"
+            "  storeKey=true\n"
+            "  doNotPrompt=false\n"
+            "  refreshKrb5Config=true\n"
+        )
     content = (
         f"{app_name} {{\n"
         f"  {module} required\n"
-        f"  useTicketCache=false\n"
-        f"  useKeyTab=false\n"
-        f"  storeKey=true\n"
-        f"  doNotPrompt=false\n"
-        f"  refreshKrb5Config=true\n"
+        f"{opts}"
         f'  principal="{princ_esc}";\n'
         f"}};\n"
     )
@@ -321,22 +357,34 @@ def _refresh_system_jaas_configuration(jvm: Any) -> None:
 def _login_kerberos_jaas_with_temp_conf(
     jvm: Any,
     principal: str,
-    handler: Any,
+    *,
+    handler: Any | None = None,
+    use_ticket_cache: bool = False,
 ) -> JaasKerberosDoAs:
     """
     CDF Python JVM often has no java.security.auth.login.config — write a one-off jaas.conf.
     """
     module = _krb5_login_module_name(jvm)
-    path = _write_embedput_jaas_conf(principal, EMBEDPUT_JAAS_APP_NAME, module)
+    path = _write_embedput_jaas_conf(
+        principal,
+        EMBEDPUT_JAAS_APP_NAME,
+        module,
+        use_ticket_cache=use_ticket_cache,
+    )
     system = jvm.java.lang.System
     prev = system.getProperty("java.security.auth.login.config")
     try:
         system.setProperty("java.security.auth.login.config", path)
         _refresh_system_jaas_configuration(jvm)
-        login_context = jvm.javax.security.auth.login.LoginContext(
-            EMBEDPUT_JAAS_APP_NAME,
-            handler,
-        )
+        if handler is not None:
+            login_context = jvm.javax.security.auth.login.LoginContext(
+                EMBEDPUT_JAAS_APP_NAME,
+                handler,
+            )
+        else:
+            login_context = jvm.javax.security.auth.login.LoginContext(
+                EMBEDPUT_JAAS_APP_NAME,
+            )
         login_context.login()
         subject = login_context.getSubject()
         if subject is None:
@@ -357,6 +405,20 @@ def _login_kerberos_jaas_with_temp_conf(
             pass
 
 
+def _login_kerberos_kinit_ticket_cache(
+    jvm: Any,
+    principal: str,
+    password: str,
+) -> JaasKerberosDoAs:
+    _kinit_principal_password(principal, password)
+    return _login_kerberos_jaas_with_temp_conf(
+        jvm,
+        principal,
+        handler=None,
+        use_ticket_cache=True,
+    )
+
+
 def _nifi_jaas_configuration(jvm: Any, principal: str) -> Any:
     """JDK Configuration from NiFi ConfigurationUtil (Java object — not a Py4J proxy)."""
     util = jvm_load_class(jvm, "org.apache.nifi.security.krb.ConfigurationUtil")
@@ -371,11 +433,15 @@ def _nifi_jaas_configuration(jvm: Any, principal: str) -> Any:
 
 def login_kerberos_jaas_password(jvm: Any, principal: str, password: str) -> JaasKerberosDoAs:
     """
-    CDF Python: KerberosPasswordUser / ConfigurationUtil not on Py4J classpath — password
-    login via temp jaas.conf + CallbackHandler (no Python Configuration proxy).
+    CDF Python: kinit + ticket-cache JAAS first (avoids broken Py4J CallbackHandler).
     """
-    handler = _JaasPasswordCallbackHandler(jvm, principal, password)
     errors: list[str] = []
+    try:
+        return _login_kerberos_kinit_ticket_cache(jvm, principal, password)
+    except Exception as exc:
+        errors.append(f"kinit-cache: {str(exc)[:400]}")
+
+    handler = _JaasPasswordCallbackHandler(jvm, principal, password)
     try:
         config = _nifi_jaas_configuration(jvm, principal)
         login_context = jvm.javax.security.auth.login.LoginContext(
@@ -390,14 +456,16 @@ def login_kerberos_jaas_password(jvm: Any, principal: str, password: str) -> Jaa
             return JaasKerberosDoAs(jvm, login_context, subject)
         errors.append("ConfigurationUtil: login ok but no Subject")
     except Exception as exc:
-        errors.append(f"ConfigurationUtil: {str(exc)[:300]}")
+        errors.append(f"ConfigurationUtil: {str(exc)[:200]}")
 
     try:
-        return _login_kerberos_jaas_with_temp_conf(jvm, principal, handler)
+        return _login_kerberos_jaas_with_temp_conf(
+            jvm, principal, handler=handler, use_ticket_cache=False
+        )
     except Exception as exc:
-        errors.append(f"jaas-file: {str(exc)[:400]}")
+        errors.append(f"jaas-callback: {str(exc)[:300]}")
     raise RuntimeError(
-        "JAAS Kerberos login failed — check CDP Workload User/Password and krb5 on NiFi. "
+        "JAAS Kerberos login failed — CDP Workload User/Password, kinit on NiFi pod, krb5. "
         + " | ".join(errors[:4])
     )
 
@@ -436,12 +504,22 @@ class _JaasPasswordCallbackHandler:
     def handle(self, callbacks: Any) -> None:
         jvm = self._jvm
         pwd_chars = jvm.java.lang.String(self._password).toCharArray()
-        length = int(callbacks.length)
-        for i in range(length):
-            cb = callbacks[i]
+        items: list[Any] = []
+        try:
+            n = int(callbacks.length)
+            for i in range(n):
+                items.append(callbacks[i])
+        except (TypeError, AttributeError):
+            for cb in callbacks:
+                items.append(cb)
+        for cb in items:
             cls_name = str(cb.getClass().getName())
             if cls_name.endswith("NameCallback"):
-                if not cb.getName():
+                name = cb.getName()
+                if name is None or str(name).strip() == "":
                     cb.setName(self._principal)
             elif cls_name.endswith("PasswordCallback"):
-                cb.setPassword(pwd_chars)
+                try:
+                    cb.setPassword(pwd_chars)
+                except TypeError:
+                    cb.setPassword(list(self._password))

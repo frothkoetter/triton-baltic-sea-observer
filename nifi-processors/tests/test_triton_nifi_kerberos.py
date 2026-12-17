@@ -34,22 +34,18 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertIs(out, krb_user)
         krb_user.login.assert_called_once()
 
-    def test_jaas_login_uses_temp_jaas_conf_when_util_missing(self) -> None:
+    def test_jaas_login_prefers_kinit_ticket_cache(self) -> None:
         jvm = MagicMock()
         jaas_session = MagicMock()
         with unittest.mock.patch(
-            "triton_nifi_kerberos._nifi_jaas_configuration",
-            side_effect=RuntimeError("ConfigurationUtil missing"),
-        ):
-            with unittest.mock.patch(
-                "triton_nifi_kerberos._login_kerberos_jaas_with_temp_conf",
-                return_value=jaas_session,
-            ) as temp_login:
-                from triton_nifi_kerberos import login_kerberos_jaas_password
+            "triton_nifi_kerberos._login_kerberos_kinit_ticket_cache",
+            return_value=jaas_session,
+        ) as kinit_login:
+            from triton_nifi_kerberos import login_kerberos_jaas_password
 
-                out = login_kerberos_jaas_password(jvm, "user@REALM", "secret")
+            out = login_kerberos_jaas_password(jvm, "user@REALM", "secret")
         self.assertIs(out, jaas_session)
-        temp_login.assert_called_once()
+        kinit_login.assert_called_once_with(jvm, "user@REALM", "secret")
 
     def test_principal_password_jaas_fallback(self) -> None:
         jaas_user = MagicMock()
