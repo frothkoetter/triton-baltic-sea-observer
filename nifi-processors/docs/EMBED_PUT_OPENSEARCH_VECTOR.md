@@ -1,10 +1,23 @@
 # TRITON RAG: EmbedPutOpenSearchVector (Azure / OpenAI)
 
-Stock **PutOpenSearchVector** only supports **api.openai.com** for embeddings. Use **EmbedPutOpenSearchVector** for **Azure OpenAI** or public **OpenAI**, then bulk-index into Cloudera Semantic Search.
+## vs Cloudera stock **PutOpenSearchVector** (`python-extensions` **2.11.0.4.13.0.2-1**)
+
+CDF ships **org.apache.nifi** / **python-extensions** **PutOpenSearchVector** (ReadyFlow *S3 to OpenSearch*). Its documented properties are embedding-centric and **do not include any Kerberos controller service**:
+
+| Topic | Stock **PutOpenSearchVector** | **EmbedPutOpenSearchVector** (upload) |
+|--------|-------------------------------|----------------------------------------|
+| Bundle | `python-extensions` `2.11.0.4.13.0.2-1` (NiFi registry) | Your extension dir + `triton_*.py` (**1.3.10+**) |
+| Embeddings | **OpenAI Model** / **HuggingFace** (+ keys) in-processor | **Azure OpenAI** (deployment, API version) or public OpenAI |
+| OpenSearch auth | **Username**, **Password**, **Certificate Path** only | **Kerberos** to CSS `:9200` (auto-wire PG `KerberosPasswordUserService`), or Knox **Username/Password** |
+| HTTP Host default | `http://localhost:9200` | `https://…css-master…:9200` (Kerberos) |
+| Vector field default | `vector_field` | `vector_embedding` (TTYD index mapping) |
+| Index creation | Built-in k-NN index strategies | Index must exist (e.g. `triton_ttyd_nato_rag` JSON) |
+
+Use **stock PutOpenSearchVector** for demos with **local OpenSearch + basic auth** or public OpenAI only. Use **EmbedPut** for **Technical Preview** ingest on CDP: same PG as **FetchCDPObjectStore**, **Azure OpenAI** embeddings, **SPNEGO** to Cloudera Semantic Search master **:9200**.
 
 | Processor | Embeddings | OpenSearch auth | Index dim |
 |-----------|------------|-----------------|-----------|
-| **EmbedPutOpenSearchVector** | Azure OpenAI or public OpenAI | **Kerberos User Service** + CA, or Knox Basic | **3072** |
+| **EmbedPutOpenSearchVector** | Azure OpenAI or public OpenAI | Kerberos (auto-wire) + CA, or Knox Basic | **3072** |
 
 ## Flow placement
 
@@ -38,9 +51,9 @@ Use the **same** controller service as **FetchCDPObjectStore**:
 | Property | Value |
 |----------|--------|
 | **HTTP Host** | `https://triton-css-master0…:9200` (`#{nato.rag.opensearch.host}`) |
-| **Kerberos User Service** | `KerberosPasswordUserService` → `#{CDP Workload User}` / password on the service |
-| **Certificate Path** | Optional — **1.3.2+** discovers `cm-auto-global_cacerts.pem` on the NiFi pod or uses the **NiFi JVM trustStore** (Kerberos bulk) |
-| **Username / Password** | Leave **empty** when using Kerberos |
+| **Kerberos Service Override** | Usually **empty** — auto-wire sole ENABLED `KerberosPasswordUserService` in PG (stock processor has **no** Kerberos property) |
+| **Certificate Path** | Optional — **1.3.2+** auto CA + JVM trustStore |
+| **Username / Password** | Leave **empty** for Kerberos `:9200`; stock **PutOpenSearchVector** uses these instead |
 | Index / Text / Vector fields | `#{nato.rag.opensearch.index}`, `text`, `vector_embedding` |
 
 **Knox** (`cdp-proxy-api`): omit Kerberos User Service; set **Username** / **Password** and Knox URL in **HTTP Host**.
