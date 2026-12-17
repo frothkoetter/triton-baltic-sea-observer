@@ -10,7 +10,7 @@ from typing import Any
 from triton_tls_ca import _usable_pem, resolve_ca_certificate_path
 
 # Bump when changing JVM HTTPS helpers (redeploy with EmbedPut .py bundle).
-MODULE_VERSION = "1.3.16"
+MODULE_VERSION = "1.3.17"
 
 
 def ssl_context_for_opensearch(
@@ -38,6 +38,15 @@ def ssl_context_for_opensearch(
     return ctx
 
 
+def opensearch_bulk_url(host: str) -> str:
+    """Knox cdp-proxy-* often errors on refresh=wait_for (long-held proxy to CSS)."""
+    base = host.rstrip("/")
+    lower = base.lower()
+    if "/cdp-proxy-api/" in lower or "/cdp-proxy-token/" in lower:
+        return f"{base}/_bulk?refresh=true"
+    return f"{base}/_bulk?refresh=wait_for"
+
+
 def opensearch_bulk_basic(
     host: str,
     bulk_body: bytes,
@@ -47,8 +56,7 @@ def opensearch_bulk_basic(
     ca_certificate_path: str,
     insecure_tls: bool,
 ) -> tuple[int, dict[str, Any]]:
-    base = host.rstrip("/")
-    url = f"{base}/_bulk?refresh=wait_for"
+    url = opensearch_bulk_url(host)
     headers = {"Content-Type": "application/x-ndjson"}
     if username:
         import base64
@@ -477,7 +485,7 @@ def opensearch_bulk_kerberos(
     if kerberos_user is None:
         raise RuntimeError("Kerberos user not logged in (Kerberos User Service)")
 
-    url = f"{host.rstrip('/')}/_bulk?refresh=wait_for"
+    url = opensearch_bulk_url(host)
     holder: dict[str, Any] = {}
 
     def _run_post() -> None:

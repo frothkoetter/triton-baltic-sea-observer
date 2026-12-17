@@ -99,6 +99,10 @@ Py4J on CDF NiFi does not behave like desktop Py4J: Java `byte[]` can be **immut
 
 **HTTP Host**: Kerberos path → `https://<css-master>:9200` + Kerberos User Service. Knox path → gateway `…/cdp-proxy-api/opensearch/` + **Username/Password** (no Kerberos User Service).
 
+**Knox `rag.error` HTML 500 / `Service connectivity error` on `_bulk` but curl works:**
+
+EmbedPut **1.3.17+** uses `refresh=true` on `cdp-proxy-api` / `cdp-proxy-token` URLs (not `refresh=wait_for`, which can break Knox → CSS). Redeploy **`triton_opensearch_kerberos.py`** with the processor. Confirm bulk from your laptop: `POST …/opensearch/_bulk?refresh=true` with NDJSON.
+
 **Kerberos User Service drop-down empty** (CDF NiFi 2.11):
 
 1. **EmbedPut 1.3.7+** — Kerberos property uses `org.apache.nifi.controller.ControllerService` on CDF Python so you can select the PG **KerberosPasswordUserService** without **Incompatible Service Configured** (1.3.5–1.3.6 used `KerberosUserService` FQN for manifest; that breaks bundle pairing with `nifi-kerberos-user-service-nar`). After upgrade: **clear** Kerberos User Service, then re-pick the ENABLED password service (same as FetchCDP).

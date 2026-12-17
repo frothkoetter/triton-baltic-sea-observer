@@ -1,0 +1,20 @@
+import unittest
+
+from triton_opensearch_kerberos import opensearch_bulk_url
+
+
+class TestOpensearchBulkUrl(unittest.TestCase):
+    def test_knox_api_uses_refresh_true(self) -> None:
+        host = (
+            "https://triton-css-gateway.example/triton-css/cdp-proxy-api/opensearch"
+        )
+        self.assertIn("refresh=true", opensearch_bulk_url(host))
+        self.assertNotIn("wait_for", opensearch_bulk_url(host))
+
+    def test_master_uses_wait_for(self) -> None:
+        host = "https://triton-css-master0.example:9200"
+        self.assertIn("refresh=wait_for", opensearch_bulk_url(host))
+
+
+if __name__ == "__main__":
+    unittest.main()
