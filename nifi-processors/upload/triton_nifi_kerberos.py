@@ -38,6 +38,8 @@ KERBEROS_PASSWORD_USER_FQN = "org.apache.nifi.security.krb.KerberosPasswordUser"
 _KERBEROS_CLASSLOADER_ANCHORS = (
     "org.apache.nifi.kerberos.KerberosPasswordUserService",
     "org.apache.nifi.kerberos.KerberosUserService",
+    "org.apache.nifi.security.krb.ConfigurationUtil",
+    KERBEROS_PASSWORD_USER_FQN,
 )
 _UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -312,26 +314,76 @@ def _krb5_login_module_name(jvm: Any) -> str:
     return "com.sun.security.auth.module.Krb5LoginModule"
 
 
+def normalize_kerberos_principal(principal: str | None) -> str:
+    return (principal or "").strip()
+
+
+def normalize_kerberos_password(password: str | None) -> str:
+    """Strip trailing newlines from NiFi parameters; keep intentional internal spaces."""
+    if password is None:
+        return ""
+    return password.rstrip("\r\n")
+
+
+def apply_ticket_cache_to_jvm(jvm: Any | None, ccache_path: str) -> None:
+    """Point JVM JAAS at the same ccache as subprocess kinit."""
+    if jvm is None:
+        return
+    ccname = f"FILE:{ccache_path}"
+    os.environ["KRB5CCNAME"] = ccname
+    system = jvm.java.lang.System
+    system.setProperty("java.security.krb5.ccache", ccache_path)
+    system.setProperty("KRB5CCNAME", ccname)
+    try:
+        system.setProperty("sun.security.krb5.ccache", ccache_path)
+    except Exception:
+        pass
+
+
 def _kinit_principal_password(
     principal: str,
     password: str,
     jvm: Any | None = None,
-) -> None:
-    """Same as CDSW: kinit -E for CDP workload principal (no Py4J CallbackHandler)."""
+) -> str:
+    """
+    CDP workload principal: kinit -E + dedicated ccache synced to JVM (no Py4J CallbackHandler).
+    Returns ccache file path (caller may unlink after logout).
+    """
+    princ = normalize_kerberos_principal(principal)
+    pwd = normalize_kerberos_password(password)
     sync_krb5_env_from_jvm(jvm)
     kinit_bin = shutil.which("kinit") or "/usr/bin/kinit"
+    fd, ccache_path = tempfile.mkstemp(prefix="triton-krb5cc-")
+    os.close(fd)
+    try:
+        os.chmod(ccache_path, 0o600)
+    except OSError:
+        pass
+    apply_ticket_cache_to_jvm(jvm, ccache_path)
+    env = os.environ.copy()
     err_text = ""
-    for argv in ([kinit_bin, "-E", principal], [kinit_bin, principal]):
+    argv_variants = (
+        [kinit_bin, "-E", "-c", ccache_path, princ],
+        [kinit_bin, "-E", princ],
+        [kinit_bin, "-c", ccache_path, princ],
+        [kinit_bin, princ],
+    )
+    for argv in argv_variants:
         proc = subprocess.run(
             argv,
-            input=(password + "\n").encode("utf-8"),
+            input=(pwd + "\n").encode("utf-8"),
             capture_output=True,
             check=False,
-            env=os.environ.copy(),
+            env=env,
         )
         if proc.returncode == 0:
-            return
+            apply_ticket_cache_to_jvm(jvm, ccache_path)
+            return ccache_path
         err_text = (proc.stderr or proc.stdout or b"").decode("utf-8", errors="replace")
+    try:
+        os.unlink(ccache_path)
+    except OSError:
+        pass
     raise RuntimeError(f"kinit failed: {err_text[:400]}")
 
 
@@ -440,13 +492,20 @@ def _login_kerberos_kinit_ticket_cache(
     principal: str,
     password: str,
 ) -> JaasKerberosDoAs:
-    _kinit_principal_password(principal, password, jvm=jvm)
-    return _login_kerberos_jaas_with_temp_conf(
-        jvm,
-        principal,
-        handler=None,
-        use_ticket_cache=True,
-    )
+    ccache_path = _kinit_principal_password(principal, password, jvm=jvm)
+    try:
+        return _login_kerberos_jaas_with_temp_conf(
+            jvm,
+            normalize_kerberos_principal(principal),
+            handler=None,
+            use_ticket_cache=True,
+        )
+    except Exception:
+        try:
+            os.unlink(ccache_path)
+        except OSError:
+            pass
+        raise
 
 
 def _nifi_jaas_configuration(jvm: Any, principal: str) -> Any:
@@ -459,6 +518,81 @@ def _nifi_jaas_configuration(jvm: Any, principal: str) -> Any:
     options.put("refreshTicket", "true")
     options.put("principal", principal)
     return util.createConfiguration(options)
+
+
+def diagnose_kerberos_login_paths(
+    jvm: Any,
+    principal: str,
+    password: str,
+) -> dict[str, Any]:
+    """
+    Non-throwing login path checks (same ordering as login_kerberos_jaas_password / EmbedPut).
+    Used by EmbedPutKerberosLiveTest — mirrors rag.error segments when ingest fails.
+    """
+    princ = normalize_kerberos_principal(principal)
+    pwd = normalize_kerberos_password(password)
+    out: dict[str, Any] = {
+        "credential": {
+            "principal_set": bool(princ),
+            "principal_has_realm": "@" in princ,
+            "password_len": len(pwd),
+            "password_empty": not pwd,
+        },
+        "nifi_kerberos_password_user": None,
+        "kinit": None,
+        "configuration_util": None,
+        "jaas_callback": None,
+    }
+    try:
+        jvm_load_class(jvm, KERBEROS_PASSWORD_USER_FQN)
+        out["nifi_kerberos_password_user"] = "visible"
+    except Exception as exc:
+        out["nifi_kerberos_password_user"] = str(exc)[:300]
+
+    try:
+        ccache = _kinit_principal_password(princ, pwd, jvm=jvm)
+        out["kinit"] = "ok"
+        try:
+            os.unlink(ccache)
+        except OSError:
+            pass
+    except Exception as exc:
+        out["kinit"] = str(exc)[:400]
+
+    handler = _JaasPasswordCallbackHandler(jvm, princ, pwd)
+    try:
+        config = _nifi_jaas_configuration(jvm, princ)
+        login_context = jvm.javax.security.auth.login.LoginContext(
+            EMBEDPUT_JAAS_APP_NAME,
+            None,
+            handler,
+            config,
+        )
+        login_context.login()
+        subject = login_context.getSubject()
+        if subject is not None:
+            out["configuration_util"] = "ok"
+            try:
+                login_context.logout()
+            except Exception:
+                pass
+        else:
+            out["configuration_util"] = "login ok but no Subject"
+    except Exception as exc:
+        out["configuration_util"] = str(exc)[:300]
+
+    try:
+        session = _login_kerberos_jaas_with_temp_conf(
+            jvm, princ, handler=handler, use_ticket_cache=False
+        )
+        out["jaas_callback"] = "ok"
+        try:
+            session.logout()
+        except Exception:
+            pass
+    except Exception as exc:
+        out["jaas_callback"] = str(exc)[:300]
+    return out
 
 
 def login_kerberos_jaas_password(jvm: Any, principal: str, password: str) -> JaasKerberosDoAs:
@@ -507,10 +641,12 @@ def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any
     """
     if jvm is None:
         raise RuntimeError("NiFi JVM gateway required for Kerberos login")
-    princ = (principal or "").strip()
+    princ = normalize_kerberos_principal(principal)
     if not princ:
         raise RuntimeError("Kerberos Principal is empty")
-    pwd = password or ""
+    pwd = normalize_kerberos_password(password)
+    if not pwd:
+        raise RuntimeError("Kerberos Password is empty")
     try:
         return _login_kerberos_nifi_password_user(jvm, princ, pwd)
     except RuntimeError as exc:

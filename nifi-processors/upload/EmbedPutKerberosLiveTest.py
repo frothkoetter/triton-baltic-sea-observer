@@ -34,7 +34,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.0"
+        version = "1.0.1"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
             "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest."

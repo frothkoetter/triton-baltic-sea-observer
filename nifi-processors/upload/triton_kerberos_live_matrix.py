@@ -10,9 +10,12 @@ from typing import Any
 from triton_embed_opensearch import document_from_record
 from triton_nifi_kerberos import (
     KERBEROS_PASSWORD_USER_FQN,
+    diagnose_kerberos_login_paths,
     jvm_load_class,
     login_kerberos_principal_password,
     login_kerberos_user,
+    normalize_kerberos_password,
+    normalize_kerberos_principal,
     sync_krb5_env_from_jvm,
 )
 from triton_opensearch_kerberos import (
@@ -28,6 +31,93 @@ CLASSLOADER_PROBE_FQNS = (
     "org.apache.nifi.kerberos.KerberosUserService",
     "com.sun.security.auth.module.Krb5LoginModule",
 )
+
+NIFI_CLASSLOADER_OPTIONAL_FOR_JAAS = frozenset(
+    {
+        "org.apache.nifi.security.krb.ConfigurationUtil",
+        KERBEROS_PASSWORD_USER_FQN,
+    }
+)
+
+
+def probe_krb5_environment(jvm: Any | None) -> dict[str, str]:
+    """Safe krb5/JVM properties (no secrets)."""
+    sync_krb5_env_from_jvm(jvm)
+    out: dict[str, str] = {}
+    for key in ("KRB5_CONFIG", "KRB5CCNAME", "KRB5_REALM", "KRB5_KDC"):
+        val = os.environ.get(key, "")
+        if val:
+            out[key] = val[:500]
+    if jvm is not None:
+        system = jvm.java.lang.System
+        for prop in (
+            "java.security.krb5.conf",
+            "java.security.krb5.realm",
+            "java.security.krb5.kdc",
+            "java.security.krb5.ccache",
+            "KRB5CCNAME",
+        ):
+            val = system.getProperty(prop)
+            if val is not None and str(val).strip():
+                out[f"jvm.{prop}"] = str(val).strip()[:500]
+        out["jvm.kinit"] = shutil.which("kinit") or "/usr/bin/kinit"
+    return out
+
+
+def summarize_classloader(probe: dict[str, str]) -> dict[str, Any]:
+    missing = [fqn for fqn, st in probe.items() if str(st).startswith("MISSING")]
+    required_missing = [
+        fqn for fqn in missing if fqn not in NIFI_CLASSLOADER_OPTIONAL_FOR_JAAS
+    ]
+    return {
+        "ok": len(required_missing) == 0,
+        "missing": missing,
+        "required_missing": required_missing,
+    }
+
+
+def embedput_login_blockers(
+    *,
+    classloader: dict[str, str],
+    host_kinit: dict[str, Any] | None,
+    login_paths: dict[str, Any] | None,
+    login_error: str,
+) -> list[str]:
+    """Human-readable blockers matching typical EmbedPut rag.error patterns."""
+    blockers: list[str] = []
+    cl = summarize_classloader(classloader)
+    for fqn in cl.get("missing", []):
+        if "ConfigurationUtil" in fqn or "KerberosPasswordUser" in fqn:
+            blockers.append(
+                f"classloader:{fqn.split('.')[-1]} not visible to Python JVM "
+                "(nifi-security-utils / nifi-kerberos-user-service-nar)"
+            )
+    cred = (login_paths or {}).get("credential") or {}
+    if cred.get("password_empty"):
+        blockers.append("kerberos_password_empty — set #{CDP Workload User Password}")
+    if not cred.get("principal_has_realm", True) and cred.get("principal_set"):
+        blockers.append("kerberos_principal_missing_@REALM")
+
+    kinit_msg = str((login_paths or {}).get("kinit") or "")
+    if host_kinit and not host_kinit.get("ok"):
+        kinit_msg = kinit_msg or str(host_kinit.get("error", ""))
+    if "kinit failed" in kinit_msg or kinit_msg not in ("", "ok"):
+        if "Cryptosystem" in kinit_msg or "Pre-authentication failed" in kinit_msg:
+            blockers.append(
+                "kinit_preauth_failed — verify workload password/principal on NiFi pod "
+                "(same as CDSW kinit -E); check PG parameter resolution"
+            )
+        elif kinit_msg and kinit_msg != "ok":
+            blockers.append(f"kinit_failed — {kinit_msg[:200]}")
+
+    cb = str((login_paths or {}).get("jaas_callback") or "")
+    if "Py4J" in cb or "Python Proxy" in cb:
+        blockers.append(
+            "jaas_py4j_callback_broken — primary path must be kinit + ticket cache (1.3.27+)"
+        )
+    if login_error and "JAAS Kerberos login failed" in login_error and not blockers:
+        blockers.append("jaas_all_paths_failed — see steps.login_paths and steps.login.error")
+    return blockers
 
 
 def probe_jvm_classloader(jvm: Any) -> dict[str, str]:
@@ -76,7 +166,11 @@ def probe_kerberos_login(
     principal: str,
     password: str,
     kerberos_service: Any | None = None,
+    login_paths: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    base: dict[str, Any] = {}
+    if login_paths is not None:
+        base["paths"] = login_paths
     try:
         if kerberos_service is not None:
             user = login_kerberos_user(kerberos_service)
@@ -84,9 +178,10 @@ def probe_kerberos_login(
         else:
             user = login_kerberos_principal_password(jvm, principal, password)
             path = type(user).__name__
-        return {"ok": True, "path": path, "user": user}
+        return {**base, "ok": True, "path": path, "user": user}
     except Exception as exc:
-        return {"ok": False, "error": str(exc)[:1500]}
+        err = str(exc)[:1500]
+        return {**base, "ok": False, "error": err}
 
 
 def probe_opensearch_kerberos_bulk(
@@ -163,16 +258,34 @@ def run_embedput_kerberos_live_matrix(
         report["ok"] = False
         return report
 
+    report["steps"]["krb5_env"] = probe_krb5_environment(jvm)
+    princ = normalize_kerberos_principal(principal)
+    pwd = normalize_kerberos_password(password)
     report["steps"]["classloader"] = probe_jvm_classloader(jvm)
+    report["steps"]["classloader_summary"] = summarize_classloader(
+        report["steps"]["classloader"]
+    )
+    login_paths: dict[str, Any] | None = None
+    if kerberos_service is None and princ and pwd:
+        login_paths = diagnose_kerberos_login_paths(jvm, princ, pwd)
+        report["steps"]["login_paths"] = login_paths
+
     login = probe_kerberos_login(
         jvm,
         principal=principal,
         password=password,
         kerberos_service=kerberos_service,
+        login_paths=login_paths,
     )
     report["steps"]["login"] = login
     if not login.get("ok"):
         report["error"] = login.get("error", "login failed")
+        report["blockers"] = embedput_login_blockers(
+            classloader=report["steps"]["classloader"],
+            host_kinit=report["steps"].get("host_kinit"),
+            login_paths=login_paths,
+            login_error=report["error"],
+        )
         return report
 
     kerberos_user = login["user"]

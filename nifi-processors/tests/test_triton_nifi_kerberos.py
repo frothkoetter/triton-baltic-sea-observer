@@ -34,6 +34,42 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertIs(out, krb_user)
         krb_user.login.assert_called_once()
 
+    def test_normalize_kerberos_password_strips_trailing_newline(self) -> None:
+        from triton_nifi_kerberos import normalize_kerberos_password
+
+        self.assertEqual(normalize_kerberos_password("abc\n"), "abc")
+        self.assertEqual(normalize_kerberos_password("a b "), "a b ")
+
+    def test_principal_password_empty_password_raises(self) -> None:
+        from triton_nifi_kerberos import login_kerberos_principal_password
+
+        with self.assertRaises(RuntimeError) as ctx:
+            login_kerberos_principal_password(MagicMock(), "u@R", "\n")
+        self.assertIn("empty", str(ctx.exception).lower())
+
+    def test_jaas_login_composite_error_lists_all_paths(self) -> None:
+        jvm = MagicMock()
+        with unittest.mock.patch(
+            "triton_nifi_kerberos._login_kerberos_kinit_ticket_cache",
+            side_effect=RuntimeError("kinit-cache: kinit failed: Cryptosystem"),
+        ):
+            with unittest.mock.patch(
+                "triton_nifi_kerberos._nifi_jaas_configuration",
+                side_effect=RuntimeError("ConfigurationUtil: JVM class not visible"),
+            ):
+                with unittest.mock.patch(
+                    "triton_nifi_kerberos._login_kerberos_jaas_with_temp_conf",
+                    side_effect=RuntimeError("jaas-callback: Py4J Python Proxy"),
+                ):
+                    from triton_nifi_kerberos import login_kerberos_jaas_password
+
+                    with self.assertRaises(RuntimeError) as ctx:
+                        login_kerberos_jaas_password(jvm, "u@R", "pwd")
+        msg = str(ctx.exception)
+        self.assertIn("kinit-cache:", msg)
+        self.assertIn("ConfigurationUtil:", msg)
+        self.assertIn("jaas-callback:", msg)
+
     def test_jaas_login_prefers_kinit_ticket_cache(self) -> None:
         jvm = MagicMock()
         jaas_session = MagicMock()
