@@ -12,6 +12,15 @@ from triton_nifi_kerberos import (
 
 
 class TestTritonNiFiKerberos(unittest.TestCase):
+    def test_login_kerberos_principal_password(self) -> None:
+        jvm = MagicMock()
+        krb_user = MagicMock()
+        jvm.org.apache.nifi.security.krb.KerberosPasswordUser.return_value = krb_user
+        from triton_nifi_kerberos import login_kerberos_principal_password
+
+        out = login_kerberos_principal_password(jvm, "frothkoetter@REALM", "secret")
+        self.assertIs(out, krb_user)
+        krb_user.login.assert_called_once()
     def test_parse_kerberos_hint_uuid_vs_name(self):
         uid = "5255aa74-0000-4000-8000-000000000001"
         got_id, got_name = parse_kerberos_service_hint(uid)
@@ -118,6 +127,36 @@ class TestTritonNiFiKerberos(unittest.TestCase):
             allow_singleton=False,
         )
         self.assertIs(got, inner)
+
+    def test_resolve_hint_uuid_without_lookup_returns_none(self):
+        krb_prop = MagicMock(isSet=lambda: False)
+        hint_prop = MagicMock(
+            getValue=lambda: "5255aa74-60f5-3bde-b31d-710564d2a77e"
+        )
+        context = MagicMock()
+        context.getProperty.side_effect = lambda d: (
+            krb_prop
+            if d.name == "Kerberos User Service"
+            else hint_prop
+            if d.name == "Kerberos User Service Hint"
+            else MagicMock(getValue=lambda: "")
+        )
+        context.getControllerServiceLookup.return_value = None
+
+        class _D:
+            name = "Kerberos User Service"
+
+        class _H:
+            name = "Kerberos User Service Hint"
+
+        got = resolve_kerberos_controller_service(
+            context,
+            krb_descriptor=_D(),
+            krb_hint_descriptor=_H(),
+            jvm=MagicMock(),
+            allow_singleton=False,
+        )
+        self.assertIsNone(got)
 
     def test_login_kerberos_user(self):
         krb_user = MagicMock()

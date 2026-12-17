@@ -181,11 +181,7 @@ def resolve_kerberos_controller_service(
 
     if (raw_id or "").strip():
         if lookup is None:
-            raise RuntimeError(
-                "Kerberos Service Override (UUID/Name) is set but CDF Python has no "
-                "ControllerServiceLookup — clear Override and set Kerberos User Service "
-                "to the same KerberosPasswordUserService as FetchCDP (asControllerService)."
-            )
+            return None
         return service_from_id(lookup, raw_id, jvm)
 
     if lookup is not None and (raw_name or "").strip():
@@ -204,5 +200,30 @@ def login_kerberos_user(service: Any) -> Any:
             f"(KerberosPasswordUserService); got {type(service).__name__}"
         )
     krb_user = service.createKerberosUser()
+    krb_user.login()
+    return krb_user
+
+
+def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any:
+    """
+    CDF Python: no ControllerServiceLookup / broken CS dropdown — same login path as
+    KerberosPasswordUserService using flow parameters (#{CDP Workload User}).
+    """
+    if jvm is None:
+        raise RuntimeError("NiFi JVM gateway required for Kerberos login")
+    princ = (principal or "").strip()
+    if not princ:
+        raise RuntimeError("Kerberos Principal is empty")
+    pwd = password or ""
+    KerberosPasswordUser = jvm.org.apache.nifi.security.krb.KerberosPasswordUser
+    try:
+        krb_user = KerberosPasswordUser(princ, pwd)
+    except TypeError:
+        jclass = jvm.java.lang.Class.forName(
+            "org.apache.nifi.security.krb.KerberosPasswordUser"
+        )
+        string_cls = jvm.java.lang.Class.forName("java.lang.String")
+        ctor = jclass.getConstructor(string_cls, string_cls)
+        krb_user = ctor.newInstance([princ, pwd])
     krb_user.login()
     return krb_user
