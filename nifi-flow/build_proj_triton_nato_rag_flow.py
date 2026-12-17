@@ -330,7 +330,8 @@ def build_flow_contents() -> dict:
                 "rag.source_id": "${source_id}",
                 "rag.fetch.url": "${fetch.url}",
                 "rag.tier": "${tier}",
-                "filename": "${source_id}.pdf",
+                "rag.s3_safe_id": "${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}",
+                "filename": "${rag.s3_safe_id}.pdf",
             },
         )
     )
@@ -383,7 +384,7 @@ def build_flow_contents() -> dict:
             properties={
                 "cdp-storage-location": "#{nato.rag.raw.s3.prefix}",
                 "writing-strategy": "simpleWrite",
-                "Directory": "${rag.source_id}",
+                "Directory": "${rag.s3_safe_id}",
                 "Conflict Resolution Strategy": "replace",
             },
             comments="Optional provenance archive; terminate after put",

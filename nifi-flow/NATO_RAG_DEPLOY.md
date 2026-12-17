@@ -32,6 +32,7 @@ aws s3 cp cdw-analyse/ontology/rag/sources.manifest.json \
 
 Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow-Muster [S3 → OpenSearch](https://docs.cloudera.com/dataflow/cloud/readyflow-overview-s3-opensearch/topics/cdf-readyflow-s3-opensearch.html).
 
+**S3-sichere Dateinamen:** Manifest-`source_id` kann Sonderzeichen enthalten (z. B. `SIPRI:CESM-not-nato-lake-2025`). Vor **PutCDPObjectStore** setzt **SetRagAttributes** `rag.s3_safe_id` = `${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}` und `filename` = `${rag.s3_safe_id}.pdf`; **Directory** = `${rag.s3_safe_id}`. `rag.source_id` bleibt unverändert für OpenSearch-Metadaten. Staged PDFs mit `fetch.s3_object_key` im Manifest sind davon unberührt.
 ## 3. Flow import (empfohlen)
 
 1. CDF **Catalog → Import Flow Definition** (nicht Flow-Designer-Draft, nicht `flow-spec.json`):

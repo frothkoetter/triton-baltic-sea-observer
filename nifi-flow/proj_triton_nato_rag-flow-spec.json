@@ -34,6 +34,8 @@
       "type": "UpdateAttribute",
       "properties_hint": {
         "rag.source_id": "${source_id}",
+        "rag.s3_safe_id": "${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}",
+        "filename": "${rag.s3_safe_id}.pdf",
         "rag.fetch.url": "${fetch.url}",
         "rag.region_tags": "${region_tags:join(',')}"
       }
