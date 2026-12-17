@@ -32,6 +32,26 @@ aws s3 cp cdw-analyse/ontology/rag/sources.manifest.json \
 
 Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow-Muster [S3 → OpenSearch](https://docs.cloudera.com/dataflow/cloud/readyflow-overview-s3-opensearch/topics/cdf-readyflow-s3-opensearch.html).
 
+**Pfad CDP Object Store:** Unter Data Hub gehören Nutzerdaten typischerweise unter `s3a://<bucket>/data/user/<workload-user>/…`, nicht `s3a://<bucket>/user/<workload-user>/…`. `nato.rag.manifest.s3.prefix` und `nato.rag.raw.s3.prefix` müssen **diesen** Prefix inkl. abschließendem `/` enthalten.
+
+### FetchCDPObjectStore: falscher Manifest-Pfad (`/user/…` statt `/data/user/…/rag/manifest/`)
+
+**Symptom:** Bulletin z. B. `s3a://goes-se-sandbox/user/frothkoetter/sources.manifest.json` — es fehlen `data/` und `rag/manifest/`, obwohl im UI **Storage Location** `#{nato.rag.manifest.s3.prefix}` und **Filename** `sources.manifest.json` stehen.
+
+**Erwartet:** `s3a://goes-se-sandbox/data/user/frothkoetter/rag/manifest/sources.manifest.json` (= aufgelöster **Storage Location** + **Filename**).
+
+**Ursache (typisch):** `#{nato.rag.manifest.s3.prefix}` wird zur Laufzeit **nicht** angewendet. `FetchCDPObjectStore` fällt dann auf das ReadyFlow-/CDP-Muster `s3a://<bucket>/user/#{CDP Workload User}/` zurück (`frothkoetter` aus Parameter-Gruppe `proj_triton`).
+
+| Prüfung | Aktion |
+|--------|--------|
+| Parameter-Kontext | Deployment **und** die PG des Manifest-Fetch hängen an **Parameter Context** mit Gruppe **`nato_rag`**; dort ist `nato.rag.manifest.s3.prefix` = `s3a://goes-se-sandbox/data/user/frothkoetter/rag/manifest/` |
+| Property-Name | Intern **`cdp-storage-location`** (UI: **Storage Location**), Wert `#{nato.rag.manifest.s3.prefix}` — nicht nur Bucket `s3a://goes-se-sandbox` |
+| ReadyFlow-TP-Flow | Manifest-**FetchCDP** nutzt ggf. noch **Source Bucket Path** (nur `/user/…`); auf `#{nato.rag.manifest.s3.prefix}` umstellen oder ReadyFlow-Pfad auf `data/user/…/rag/manifest/` setzen |
+| EL-Syntax | Parameter **`#{name}`**, nicht `${name}` |
+| Smoke | Objekt existiert: `…/manifest/sources.manifest.json`; gleiches Muster für `nato.rag.raw.s3.prefix` → `…/rag/raw/` |
+
+Kurztest: **Storage Location** temporär als Literal (ohne EL) auf den vollen Prefix setzen — verschwindet der Fehler, fehlte die Parameter-Auflösung, nicht der S3-Inhalt.
+
 ## 3. Flow import (empfohlen)
 
 1. CDF **Catalog → Import Flow Definition** (nicht Flow-Designer-Draft, nicht `flow-spec.json`):
