@@ -28,6 +28,7 @@ except ImportError:
 from triton_embed_opensearch import ingest_flowfile_cloud
 from triton_nifi_kerberos import (
     legacy_kerberos_override_set,
+    login_kerberos_principal_password,
     login_kerberos_user,
     resolve_kerberos_controller_service,
 )
@@ -39,7 +40,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.20"
+        version = "1.3.21"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -149,6 +150,22 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         required=False,
         display_name="Kerberos Service Override",
     )
+    KERBEROS_PRINCIPAL = PropertyDescriptor(
+        name="Kerberos Principal",
+        description=(
+            "CDF Flow Designer when Kerberos User Service dropdown is empty: use "
+            "#{CDP Workload User} (same principal as KerberosPasswordUserService on FetchCDP)."
+        ),
+        required=False,
+    )
+    KERBEROS_PASSWORD = PropertyDescriptor(
+        name="Kerberos Password",
+        description=(
+            "CDF: #{CDP Workload User Password}. OpenSearch Knox uses Username/Password, not this."
+        ),
+        required=False,
+        sensitive=True,
+    )
     USERNAME = PropertyDescriptor(
         name="Username",
         description="Basic auth only (e.g. Knox cdp-proxy-api). Not used with Kerberos User Service.",
@@ -203,6 +220,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         VECTOR_FIELD,
         KERBEROS_USER_SERVICE,
         KERBEROS_USER_SERVICE_HINT,
+        KERBEROS_PRINCIPAL,
+        KERBEROS_PASSWORD,
         USERNAME,
         PASSWORD,
         CERTIFICATE_PATH,
@@ -269,13 +288,27 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 jvm=JvmHolder.jvm,
                 allow_singleton=True,
             )
-            if service is None:
-                self._kerberos_error = (
-                    "Set property Kerberos User Service to the ENABLED KerberosPasswordUserService "
-                    "(same as FetchCDP). On CDF Python clear Kerberos Service Override — UUID does not work."
+            if service is not None:
+                self._kerberos_user = login_kerberos_user(service)
+                return
+            krb_principal = (
+                context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or ""
+            ).strip()
+            krb_pwd_prop = context.getProperty(self.KERBEROS_PASSWORD)
+            krb_password = (
+                krb_pwd_prop.getValue() if krb_pwd_prop is not None else None
+            ) or ""
+            if krb_principal and krb_password:
+                self._kerberos_user = login_kerberos_principal_password(
+                    JvmHolder.jvm, krb_principal, krb_password
                 )
                 return
-            self._kerberos_user = login_kerberos_user(service)
+            self._kerberos_error = (
+                "CDF: Kerberos User Service dropdown unavailable — set Kerberos Principal "
+                "to #{CDP Workload User} and Kerberos Password to #{CDP Workload User Password} "
+                "(same as ENABLED KerberosPasswordUserService for FetchCDP). "
+                "Kerberos Service Override UUID does not work on Python processors."
+            )
         except Exception as exc:
             self._kerberos_error = str(exc)[:2000]
 
