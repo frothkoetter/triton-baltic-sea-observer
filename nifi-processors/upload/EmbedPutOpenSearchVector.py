@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.15"
+        version = "1.3.16"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -413,6 +413,10 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
             err = str(exc)[:2000]
             fail_attrs = dict(flowfile.getAttributes())
             fail_attrs["rag.error"] = err
+            from triton_opensearch_kerberos import MODULE_VERSION
+
+            fail_attrs["rag.jvm.helper"] = MODULE_VERSION
+            fail_attrs["rag.embedput.version"] = self.ProcessorDetails.version
             if "embeddings HTTP 401" in err:
                 fail_attrs.update(
                     self._azure_key_diagnostics(api_type, azure_key)

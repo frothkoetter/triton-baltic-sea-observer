@@ -89,7 +89,7 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 
 **`rag.error` `'JavaPackage' object is not callable`** (Azure JVM HTTPS / Insecure TLS on CDF):
 
-Py4J on CDF NiFi may not treat `java.io.File`, `java.net.URL`, or Python `HostnameVerifier` wrappers as constructors. Deploy **`triton_opensearch_kerberos.py`** from **EmbedPut 1.3.15+** (Apache `NoopHostnameVerifier` / `TrustAllStrategy`, `Class.forName` URL/File fallbacks).
+Py4J on CDF NiFi may not treat `java.io.File`, `java.net.URL`, or Apache `SSLContexts.custom()` as constructors (NiFi Python classpath). Deploy **`triton_opensearch_kerberos.py`** from **EmbedPut 1.3.16+** (`javax.net.ssl` trust-all fallback, `Class.forName` URL/File, `rag.jvm.helper` on failures). If the processor shows **1.3.16** but `rag.jvm.helper` is missing or older, the helper `.py` on the node was not redeployed.
 
 **`rag.error` `'bytes' object does not support item assignment`** or **`'str' object has no attribute 'getBytes'`** (Kerberos bulk or Azure JVM embed):
 
