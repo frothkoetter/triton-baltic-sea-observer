@@ -35,7 +35,7 @@ import sys
 import uuid
 from typing import Any
 
-from triton_embed_opensearch import document_from_record
+from triton_embed_opensearch import bulk_ndjson, document_from_record
 from triton_opensearch_kerberos import (
     MODULE_VERSION,
     normalize_opensearch_host,
