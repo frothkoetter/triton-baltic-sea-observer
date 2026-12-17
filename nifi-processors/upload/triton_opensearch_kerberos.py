@@ -250,11 +250,19 @@ def java_http_post_json(
     from triton_embed_opensearch import parse_embeddings_json_response
 
     if code >= 400:
+        from triton_embed_opensearch import azure_embeddings_401_hint
+
         hint = ""
         if code == 404:
             hint = (
                 " — check Azure OpenAI Endpoint (resource base only) and Deployment Name"
             )
+        if code == 401:
+            dep = ""
+            base = url_str.split("/openai/deployments/")[0] if url_str else ""
+            if "/openai/deployments/" in url_str:
+                dep = url_str.split("/openai/deployments/")[1].split("/")[0]
+            hint = azure_embeddings_401_hint(base=base, deployment=dep)
         raise RuntimeError(f"embeddings HTTP {code}: {text[:800]}{hint}")
     return parse_embeddings_json_response(text, http_code=code, url=url_str)
 

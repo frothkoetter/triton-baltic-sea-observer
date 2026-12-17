@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.12"
+        version = "1.3.13"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -278,11 +278,21 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
 
     def transform(self, context, flowfile):
         api_type = context.getProperty(self.EMBEDDING_API_TYPE).getValue()
-        azure_key = context.getProperty(self.AZURE_OPENAI_API_KEY).getValue() or ""
-        openai_key = context.getProperty(self.OPENAI_API_KEY).getValue() or ""
+        from triton_embed_opensearch import sanitize_azure_secret
+
+        azure_key = sanitize_azure_secret(
+            context.getProperty(self.AZURE_OPENAI_API_KEY).getValue() or ""
+        )
+        openai_key = sanitize_azure_secret(
+            context.getProperty(self.OPENAI_API_KEY).getValue() or ""
+        )
         model = context.getProperty(self.OPENAI_MODEL).getValue()
-        azure_ep = context.getProperty(self.AZURE_ENDPOINT).getValue() or ""
-        azure_dep = context.getProperty(self.AZURE_DEPLOYMENT).getValue() or ""
+        azure_ep = sanitize_azure_secret(
+            context.getProperty(self.AZURE_ENDPOINT).getValue() or ""
+        )
+        azure_dep = sanitize_azure_secret(
+            context.getProperty(self.AZURE_DEPLOYMENT).getValue() or ""
+        )
         azure_ver = context.getProperty(self.AZURE_API_VERSION).getValue() or "2024-02-01"
         dim = int(context.getProperty(self.VECTOR_DIMENSION).getValue() or "0")
         host = context.getProperty(self.HTTP_HOST).getValue()

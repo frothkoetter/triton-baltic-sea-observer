@@ -13,6 +13,21 @@ from triton_opensearch_kerberos import (
 )
 
 
+def sanitize_azure_secret(value: str) -> str:
+    """Strip whitespace/BOM/quotes from CDF parameter or copy-paste."""
+    return (value or "").strip().strip('"').strip("'").lstrip("\ufeff")
+
+
+def azure_embeddings_401_hint(*, base: str, deployment: str) -> str:
+    safe_base = (base or "").split("?")[0]
+    return (
+        f" — called {safe_base}/openai/deployments/{deployment or '?'}/embeddings "
+        "(header api-key). Key and Endpoint must be from the **same** Azure OpenAI "
+        "resource in Portal; NiFi param nato.rag.azure.openai.api.key "
+        "(not nato.rag.openai.api.key). After fixing CDF parameters, restart the flow deployment."
+    )
+
+
 def parse_opensearch_jsonl(body: bytes) -> list[dict[str, Any]]:
     """Parse PutOpenSearchVector / NatoRagChunkExtract opensearch_jsonl body."""
     text = body.decode("utf-8", errors="replace").strip()
@@ -181,6 +196,11 @@ def _http_post_json(
                 "(Azure Portal *deployment* id, e.g. cemea-hol-text-embedding-3-large, "
                 "not the model name text-embedding-3-large)"
             )
+        if e.code == 401:
+            hint = (
+                " — invalid api-key or Endpoint hostname for that key "
+                "(same resource in Azure Portal)"
+            )
         raise RuntimeError(f"embeddings HTTP {e.code}: {detail[:800]}{hint}") from e
 
 
@@ -212,8 +232,16 @@ def _embed_azure_http(
     insecure_tls: bool = False,
     jvm: Any = None,
 ) -> list[list[float]]:
+    azure_api_key = sanitize_azure_secret(azure_api_key)
+    azure_endpoint = sanitize_azure_secret(azure_endpoint)
+    azure_deployment = sanitize_azure_secret(azure_deployment)
     if not azure_api_key:
         raise ValueError("Azure OpenAI API Key required")
+    if "CHANGEME" in azure_api_key.upper():
+        raise ValueError(
+            "Azure API key still placeholder — set CDF parameter "
+            "nato.rag.azure.openai.api.key (sensitive)"
+        )
     base, deployment, api_ver = normalize_azure_openai_config(
         azure_endpoint,
         azure_deployment,
