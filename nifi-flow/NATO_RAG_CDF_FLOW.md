@@ -32,7 +32,8 @@ ListS3 / FetchS3Object
 | Processor | Rolle |
 |-----------|--------|
 | **PartitionPdf** | PDF in partitionierte Text-Blöcke (Bilder ignoriert, wie ReadyFlow) |
-| **ChunkData** / **ChunkDocument** | Chunk-Größe; Ausgabe json-lines `{ "text", "metadata" }` (ChunkDocument direkt kompatibel) |
+| **ChunkData** (nach **PartitionPdf**) | Chunk-Größe; Partition-JSON → json-lines für PutOpenSearchVector (ReadyFlow; ggf. SplitJson+Jolt) |
+| **ParseDocument** → **ChunkDocument** | Alternative PDF-Pfad: ParseDocument (PDF) erzeugt JSONL; **nicht** PartitionPdf → ChunkDocument |
 | **PutOpenSearchVector** | OpenAI- oder HuggingFace-Embedding + Schreiben nach OpenSearch (`HTTP Host`, `Text Field Name`, `Vector Field Name`) |
 
 Parameter aus ReadyFlow übernehmen: `OpenSearch Host URL`, `OpenSearch Index`, `OpenSearch Document Text Field` (= `text`), `OpenSearch Document Vector Field` (= `vector_embedding`), Workload-User / CDPEnvironment.

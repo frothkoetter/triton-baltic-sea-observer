@@ -46,6 +46,24 @@ class TestSsl(unittest.TestCase):
         ctx = ssl_context_for_opensearch(ca_certificate_path="", insecure_tls=True)
         self.assertEqual(ctx.verify_mode, ssl.CERT_NONE)
 
+    def test_python_bytes_to_java_uses_iso8859_not_index_assign(self) -> None:
+        from unittest.mock import MagicMock
+
+        from upload.triton_opensearch_kerberos import _python_bytes_to_java_byte_array
+
+        jvm = MagicMock()
+        charset = MagicMock()
+        jvm.java.nio.charset.StandardCharsets.ISO_8859_1 = charset
+        java_arr = object()
+        jvm.java.lang.String.return_value.getBytes.return_value = java_arr
+        data = b"\x00\xffhello"
+
+        out = _python_bytes_to_java_byte_array(jvm, data)
+        self.assertIs(out, java_arr)
+        jvm.java.lang.String.assert_called_once_with(data.decode("latin-1"))
+        jvm.java.lang.String.return_value.getBytes.assert_called_once_with(charset)
+        jvm.java.lang.reflect.Array.newInstance.assert_not_called()
+
     def test_is_https_url_connection_uses_class_forname(self) -> None:
         from unittest.mock import MagicMock
 

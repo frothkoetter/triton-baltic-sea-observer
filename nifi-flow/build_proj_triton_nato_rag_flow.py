@@ -25,7 +25,8 @@ PUT_CDP = "org.apache.nifi.processors.hadoop.PutCDPObjectStore"
 # (not python-extensions 1.1.0 — that ghosts PartitionPdf/EmbedData/PutOpenSearchVector).
 PY_EXT = {"group": "org.apache.nifi", "artifact": "python-extensions", "version": CDF_NAR_VERSION}
 # CDF 2.11 often ships ChunkDocument, not ChunkData (override: CDF_RAG_CHUNK_PROCESSOR=ChunkData).
-CHUNK_PROCESSOR = __import__("os").environ.get("CDF_RAG_CHUNK_PROCESSOR", "ChunkDocument")
+# ChunkDocument expects JSONL from ParseDocument; PartitionPdf output needs ChunkData (+ Jolt).
+CHUNK_PROCESSOR = __import__("os").environ.get("CDF_RAG_CHUNK_PROCESSOR", "ChunkData")
 # ReadyFlow pattern (default): OpenAI embeddings inside PutOpenSearchVector — no EmbedData.
 # Legacy local/HuggingFace: CDF_RAG_EMBEDDING_MODE=embed_data (PutOpenSearchVector Embedding Model = Hugging Face).
 CDF_RAG_EMBEDDING_MODE = __import__("os").environ.get("CDF_RAG_EMBEDDING_MODE", "openai_put_opensearch")
@@ -330,7 +331,8 @@ def build_flow_contents() -> dict:
                 "rag.source_id": "${source_id}",
                 "rag.fetch.url": "${fetch.url}",
                 "rag.tier": "${tier}",
-                "filename": "${source_id}.pdf",
+                "rag.s3_safe_id": "${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}",
+                "filename": "${rag.s3_safe_id}.pdf",
             },
         )
     )
@@ -383,7 +385,7 @@ def build_flow_contents() -> dict:
             properties={
                 "cdp-storage-location": "#{nato.rag.raw.s3.prefix}",
                 "writing-strategy": "simpleWrite",
-                "Directory": "${rag.source_id}",
+                "Directory": "${rag.s3_safe_id}",
                 "Conflict Resolution Strategy": "replace",
             },
             comments="Optional provenance archive; terminate after put",

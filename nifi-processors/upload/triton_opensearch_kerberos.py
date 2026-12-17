@@ -82,10 +82,22 @@ def _java_byte_array_to_bytes(java_bytes) -> bytes:
 
 
 def _python_bytes_to_java_byte_array(jvm, data: bytes):
-    arr = jvm.java.lang.reflect.Array.newInstance(jvm.java.lang.Byte.TYPE, len(data))
-    for i, b in enumerate(data):
-        arr[i] = b - 256 if b >= 128 else b
-    return arr
+    """Build jbyte[] from Python bytes.
+
+    Do not index-assign into Array.newInstance results: on CDF NiFi / Py4J the
+    Java byte[] may appear as immutable Python ``bytes`` (rag.error: item assignment).
+    """
+    if not data:
+        return jvm.java.lang.reflect.Array.newInstance(jvm.java.lang.Byte.TYPE, 0)
+    charset = jvm.java.nio.charset.StandardCharsets.ISO_8859_1
+    return jvm.java.lang.String(data.decode("latin-1")).getBytes(charset)
+
+
+def _write_python_bytes_to_output_stream(out, jvm, data: bytes) -> None:
+    """POST body to java.net.HttpURLConnection output stream."""
+    if not data:
+        return
+    out.write(_python_bytes_to_java_byte_array(jvm, data))
 
 
 def _read_java_stream(jvm, stream) -> bytes:
@@ -195,7 +207,7 @@ def _java_http_post(
         conn.setRequestProperty(key, value)
     out = conn.getOutputStream()
     if isinstance(body_bytes, (bytes, bytearray)):
-        out.write(_python_bytes_to_java_byte_array(jvm, bytes(body_bytes)))
+        _write_python_bytes_to_output_stream(out, jvm, bytes(body_bytes))
     else:
         out.write(body_bytes)
     out.flush()

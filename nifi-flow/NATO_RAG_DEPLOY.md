@@ -1,6 +1,6 @@
 # Deploy — NiFi `NatoDoctrineRAG` → Cloudera Semantic Search
 
-CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). **Default (ReadyFlow):** **PartitionPdf → ChunkDocument** (oder ChunkData + Jolt) **→ PutOpenSearchVector** mit **Embedding Model = OpenAI Model** — kein separater **EmbedData**-Schritt. Siehe [`NATO_RAG_CDF_FLOW.md`](./NATO_RAG_CDF_FLOW.md).
+CDF **NiFi 2** RAG-Pipeline für TTYD (NATO/STANAG). **Default (ReadyFlow):** **PartitionPdf → ChunkData** (+ Jolt/SplitJson) **→ PutOpenSearchVector** mit **Embedding Model = OpenAI Model** — nicht **PartitionPdf → ChunkDocument** (JSONL nur nach **ParseDocument**). Kein separater **EmbedData**-Schritt. Siehe [`NATO_RAG_CDF_FLOW.md`](./NATO_RAG_CDF_FLOW.md).
 
 **Processor-Bundle:** Cloudera-Python-Prozessoren müssen `org.apache.nifi` · `python-extensions` · **`2.11.0.4.13.0.2-1`** (wie Ihr Deployment) tragen — **nicht** `1.1.0` (Ghost „Missing Processor“).
 
@@ -31,6 +31,31 @@ aws s3 cp cdw-analyse/ontology/rag/sources.manifest.json \
 ```
 
 Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow-Muster [S3 → OpenSearch](https://docs.cloudera.com/dataflow/cloud/readyflow-overview-s3-opensearch/topics/cdf-readyflow-s3-opensearch.html).
+
+**S3-sichere Dateinamen:** Manifest-`source_id` kann Sonderzeichen enthalten (z. B. `SIPRI:CESM-not-nato-lake-2025`). **PutCDPObjectStore** hat **keine** Property „Filename“ — der Objektname kommt **nur** aus dem FlowFile-Attribut **`filename`** ([Cloudera-Doku](https://docs.cloudera.com/cfm/4.13.0/nifi-components-cfm/components/com.cloudera/nifi-cdf-objectstore-nar/2.11.0.4.13.0.0-948/org.apache.nifi.processors.hadoop.PutCDPObjectStore/)).
+
+TRITON-Export (**SetRagAttributes**): `rag.s3_safe_id` = `${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}`, `filename` = `${rag.s3_safe_id}.pdf`, **ArchiveRawPdf** **Directory** = `${rag.s3_safe_id}`. `rag.source_id` bleibt für OpenSearch unverändert.
+
+**Wenn UpdateAttribute `filename` im Flow Designer nicht setzen lässt** (ReadyFlow/reserviertes Attribut, Parameter-Kollision):
+
+| Option | Aktion |
+|--------|--------|
+| **A — PutCDP Directory (EL)** | Nur auf **PutCDPObjectStore**: **Directory** = `${source_id:replaceAll('[^a-zA-Z0-9._-]+', '-')}`. Zusätzlich **ExecuteScript** (oder zweites UpdateAttribute per **Advanced → Rules**) setzt `filename` auf `${rag.s3_safe_id}.pdf`, falls die UI die Property `filename` dort erlaubt. |
+| **B — Konstantes Leaf** | **Directory** (Put oder UpdateAttribute) = sanitized `source_id`; **`filename`** = Literal **`source.pdf`** (ein Objekt pro Unterordner). Funktioniert, wenn die UI wenigstens ein **konstantes** `filename` erlaubt. |
+| **C — ExecuteScript** | Vor PutCDP: `source_id` lesen, `safe = re.sub(r'[^a-zA-Z0-9._-]+', '-', sid)`, `session.putAttribute(ff, 'filename', safe + '.pdf')`. |
+| **D — Manifest** | `source_id` ohne `:` pflegen (z. B. `SIPRI-CESM-not-nato-lake-2025`); `fetch.s3_object_key` für manuell gestagte PDFs unverändert. |
+
+UpdateAttribute: Property **`filename`** per **+ / Add property** (dynamisch) anlegen, nicht als Parameter `#{…}` binden. **Delete Attributes Expression** darf `filename` nicht löschen.
+
+### ChunkDocument `JSONDecodeError` (z. B. `CEPA:….pdf`)
+
+**Symptom:** `ChunkDocument.load_docs` → `json.loads` → `Expecting value: line 1 column 2` — Inhalt ist **kein JSON Lines** (oft rohes **PDF** `%PDF…` oder **HTML** 403/429 von InvokeHTTP).
+
+| Ursache | Fix |
+|--------|-----|
+| **PartitionPdf → ChunkDocument** | Falsch. **PartitionPdf** liefert Unstructured-JSON; **ChunkDocument** erwartet JSONL von **ParseDocument**. **PartitionPdf → ChunkData** (+ SplitJson/Jolt wie ReadyFlow) **oder** **ParseDocument (PDF) → ChunkDocument** (ohne PartitionPdf). |
+| PartitionPdf umgangen | **Fetch/InvokeHTTP → PartitionPdf `success` → Chunk\***. |
+| Kein echtes PDF | Vor PartitionPdf FlowFile prüfen: HTML/JSON-Fehlerseite → stagen (`fetch.s3_object_key`) oder Retry. |
 
 ## 3. Flow import (empfohlen)
 
