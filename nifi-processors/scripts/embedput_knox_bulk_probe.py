@@ -19,12 +19,11 @@ import json
 import os
 import sys
 
-from triton_embed_opensearch import bulk_ndjson, document_from_record
+from triton_embed_opensearch import document_from_record
 from triton_opensearch_kerberos import (
     MODULE_VERSION,
     normalize_opensearch_host,
-    opensearch_bulk,
-    opensearch_bulk_url,
+    opensearch_ingest_documents,
 )
 
 
@@ -51,13 +50,10 @@ def main() -> int:
         vector_field="vector_embedding",
         ranger_role=None,
     )
-    bulk = bulk_ndjson(index, [doc])
-    url = opensearch_bulk_url(host)
-    print(f"helper={MODULE_VERSION} url={url} bytes={len(bulk)}")
-
-    status, payload = opensearch_bulk(
+    status, payload, url, nbytes = opensearch_ingest_documents(
         host,
-        bulk,
+        index,
+        [doc],
         username=user,
         password=password,
         ca_certificate_path=ca,
@@ -65,6 +61,7 @@ def main() -> int:
         jvm=None,
         kerberos_user=None,
     )
+    print(f"helper={MODULE_VERSION} url={url} bytes={nbytes}")
     print(f"HTTP {status}")
     print(json.dumps(payload, ensure_ascii=False)[:3000])
     return 0 if status < 400 and payload.get("errors") is not True else 1

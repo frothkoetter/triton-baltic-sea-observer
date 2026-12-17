@@ -4,13 +4,15 @@ from __future__ import annotations
 import json
 import ssl
 import urllib.error
+import urllib.parse
 import urllib.request
+import uuid
 from typing import Any
 
 from triton_tls_ca import _usable_pem, resolve_ca_certificate_path
 
 # Bump when changing JVM HTTPS helpers (redeploy with EmbedPut .py bundle).
-MODULE_VERSION = "1.3.18"
+MODULE_VERSION = "1.3.19"
 
 
 def ssl_context_for_opensearch(
@@ -62,6 +64,116 @@ def opensearch_bulk_url(host: str) -> str:
     return f"{base}/_bulk?refresh=wait_for"
 
 
+def _opensearch_request_headers(
+    host: str,
+    *,
+    username: str,
+    password: str,
+    content_type: str,
+) -> dict[str, str]:
+    headers = {
+        "Content-Type": content_type,
+        "User-Agent": f"triton-embedput/{MODULE_VERSION}",
+    }
+    if is_knox_opensearch_host(host):
+        headers["Connection"] = "close"
+    if username:
+        import base64
+
+        token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
+        headers["Authorization"] = f"Basic {token}"
+    return headers
+
+
+def opensearch_http_json(
+    method: str,
+    url: str,
+    host: str,
+    body: dict[str, Any] | None,
+    *,
+    username: str,
+    password: str,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+) -> tuple[int, dict[str, Any]]:
+    host = normalize_opensearch_host(host)
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = _opensearch_request_headers(
+        host,
+        username=username,
+        password=password,
+        content_type="application/json",
+    )
+    ctx = ssl_context_for_opensearch(
+        ca_certificate_path=ca_certificate_path,
+        insecure_tls=insecure_tls,
+    )
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, context=ctx, timeout=300) as resp:
+            raw = resp.read().decode("utf-8")
+            if not raw.strip():
+                return resp.status, {"result": "ok"}
+            return resp.status, json.loads(raw)
+    except urllib.error.HTTPError as e:
+        body_raw = e.read().decode("utf-8", errors="replace")
+        try:
+            payload = json.loads(body_raw)
+        except json.JSONDecodeError:
+            payload = {"error": body_raw[:2000]}
+        return e.code, payload
+
+
+def opensearch_index_documents_basic(
+    host: str,
+    index: str,
+    docs: list[dict[str, Any]],
+    *,
+    username: str,
+    password: str,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+) -> tuple[int, dict[str, Any]]:
+    """Index docs via PUT _doc (Knox _bulk often 500 on ~20KB k-NN JSON)."""
+    base = normalize_opensearch_host(host)
+    items: list[dict[str, Any]] = []
+    worst = 200
+    for raw in docs:
+        doc = dict(raw)
+        doc_id = doc.pop("_id", None) or doc.get("chunk_id")
+        if not doc_id:
+            doc_id = str(uuid.uuid4())
+        doc_id_s = urllib.parse.quote(str(doc_id), safe="")
+        url = f"{base}/{index}/_doc/{doc_id_s}?refresh=true"
+        status, payload = opensearch_http_json(
+            "PUT",
+            url,
+            base,
+            doc,
+            username=username,
+            password=password,
+            ca_certificate_path=ca_certificate_path,
+            insecure_tls=insecure_tls,
+        )
+        worst = max(worst, status)
+        items.append(
+            {
+                "index": {
+                    "_id": str(doc_id),
+                    "status": status,
+                    **(
+                        {"error": payload}
+                        if status >= 400
+                        else {"result": payload.get("result", "created")}
+                    ),
+                }
+            }
+        )
+        if status >= 400:
+            return status, {"errors": True, "items": items, "detail": payload}
+    return worst, {"errors": False, "items": items}
+
+
 def opensearch_bulk_basic(
     host: str,
     bulk_body: bytes,
@@ -73,17 +185,12 @@ def opensearch_bulk_basic(
 ) -> tuple[int, dict[str, Any]]:
     host = normalize_opensearch_host(host)
     url = opensearch_bulk_url(host)
-    headers = {
-        "Content-Type": "application/x-ndjson",
-        "User-Agent": f"triton-embedput/{MODULE_VERSION}",
-    }
-    if is_knox_opensearch_host(host):
-        headers["Connection"] = "close"
-    if username:
-        import base64
-
-        token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
-        headers["Authorization"] = f"Basic {token}"
+    headers = _opensearch_request_headers(
+        host,
+        username=username,
+        password=password,
+        content_type="application/x-ndjson",
+    )
     ctx = ssl_context_for_opensearch(
         ca_certificate_path=ca_certificate_path,
         insecure_tls=insecure_tls,
@@ -568,3 +675,67 @@ def opensearch_bulk(
         ca_certificate_path=ca,
         insecure_tls=insecure_tls,
     )
+
+
+def _docs_to_bulk_ndjson(index: str, docs: list[dict[str, Any]]) -> bytes:
+    lines: list[str] = []
+    for doc in docs:
+        row = dict(doc)
+        doc_id = row.pop("_id", None)
+        action: dict[str, Any] = {"index": {"_index": index}}
+        if doc_id:
+            action["index"]["_id"] = doc_id
+        lines.append(json.dumps(action))
+        lines.append(json.dumps(row))
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def opensearch_ingest_documents(
+    host: str,
+    index: str,
+    docs: list[dict[str, Any]],
+    *,
+    username: str,
+    password: str,
+    ca_certificate_path: str,
+    insecure_tls: bool,
+    jvm=None,
+    kerberos_user=None,
+) -> tuple[int, dict[str, Any], str, int]:
+    """Bulk on :9200 / Kerberos; Knox Basic uses sequential PUT _doc (bulk POST broken)."""
+    host_norm = normalize_opensearch_host(host)
+    ca = resolve_ca_certificate_path(ca_certificate_path, jvm=jvm)
+    if kerberos_user is not None and not is_knox_opensearch_host(host_norm):
+        bulk = _docs_to_bulk_ndjson(index, docs)
+        code, payload = opensearch_bulk_kerberos(
+            jvm,
+            kerberos_user,
+            host_norm,
+            bulk,
+            ca_certificate_path=ca,
+            insecure_tls=insecure_tls,
+        )
+        return code, payload, opensearch_bulk_url(host_norm), len(bulk)
+    if is_knox_opensearch_host(host_norm):
+        total_bytes = sum(len(json.dumps(d).encode("utf-8")) for d in docs)
+        url = f"{host_norm}/{index}/_doc/{{id}}?refresh=true"
+        code, payload = opensearch_index_documents_basic(
+            host_norm,
+            index,
+            docs,
+            username=username,
+            password=password,
+            ca_certificate_path=ca,
+            insecure_tls=insecure_tls,
+        )
+        return code, payload, url, total_bytes
+    bulk = _docs_to_bulk_ndjson(index, docs)
+    code, payload = opensearch_bulk_basic(
+        host_norm,
+        bulk,
+        username=username,
+        password=password,
+        ca_certificate_path=ca,
+        insecure_tls=insecure_tls,
+    )
+    return code, payload, opensearch_bulk_url(host_norm), len(bulk)
