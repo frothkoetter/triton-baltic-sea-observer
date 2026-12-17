@@ -66,6 +66,16 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
 
 Kurztest: Storage Location = voller Verzeichnis-Prefix inkl. `/data/…/manifest/`, Filename nur `sources.manifest.json`, kein `${path}/${filename}`.
 
+**Symptom bleibt `…/user/<user>/sources.manifest.json` trotz korrektem Storage + Literal-Filename:** Zur Laufzeit gilt fast immer noch **`filename` = `${path}/${filename}`** (ReadyFlow-Default), und **Storage Location** ist nur Datalake/Bucket (`s3a://goes-se-sandbox/`), nicht Ihr `…/data/…/manifest/`-Prefix. Die UI-Anzeige kann stimmen, der **persistierte** Processor-State oder das **laufende Deployment** oft nicht.
+
+| Schritt | Aktion |
+|--------|--------|
+| 1 | Fetch **stoppen** → Configure → **Filename** explizit auf `sources.manifest.json` setzen → **Apply** → erneut starten (CDF: Flow-Version / Deployment synchronisieren, nicht nur Flow Designer Draft). |
+| 2 | `failure`-Queue: Attribute **`path`** / **`filename`** prüfen — bei Default-EL: `path=user/frothkoetter`, `filename=sources.manifest.json`. |
+| 3 | **Workaround** (upstream **UpdateAttribute** vor Fetch): `path` = `data/user/frothkoetter/rag/manifest`, `filename` = `sources.manifest.json`; Fetch **Storage Location** = `s3a://goes-se-sandbox`, **Filename** = `${path}/${filename}` (ListCDP-Muster). |
+| 4 | Alternativ **ListCDPObjectStore** auf `…/manifest/` → Fetch mit Default-EL (Cloudera RAZ-Ingest). |
+| 5 | Processor-JSON exportieren: `cdp-storage-location` und `filename` für id `fd3ebc79-…` müssen exakt so stehen wie in der UI. |
+
 ## 3. Flow import (empfohlen)
 
 1. CDF **Catalog → Import Flow Definition** (nicht Flow-Designer-Draft, nicht `flow-spec.json`):
