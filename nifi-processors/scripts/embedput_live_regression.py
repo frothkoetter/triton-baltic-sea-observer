@@ -48,19 +48,47 @@ def _fail(msg: str) -> None:
     raise RuntimeError(msg)
 
 
+def _kinit_with_password(principal: str, password: str, extra_args: list[str]) -> str:
+    proc = subprocess.run(
+        ["kinit", *extra_args, principal],
+        input=(password + "\n").encode("utf-8"),
+        capture_output=True,
+        check=False,
+    )
+    err = (proc.stderr or proc.stdout or b"").decode("utf-8", errors="replace")
+    if proc.returncode == 0:
+        return ""
+    return err[:500]
+
+
 def ensure_kerberos_ticket() -> None:
     principal = os.environ.get("KRB5_PRINCIPAL", "").strip()
     password = os.environ.get("KRB5_PASSWORD", "")
     if principal and password:
-        proc = subprocess.run(
-            ["kinit", principal],
-            input=password.encode("utf-8"),
-            capture_output=True,
-            check=False,
+        attempts: list[list[str]] = []
+        if os.environ.get("KINIT_ENTERPRISE", "").strip().lower() in {"1", "true", "yes"}:
+            attempts.append(["-E"])
+        elif "/" in principal.split("@", 1)[0]:
+            attempts.extend([["-E"], []])
+        else:
+            attempts.append([])
+        alt = os.environ.get("KRB5_PRINCIPAL_ALT", "").strip()
+        principals = [principal]
+        if alt and alt not in principals:
+            principals.append(alt)
+        errors: list[str] = []
+        for princ in principals:
+            for extra in attempts:
+                err = _kinit_with_password(princ, password, extra)
+                if not err:
+                    return
+                flag = " ".join(extra) if extra else "(default)"
+                errors.append(f"{princ!r} {flag}: {err}")
+        _fail(
+            "kinit failed — verify CDP Workload User Password in CDF (not NiFi UI guess). "
+            "Try manual: kinit -E '<CDP Workload User>'. Details: "
+            + " | ".join(errors[:3])
         )
-        if proc.returncode != 0:
-            err = (proc.stderr or proc.stdout or b"").decode("utf-8", errors="replace")
-            _fail(f"kinit failed for {principal!r}: {err[:500]}")
         return
     proc = subprocess.run(["klist", "-s"], capture_output=True, check=False)
     if proc.returncode != 0:
