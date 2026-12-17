@@ -71,7 +71,7 @@ Fehler *„must contain a versioned process group“* kommt auch von **falscher 
 **Fallback (garantiert CDF-konform):** Flow in **NiFi / Flow Management** anlegen → PG **Version → Start version control** (NiFi Registry) → **Download flow definition** → diese Datei importieren ([CDF-Doku](https://docs.cloudera.com/dataflow/cloud/develop-flow-definitions/topics/cdf-download-flow-definition.html)).
 2. Beim **Deployment** beide Parameter-Gruppen anhängen: [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) **und** [`triton-parameter-groups.json`](./triton-parameter-groups.json) (`cdp_workload_user`, `CDPEnvironment`, …). Der Import-JSON enthält nur **`nato_rag`** (CDF-kompatibles Format).
 3. [`nato-rag-parameter-groups.json`](./nato-rag-parameter-groups.json) Werte setzen (S3-Prefixe, OpenSearch-Host, **OpenAI API Key**, Secrets). **Sensitivity** muss zu NiFi-Properties passen:
-   - **Sensitive:** `nato.rag.opensearch.password`, `nato.rag.openai.api.key`, ggf. `nato.rag.embedding.huggingface.api.key`
+   - **Sensitive:** `nato.rag.azure.openai.api.key`, `nato.rag.opensearch.password`, `nato.rag.openai.api.key`, ggf. `nato.rag.embedding.huggingface.api.key`
    - **Nicht sensitive:** S3-Prefixe, OpenSearch-Host/Index, `nato.rag.openai.model`, Username, Text/Vector-Feldnamen, Cron  
 4. Python: hochgeladenes **`NatoRagChunkExtract.py`** + CDF AI (`PartitionPdf`, `ChunkDocument`, `PutOpenSearchVector`) — `python-extensions` · **`2.11.0.4.13.0.2-1`** (wie ReadyFlow *S3 to OpenSearch*).
 5. Flow **`proj_triton_nato_rag`**: Prozessoren **einmalig aktivieren**, `TriggerIngest` starten oder CRON `#{nato.rag.ingest.cron}`.
