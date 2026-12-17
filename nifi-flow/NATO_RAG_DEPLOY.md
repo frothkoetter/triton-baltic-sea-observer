@@ -40,17 +40,23 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
 
 **Erwartet:** `s3a://goes-se-sandbox/data/user/frothkoetter/rag/manifest/sources.manifest.json` (= aufgelöster **Storage Location** + **Filename**).
 
-**Ursache (typisch):** `#{nato.rag.manifest.s3.prefix}` wird zur Laufzeit **nicht** angewendet. `FetchCDPObjectStore` fällt dann auf das ReadyFlow-/CDP-Muster `s3a://<bucket>/user/#{CDP Workload User}/` zurück (`frothkoetter` aus Parameter-Gruppe `proj_triton`).
+**Wenn die Parameter-Vorschau stimmt** (z. B. `#{nato.rag.manifest.s3.prefix}` → `s3a://…/data/user/…/rag/manifest/`), der Bulletin-Pfad aber `s3a://<bucket>/user/<user>/sources.manifest.json` bleibt, baut der Prozessor den Objekt-Key **anders** als die UI-Vorschau:
+
+| Mechanismus | Details |
+|-------------|---------|
+| **Filename-Default** | [FetchCDPObjectStore](https://docs.cloudera.com/cfm/4.13.0/nifi-components-cfm/components/com.cloudera/nifi-cdf-objectstore-nar/2.11.0.4.13.0.0-948/org.apache.nifi.processors.hadoop.FetchCDPObjectStore/) Default **`${path}/${filename}`** (FlowFile-Attribute). ReadyFlow/Trigger setzt oft `path=user/frothkoetter` **ohne** `data/…/rag/manifest/`. |
+| **Pfad-Bildung** | Effektiv `s3a://goes-se-sandbox` + `user/frothkoetter/sources.manifest.json` — passt exakt zum Fehler, auch wenn **Storage Location** im Parameter-Tooltip korrekt aussieht. |
+| **Storage Location** | API `cdp-storage-location`; EL nur **JVM/Env** — für Manifest-Fetch reicht ein aufgelöster Parameter; wichtig ist die **Kombination** mit **Filename**. |
 
 | Prüfung | Aktion |
 |--------|--------|
-| Parameter-Kontext | Deployment **und** die PG des Manifest-Fetch hängen an **Parameter Context** mit Gruppe **`nato_rag`**; dort ist `nato.rag.manifest.s3.prefix` = `s3a://goes-se-sandbox/data/user/frothkoetter/rag/manifest/` |
-| Property-Name | Intern **`cdp-storage-location`** (UI: **Storage Location**), Wert `#{nato.rag.manifest.s3.prefix}` — nicht nur Bucket `s3a://goes-se-sandbox` |
-| ReadyFlow-TP-Flow | Manifest-**FetchCDP** nutzt ggf. noch **Source Bucket Path** (nur `/user/…`); auf `#{nato.rag.manifest.s3.prefix}` umstellen oder ReadyFlow-Pfad auf `data/user/…/rag/manifest/` setzen |
-| EL-Syntax | Parameter **`#{name}`**, nicht `${name}` |
-| Smoke | Objekt existiert: `…/manifest/sources.manifest.json`; gleiches Muster für `nato.rag.raw.s3.prefix` → `…/rag/raw/` |
+| **Filename** | Für Manifest-Fetch **Literal** `sources.manifest.json` — **nicht** `${path}/${filename}`. TRITON-Export: [`FetchManifest`](./build_proj_triton_nato_rag_flow.py). |
+| **Failure FlowFile** | Provenance / Queue: Attribute `path`, `filename`, `objectstore.failure.reason` — bei Default-EL steht `path=user/frothkoetter`. |
+| Parameter-Kontext | Gruppe **`nato_rag`**, `nato.rag.manifest.s3.prefix` mit **`/data/user/…/rag/manifest/`** und trailing `/` |
+| Workaround | **Storage Location** `s3a://goes-se-sandbox`, **Filename** `data/user/frothkoetter/rag/manifest/sources.manifest.json` (ein Key, kein `${path}`) |
+| Smoke | Objekt unter `…/manifest/sources.manifest.json`; `nato.rag.raw.s3.prefix` analog `…/rag/raw/` |
 
-Kurztest: **Storage Location** temporär als Literal (ohne EL) auf den vollen Prefix setzen — verschwindet der Fehler, fehlte die Parameter-Auflösung, nicht der S3-Inhalt.
+Kurztest: Nur **Filename** auf Literal `sources.manifest.json` stellen und erneut triggern — wenn der Pfad dann `/data/…/manifest/` enthält, war der Default-EL die Ursache, nicht der Parameter.
 
 ## 3. Flow import (empfohlen)
 
