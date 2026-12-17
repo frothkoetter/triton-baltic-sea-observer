@@ -1,8 +1,12 @@
 """Resolve NiFi KerberosUserService from ProcessContext (CDF Python CS picker workaround)."""
 from __future__ import annotations
 
+import os
 import re
+import tempfile
 from typing import Any, Iterator
+
+EMBEDPUT_JAAS_APP_NAME = "EmbedPutKrbPassword"
 
 
 KERBEROS_USER_SERVICE_FQN = "org.apache.nifi.kerberos.KerberosUserService"
@@ -277,14 +281,80 @@ def _login_kerberos_nifi_password_user(jvm: Any, principal: str, password: str) 
     return krb_user
 
 
-_JAAS_APP_NAMES = (
-    "Client",
-    "hadoop-keytab-kerberos",
-    "com.sun.security.jgss.krb5.initiate",
-    "KafkaClient",
-    "NiFi",
-    "ZkClient",
-)
+def _krb5_login_module_name(jvm: Any) -> str:
+    vendor = str(jvm.java.lang.System.getProperty("java.vendor") or "")
+    if "IBM" in vendor:
+        return "com.ibm.security.auth.module.Krb5LoginModule"
+    return "com.sun.security.auth.module.Krb5LoginModule"
+
+
+def _write_embedput_jaas_conf(principal: str, app_name: str, module: str) -> str:
+    princ_esc = principal.replace("\\", "\\\\").replace('"', '\\"')
+    content = (
+        f"{app_name} {{\n"
+        f"  {module} required\n"
+        f"  useTicketCache=false\n"
+        f"  useKeyTab=false\n"
+        f"  storeKey=true\n"
+        f"  doNotPrompt=false\n"
+        f"  refreshKrb5Config=true\n"
+        f'  principal="{princ_esc}";\n'
+        f"}};\n"
+    )
+    fd, path = tempfile.mkstemp(prefix="triton-embedput-jaas-", suffix=".conf")
+    try:
+        os.write(fd, content.encode("utf-8"))
+    finally:
+        os.close(fd)
+    return path
+
+
+def _refresh_system_jaas_configuration(jvm: Any) -> None:
+    try:
+        cfg = jvm.javax.security.auth.login.Configuration.getConfiguration()
+        if cfg is not None:
+            cfg.refresh()
+    except Exception:
+        pass
+
+
+def _login_kerberos_jaas_with_temp_conf(
+    jvm: Any,
+    principal: str,
+    handler: Any,
+) -> JaasKerberosDoAs:
+    """
+    CDF Python JVM often has no java.security.auth.login.config — write a one-off jaas.conf.
+    """
+    module = _krb5_login_module_name(jvm)
+    path = _write_embedput_jaas_conf(principal, EMBEDPUT_JAAS_APP_NAME, module)
+    system = jvm.java.lang.System
+    prev = system.getProperty("java.security.auth.login.config")
+    try:
+        system.setProperty("java.security.auth.login.config", path)
+        _refresh_system_jaas_configuration(jvm)
+        login_context = jvm.javax.security.auth.login.LoginContext(
+            EMBEDPUT_JAAS_APP_NAME,
+            handler,
+        )
+        login_context.login()
+        subject = login_context.getSubject()
+        if subject is None:
+            raise RuntimeError("JAAS login returned no Subject")
+        return JaasKerberosDoAs(jvm, login_context, subject)
+    finally:
+        if prev is not None:
+            system.setProperty("java.security.auth.login.config", prev)
+        else:
+            try:
+                system.clearProperty("java.security.auth.login.config")
+            except Exception:
+                pass
+        _refresh_system_jaas_configuration(jvm)
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
 
 
 def _nifi_jaas_configuration(jvm: Any, principal: str) -> Any:
@@ -301,48 +371,34 @@ def _nifi_jaas_configuration(jvm: Any, principal: str) -> Any:
 
 def login_kerberos_jaas_password(jvm: Any, principal: str, password: str) -> JaasKerberosDoAs:
     """
-    CDF Python: KerberosPasswordUser not on Py4J classpath — JAAS password login.
-    Py4J cannot proxy javax.security.auth.login.Configuration (abstract class); use JVM
-    ConfigurationUtil or cluster jaas.conf via LoginContext(name, CallbackHandler).
+    CDF Python: KerberosPasswordUser / ConfigurationUtil not on Py4J classpath — password
+    login via temp jaas.conf + CallbackHandler (no Python Configuration proxy).
     """
     handler = _JaasPasswordCallbackHandler(jvm, principal, password)
     errors: list[str] = []
-    config: Any = None
     try:
         config = _nifi_jaas_configuration(jvm, principal)
+        login_context = jvm.javax.security.auth.login.LoginContext(
+            EMBEDPUT_JAAS_APP_NAME,
+            None,
+            handler,
+            config,
+        )
+        login_context.login()
+        subject = login_context.getSubject()
+        if subject is not None:
+            return JaasKerberosDoAs(jvm, login_context, subject)
+        errors.append("ConfigurationUtil: login ok but no Subject")
     except Exception as exc:
-        errors.append(f"ConfigurationUtil: {exc}")
+        errors.append(f"ConfigurationUtil: {str(exc)[:300]}")
 
-    attempts: list[tuple[str, Any | None]] = []
-    if config is not None:
-        attempts.append(("NiFiEmbedPut", config))
-    for name in _JAAS_APP_NAMES:
-        attempts.append((name, None))
-
-    for app_name, jaas_config in attempts:
-        try:
-            if jaas_config is not None:
-                login_context = jvm.javax.security.auth.login.LoginContext(
-                    app_name,
-                    None,
-                    handler,
-                    jaas_config,
-                )
-            else:
-                login_context = jvm.javax.security.auth.login.LoginContext(
-                    app_name,
-                    handler,
-                )
-            login_context.login()
-            subject = login_context.getSubject()
-            if subject is not None:
-                return JaasKerberosDoAs(jvm, login_context, subject)
-            errors.append(f"{app_name}: login ok but no Subject")
-        except Exception as exc:
-            errors.append(f"{app_name}: {str(exc)[:300]}")
+    try:
+        return _login_kerberos_jaas_with_temp_conf(jvm, principal, handler)
+    except Exception as exc:
+        errors.append(f"jaas-file: {str(exc)[:400]}")
     raise RuntimeError(
-        "JAAS Kerberos login failed (principal/password or krb5.conf on NiFi node). "
-        + " | ".join(errors[:8])
+        "JAAS Kerberos login failed — check CDP Workload User/Password and krb5 on NiFi. "
+        + " | ".join(errors[:4])
     )
 
 
