@@ -134,6 +134,14 @@ where `doc.json` is the same body as the second NDJSON line in bulk (no `_id` fi
 3. **1.2.9** used short name `KerberosUserService` (still `identifiesControllerService: null` on some CDF builds).
 4. In the **same process group** as EmbedPut, open **Controller Services** (wrench). You need an **ENABLED** `KerberosPasswordUserService` with **Kerberos Principal** = `#{CDP Workload User}` and **Kerberos Password** set (ReadyFlow parameter / Vault) — **not** blank fields on a new unused service.
 5. **EmbedPut 1.3.21+ (CDF Python — dropdown cannot select CS, UUID in Override does nothing):** leave **Kerberos User Service** and **Kerberos Service Override** empty. Set **Kerberos Principal** = `#{CDP Workload User}` and **Kerberos Password** = `#{CDP Workload User Password}` (same credentials as the ENABLED `KerberosPasswordUserService` on FetchCDP). Stop/start the processor after deploy. **Kerberos on CDF Python:** deploy **1.3.26+** (`kinit -E` on NiFi pod + JAAS ticket cache; avoids Py4J `CallbackHandler` failures). **`Python Proxy` in `jaas-file`** on 1.3.25 → upgrade **1.3.26**. CDSW: `scripts/embedput_live_regression.py`.
+
+**Validate Kerberos before ingest (NiFi JVM classloader + login + 3072 `_bulk`):**
+
+1. Upload `EmbedPutKerberosLiveTest.py` + `triton_kerberos_live_matrix.py` with the EmbedPut bundle (same `upload/` sync).
+2. Add **EmbedPutKerberosLiveTest** in the **same process group**, mirror EmbedPut: **HTTP Host**, **Index Name**, **Kerberos Principal/Password**, **Certificate Path** / **Insecure TLS**.
+3. Wire **GenerateFlowFile** → **EmbedPutKerberosLiveTest** (single run). **Stop/Start** the processor (matrix runs in `onScheduled`).
+4. Success FlowFile JSON must show `"ok": true` with steps `classloader` (no `MISSING`), `login` (`ok: true`), `bulk_3072` (`http_status` &lt; 400). Attribute `rag.kerberos.matrix.ok` = `true`.
+5. CDSW / shell (host `kinit` only, no JVM): `PYTHONPATH=upload python3 scripts/embedput_kerberos_live_matrix.py` then `embedput_live_regression.py` if `host_kinit` passed — **does not** replace step 2–4 on NiFi.
 6. When the drop-down **does** work, prefer **Kerberos User Service** wired to the same `KerberosPasswordUserService` as FetchCDP.
 
 **Add Service dialog → “No data to display”** (CDF / NiFi 2 Flow Designer):

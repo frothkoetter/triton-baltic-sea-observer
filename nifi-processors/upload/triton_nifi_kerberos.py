@@ -3,9 +3,32 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from typing import Any, Iterator
+
+
+def sync_krb5_env_from_jvm(jvm: Any | None) -> None:
+    """Align subprocess kinit with NiFi JVM krb5 / ticket cache when possible."""
+    if jvm is None:
+        return
+    system = jvm.java.lang.System
+    krb5 = system.getProperty("java.security.krb5.conf")
+    if krb5 and str(krb5).strip():
+        os.environ["KRB5_CONFIG"] = str(krb5).strip()
+    for prop, env in (
+        ("java.security.krb5.kdc", "KRB5_KDC"),
+        ("java.security.krb5.realm", "KRB5_REALM"),
+    ):
+        val = system.getProperty(prop)
+        if val and str(val).strip():
+            os.environ[env] = str(val).strip()
+    cc = system.getProperty("KRB5CCNAME") or system.getProperty(
+        "sun.security.krb5.ccache"
+    )
+    if cc and str(cc).strip():
+        os.environ["KRB5CCNAME"] = str(cc).strip()
 
 EMBEDPUT_JAAS_APP_NAME = "EmbedPutKrbPassword"
 
@@ -289,15 +312,22 @@ def _krb5_login_module_name(jvm: Any) -> str:
     return "com.sun.security.auth.module.Krb5LoginModule"
 
 
-def _kinit_principal_password(principal: str, password: str) -> None:
+def _kinit_principal_password(
+    principal: str,
+    password: str,
+    jvm: Any | None = None,
+) -> None:
     """Same as CDSW: kinit -E for CDP workload principal (no Py4J CallbackHandler)."""
+    sync_krb5_env_from_jvm(jvm)
+    kinit_bin = shutil.which("kinit") or "/usr/bin/kinit"
     err_text = ""
-    for argv in (["kinit", "-E", principal], ["kinit", principal]):
+    for argv in ([kinit_bin, "-E", principal], [kinit_bin, principal]):
         proc = subprocess.run(
             argv,
             input=(password + "\n").encode("utf-8"),
             capture_output=True,
             check=False,
+            env=os.environ.copy(),
         )
         if proc.returncode == 0:
             return
@@ -410,7 +440,7 @@ def _login_kerberos_kinit_ticket_cache(
     principal: str,
     password: str,
 ) -> JaasKerberosDoAs:
-    _kinit_principal_password(principal, password)
+    _kinit_principal_password(principal, password, jvm=jvm)
     return _login_kerberos_jaas_with_temp_conf(
         jvm,
         principal,
