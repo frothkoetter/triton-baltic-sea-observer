@@ -53,10 +53,18 @@ Tier-A-PDFs: nach Fetch per NiFi unter `{#nato.rag.raw.s3.prefix}` — ReadyFlow
 | **Filename** | Für Manifest-Fetch **Literal** `sources.manifest.json` — **nicht** `${path}/${filename}`. TRITON-Export: [`FetchManifest`](./build_proj_triton_nato_rag_flow.py). |
 | **Failure FlowFile** | Provenance / Queue: Attribute `path`, `filename`, `objectstore.failure.reason` — bei Default-EL steht `path=user/frothkoetter`. |
 | Parameter-Kontext | Gruppe **`nato_rag`**, `nato.rag.manifest.s3.prefix` mit **`/data/user/…/rag/manifest/`** und trailing `/` |
-| Workaround | **Storage Location** `s3a://goes-se-sandbox`, **Filename** `data/user/frothkoetter/rag/manifest/sources.manifest.json` (ein Key, kein `${path}`) |
 | Smoke | Objekt unter `…/manifest/sources.manifest.json`; `nato.rag.raw.s3.prefix` analog `…/rag/raw/` |
 
-Kurztest: Nur **Filename** auf Literal `sources.manifest.json` stellen und erneut triggern — wenn der Pfad dann `/data/…/manifest/` enthält, war der Default-EL die Ursache, nicht der Parameter.
+**Bucket-Root + voller Key in Filename (falsch):** Storage Location `s3a://goes-se-sandbox/` und Filename `data/user/…/manifest/sources.manifest.json` führt bei FetchCDP oft zu  
+`s3a://…/user/<workload-user>/data/user/…/manifest/sources.manifest.json` — CDP hängt **`user/frothkoetter/`** vor relative Keys. **Nicht** den kompletten Pfad nur in Filename packen.
+
+**Richtig:**
+
+| Storage Location | Filename |
+|------------------|----------|
+| `s3a://goes-se-sandbox/data/user/frothkoetter/rag/manifest/` (oder `#{nato.rag.manifest.s3.prefix}`) | Literal **`sources.manifest.json`** |
+
+Kurztest: Storage Location = voller Verzeichnis-Prefix inkl. `/data/…/manifest/`, Filename nur `sources.manifest.json`, kein `${path}/${filename}`.
 
 ## 3. Flow import (empfohlen)
 
