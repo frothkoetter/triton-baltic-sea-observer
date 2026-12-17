@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.17"
+        version = "1.3.18"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -428,12 +428,23 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
 
         if result.get("errors") or int(result.get("http_status", 500)) >= 400:
             err = json.dumps(result.get("opensearch", {}), ensure_ascii=False)[:2000]
+            fail_attrs = {
+                "rag.error": err,
+                "rag.chunk.count": str(result.get("chunk_count", 0)),
+                "rag.embedput.version": self.ProcessorDetails.version,
+                "rag.jvm.helper": str(result.get("jvm_helper", "")),
+                "rag.opensearch.bulk.url": str(result.get("bulk_url", ""))[:500],
+                "rag.opensearch.bulk.bytes": str(result.get("bulk_bytes", 0)),
+            }
+            if "Service connectivity error" in err and "wait_for" in fail_attrs.get(
+                "rag.opensearch.bulk.url", ""
+            ):
+                fail_attrs["rag.opensearch.hint"] = (
+                    "bulk still uses refresh=wait_for — redeploy triton_opensearch_kerberos.py 1.3.17+"
+                )
             return FlowFileTransformResult(
                 relationship="failure",
-                attributes={
-                    "rag.error": err,
-                    "rag.chunk.count": str(result.get("chunk_count", 0)),
-                },
+                attributes=fail_attrs,
             )
 
         attrs = dict(flowfile.getAttributes())

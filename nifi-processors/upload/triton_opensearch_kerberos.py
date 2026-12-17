@@ -10,7 +10,7 @@ from typing import Any
 from triton_tls_ca import _usable_pem, resolve_ca_certificate_path
 
 # Bump when changing JVM HTTPS helpers (redeploy with EmbedPut .py bundle).
-MODULE_VERSION = "1.3.17"
+MODULE_VERSION = "1.3.18"
 
 
 def ssl_context_for_opensearch(
@@ -38,11 +38,26 @@ def ssl_context_for_opensearch(
     return ctx
 
 
+def normalize_opensearch_host(host: str) -> str:
+    """Strip copy-paste ``/_bulk`` suffix and trailing slashes."""
+    h = (host or "").strip().rstrip("/")
+    lower = h.lower()
+    for suffix in ("/_bulk", "/_bulk/"):
+        if lower.endswith(suffix):
+            h = h[: -len(suffix)].rstrip("/")
+            lower = h.lower()
+    return h
+
+
+def is_knox_opensearch_host(host: str) -> bool:
+    lower = normalize_opensearch_host(host).lower()
+    return "/cdp-proxy-api/" in lower or "/cdp-proxy-token/" in lower
+
+
 def opensearch_bulk_url(host: str) -> str:
-    """Knox cdp-proxy-* often errors on refresh=wait_for (long-held proxy to CSS)."""
-    base = host.rstrip("/")
-    lower = base.lower()
-    if "/cdp-proxy-api/" in lower or "/cdp-proxy-token/" in lower:
+    """Knox cdp-proxy-*: use refresh=true (wait_for often Knox 500)."""
+    base = normalize_opensearch_host(host)
+    if is_knox_opensearch_host(base):
         return f"{base}/_bulk?refresh=true"
     return f"{base}/_bulk?refresh=wait_for"
 
@@ -56,8 +71,14 @@ def opensearch_bulk_basic(
     ca_certificate_path: str,
     insecure_tls: bool,
 ) -> tuple[int, dict[str, Any]]:
+    host = normalize_opensearch_host(host)
     url = opensearch_bulk_url(host)
-    headers = {"Content-Type": "application/x-ndjson"}
+    headers = {
+        "Content-Type": "application/x-ndjson",
+        "User-Agent": f"triton-embedput/{MODULE_VERSION}",
+    }
+    if is_knox_opensearch_host(host):
+        headers["Connection"] = "close"
     if username:
         import base64
 
@@ -529,7 +550,8 @@ def opensearch_bulk(
     kerberos_user=None,
 ) -> tuple[int, dict[str, Any]]:
     ca = resolve_ca_certificate_path(ca_certificate_path, jvm=jvm)
-    if kerberos_user is not None:
+    host_norm = normalize_opensearch_host(host)
+    if kerberos_user is not None and not is_knox_opensearch_host(host_norm):
         return opensearch_bulk_kerberos(
             jvm,
             kerberos_user,
@@ -539,7 +561,7 @@ def opensearch_bulk(
             insecure_tls=insecure_tls,
         )
     return opensearch_bulk_basic(
-        host,
+        host_norm,
         bulk_body,
         username=username,
         password=password,

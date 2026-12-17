@@ -101,7 +101,19 @@ Py4J on CDF NiFi does not behave like desktop Py4J: Java `byte[]` can be **immut
 
 **Knox `rag.error` HTML 500 / `Service connectivity error` on `_bulk` but curl works:**
 
-EmbedPut **1.3.17+** uses `refresh=true` on `cdp-proxy-api` / `cdp-proxy-token` URLs (not `refresh=wait_for`, which can break Knox → CSS). Redeploy **`triton_opensearch_kerberos.py`** with the processor. Confirm bulk from your laptop: `POST …/opensearch/_bulk?refresh=true` with NDJSON.
+EmbedPut **1.3.17+** uses `refresh=true` on `cdp-proxy-api` / `cdp-proxy-token` URLs (not `refresh=wait_for`, which can break Knox → CSS). **1.3.18+** sets `rag.opensearch.bulk.url` / `bulk.bytes` on failures; never Kerberos-bulk to Knox hosts.
+
+**Live probe (run on the NiFi worker / same network as the flow):**
+
+```bash
+cd nifi-processors
+export OPENSEARCH_HOST='#{same as HTTP Host}'
+export OPENSEARCH_USER PASSWORD INDEX …
+export VECTOR_DIM=3072
+PYTHONPATH=upload python3 scripts/embedput_knox_bulk_probe.py
+```
+
+If **empty-vector curl** works from a laptop but **3072 probe** fails on the NiFi node, suspect payload size or node egress. If probe **succeeds** but the processor fails, compare `rag.opensearch.bulk.url` on the failure FF (must contain `refresh=true`, not `wait_for`).
 
 **Kerberos User Service drop-down empty** (CDF NiFi 2.11):
 
