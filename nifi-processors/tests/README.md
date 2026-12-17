@@ -24,3 +24,16 @@ PYTHONPATH=upload:tests python3 -m unittest tests.test_embedput_live_regression 
 ```
 
 Or: `PYTHONPATH=upload python3 scripts/embedput_live_regression.py`
+
+## Kerberos live matrix (classloader + login path)
+
+Unit tests (CI): `tests.test_kerberos_live_matrix`
+
+On **NiFi**: deploy `EmbedPutKerberosLiveTest` (see `EMBED_PUT_OPENSEARCH_VECTOR.md`). On CDSW:
+
+```bash
+export KRB5_PRINCIPAL='…' KRB5_PASSWORD='…'
+export OPENSEARCH_HOST='https://triton-css-master0…:9200'
+export OPENSEARCH_INDEX='triton-rag-3072'
+PYTHONPATH=upload python3 scripts/embedput_kerberos_live_matrix.py
+```
