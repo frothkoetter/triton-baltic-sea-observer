@@ -76,6 +76,20 @@ Kurztest: Storage Location = voller Verzeichnis-Prefix inkl. `/data/…/manifest
 | 4 | Alternativ **ListCDPObjectStore** auf `…/manifest/` → Fetch mit Default-EL (Cloudera RAZ-Ingest). |
 | 5 | Processor-JSON exportieren: `cdp-storage-location` und `filename` für id `fd3ebc79-…` müssen exakt so stehen wie in der UI. |
 
+### Manifest-Fetch: korrekter Pfad, **403 Forbidden** / `AccessDeniedException`
+
+**Symptom:** `getFileStatus on s3a://…/data/user/…/rag/manifest/sources.manifest.json` → `S3Exception: Forbidden`; Relationship oft **`comms.failure`** (wie transient behandeln, nach Policy-Fix erneut triggern).
+
+**Bedeutung:** NiFi-Pfad und Filename stimmen; der **Kerberos-/Workload-Principal** des Fetch (z. B. `frothkoetter` über **KerberosPasswordUserService** / `cdp_workload_user`) darf über **IDBroker → IAM** bzw. **Ranger/RAZ** **nicht** `s3:GetObject` (und ggf. `s3:ListBucket` auf Prefix) auf diesen Key.
+
+| Prüfung | Aktion |
+|--------|--------|
+| Identität | Auf dem **FetchCDP**-Prozessor: gleicher **Kerberos User Service** wie andere funktionierende Object-Store-Steps; Principal = Deployment-`cdp_workload_user`. |
+| Ranger / RAZ | Policy für **Object Store** / `goes-se-sandbox`: **Read** auf `data/user/<workload>/rag/manifest/*` (und `…/raw/*` für den PDF-Zweig). |
+| Upload vs NiFi | Manifest mit **derselben** Identität hochladen, mit der NiFi liest (CDSW/`hdfs dfs -put`, nicht nur persönlicher AWS-Key auf anderen Prefix). |
+| KMS | Wenn Bucket SSE-KMS: IAM-Role der NiFi-Workload braucht `kms:Decrypt` auf den Key. |
+| Smoke | Als Workload-User auf dem Data Services Cluster: `hdfs dfs -cat s3a://goes-se-sandbox/data/user/frothkoetter/rag/manifest/sources.manifest.json` (oder `aws s3 cp` mit assumierter DL-Rolle). 403 dort → Policy fixen, nicht NiFi. |
+
 ## 3. Flow import (empfohlen)
 
 1. CDF **Catalog → Import Flow Definition** (nicht Flow-Designer-Draft, nicht `flow-spec.json`):
