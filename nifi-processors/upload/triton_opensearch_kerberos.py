@@ -70,18 +70,42 @@ def opensearch_bulk_basic(
         return e.code, payload
 
 
+def _java_byte_array_to_bytes(java_bytes) -> bytes:
+    """Py4J: bytes(jbyte[]) is wrong — copy per element (signed byte → 0..255)."""
+    if java_bytes is None:
+        return b""
+    try:
+        length = int(java_bytes.length)
+    except (AttributeError, TypeError):
+        length = len(java_bytes)
+    return bytes((int(java_bytes[i]) & 0xFF for i in range(length)))
+
+
+def _python_bytes_to_java_byte_array(jvm, data: bytes):
+    arr = jvm.java.lang.reflect.Array.newInstance(jvm.java.lang.Byte.TYPE, len(data))
+    for i, b in enumerate(data):
+        arr[i] = b - 256 if b >= 128 else b
+    return arr
+
+
 def _read_java_stream(jvm, stream) -> bytes:
     if stream is None:
         return b""
+    try:
+        read_all = stream.readAllBytes()
+        stream.close()
+        return _java_byte_array_to_bytes(read_all)
+    except AttributeError:
+        pass
     baos = jvm.java.io.ByteArrayOutputStream()
     buf = jvm.java.lang.reflect.Array.newInstance(jvm.java.lang.Byte.TYPE, 8192)
     while True:
-        n = stream.read(buf)
+        n = int(stream.read(buf))
         if n == -1:
             break
         baos.write(buf, 0, n)
     stream.close()
-    return bytes(baos.toByteArray())
+    return _java_byte_array_to_bytes(baos.toByteArray())
 
 
 def _is_https_url_connection(jvm, conn) -> bool:
@@ -170,7 +194,10 @@ def _java_http_post(
     for key, value in (extra_headers or {}).items():
         conn.setRequestProperty(key, value)
     out = conn.getOutputStream()
-    out.write(body_bytes)
+    if isinstance(body_bytes, (bytes, bytearray)):
+        out.write(_python_bytes_to_java_byte_array(jvm, bytes(body_bytes)))
+    else:
+        out.write(body_bytes)
     out.flush()
     out.close()
     code = int(conn.getResponseCode())

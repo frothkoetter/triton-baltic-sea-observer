@@ -72,7 +72,14 @@ def parse_embeddings_json_response(
     url: str = "",
 ) -> dict[str, Any]:
     """Azure/OpenAI embeddings body must be JSON; avoid opaque json.loads errors."""
-    body = (text or "").strip()
+    raw = text or ""
+    body = raw.strip()
+    if body and all(c == "\x00" for c in raw):
+        safe_url = (url or "").split("?")[0]
+        raise RuntimeError(
+            f"Azure/OpenAI embeddings JVM HTTP read returned null bytes (HTTP {http_code}). "
+            f"URL={safe_url or '(unknown)'} — deploy EmbedPut 1.3.10+ (Py4J byte[] fix)."
+        )
     if not body:
         safe_url = (url or "").split("?")[0]
         raise RuntimeError(
