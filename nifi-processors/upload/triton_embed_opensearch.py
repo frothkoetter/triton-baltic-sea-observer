@@ -384,7 +384,15 @@ def _ingest_records(
         )
         for rec, vec in zip(records, vectors, strict=True)
     ]
+    from triton_opensearch_kerberos import (
+        MODULE_VERSION,
+        normalize_opensearch_host,
+        opensearch_bulk_url,
+    )
+
+    host = normalize_opensearch_host(host)
     bulk = bulk_ndjson(index, docs)
+    bulk_url = opensearch_bulk_url(host)
     status, payload = opensearch_bulk(
         host,
         bulk,
@@ -401,6 +409,9 @@ def _ingest_records(
         "chunk_count": len(docs),
         "errors": errors,
         "opensearch": payload,
+        "bulk_url": bulk_url,
+        "bulk_bytes": len(bulk),
+        "jvm_helper": MODULE_VERSION,
     }
 
 
