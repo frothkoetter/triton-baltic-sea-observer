@@ -253,10 +253,53 @@ def login_kerberos_user(service: Any) -> Any:
     return krb_user
 
 
+class JaasKerberosDoAs:
+    """JDK JAAS Kerberos session with doAs() like NiFi KerberosPasswordUser."""
+
+    def __init__(self, jvm: Any, login_context: Any, subject: Any) -> None:
+        self._jvm = jvm
+        self._login_context = login_context
+        self._subject = subject
+
+    def doAs(self, action: Any) -> Any:
+        return self._jvm.javax.security.auth.Subject.doAs(self._subject, action)
+
+    def logout(self) -> None:
+        self._login_context.logout()
+
+
+def _login_kerberos_nifi_password_user(jvm: Any, principal: str, password: str) -> Any:
+    kpu_class = jvm_load_class(jvm, KERBEROS_PASSWORD_USER_FQN)
+    string_cls = jvm_load_class(jvm, "java.lang.String")
+    ctor = kpu_class.getConstructor(string_cls, string_cls)
+    krb_user = ctor.newInstance([principal, password])
+    krb_user.login()
+    return krb_user
+
+
+def login_kerberos_jaas_password(jvm: Any, principal: str, password: str) -> JaasKerberosDoAs:
+    """
+    CDF Python: KerberosPasswordUser not on Py4J classpath — JDK Krb5LoginModule + Subject.doAs.
+    """
+    config = _JaasPasswordConfiguration(jvm, principal)
+    handler = _JaasPasswordCallbackHandler(jvm, principal, password)
+    login_context = jvm.javax.security.auth.login.LoginContext(
+        "NiFiEmbedPut",
+        None,
+        handler,
+        config,
+    )
+    login_context.login()
+    subject = login_context.getSubject()
+    if subject is None:
+        raise RuntimeError("JAAS Kerberos login returned no Subject")
+    return JaasKerberosDoAs(jvm, login_context, subject)
+
+
 def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any:
     """
-    CDF Python: no ControllerServiceLookup / broken CS dropdown — same login path as
-    KerberosPasswordUserService using flow parameters (#{CDP Workload User}).
+    CDF Python: no ControllerServiceLookup / broken CS dropdown — principal/password from
+    flow parameters (#{CDP Workload User}). Prefers NiFi KerberosPasswordUser when visible.
     """
     if jvm is None:
         raise RuntimeError("NiFi JVM gateway required for Kerberos login")
@@ -264,9 +307,69 @@ def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any
     if not princ:
         raise RuntimeError("Kerberos Principal is empty")
     pwd = password or ""
-    kpu_class = jvm_load_class(jvm, KERBEROS_PASSWORD_USER_FQN)
-    string_cls = jvm_load_class(jvm, "java.lang.String")
-    ctor = kpu_class.getConstructor(string_cls, string_cls)
-    krb_user = ctor.newInstance([princ, pwd])
-    krb_user.login()
-    return krb_user
+    try:
+        return _login_kerberos_nifi_password_user(jvm, princ, pwd)
+    except RuntimeError as exc:
+        msg = str(exc)
+        if KERBEROS_PASSWORD_USER_FQN not in msg and "ClassNotFoundException" not in msg:
+            raise
+    return login_kerberos_jaas_password(jvm, princ, pwd)
+
+
+class _JaasPasswordConfiguration:
+    """javax.security.auth.login.Configuration for password Kerberos on CDF Python."""
+
+    class Java:
+        implements = ["javax.security.auth.login.Configuration"]
+
+    def __init__(self, jvm: Any, principal: str) -> None:
+        self._jvm = jvm
+        self._principal = principal
+
+    def getAppConfigurationEntry(self, _name: str) -> Any:
+        jvm = self._jvm
+        options = jvm.java.util.HashMap()
+        options.put("useTicketCache", "false")
+        options.put("useKeyTab", "false")
+        options.put("doNotPrompt", "false")
+        options.put("refreshTicket", "true")
+        options.put("principal", self._principal)
+        required = (
+            jvm.javax.security.auth.login.AppConfigurationEntry.LoginModuleControlFlag.REQUIRED
+        )
+        entry = jvm.javax.security.auth.login.AppConfigurationEntry(
+            "com.sun.security.auth.module.Krb5LoginModule",
+            required,
+            options,
+        )
+        arr = jvm.java.lang.reflect.Array.newInstance(
+            jvm.javax.security.auth.login.AppConfigurationEntry,
+            1,
+        )
+        jvm.java.lang.reflect.Array.set(arr, 0, entry)
+        return arr
+
+
+class _JaasPasswordCallbackHandler:
+    """Supplies principal + password to Krb5LoginModule."""
+
+    class Java:
+        implements = ["javax.security.auth.callback.CallbackHandler"]
+
+    def __init__(self, jvm: Any, principal: str, password: str) -> None:
+        self._jvm = jvm
+        self._principal = principal
+        self._password = password or ""
+
+    def handle(self, callbacks: Any) -> None:
+        jvm = self._jvm
+        pwd_chars = jvm.java.lang.String(self._password).toCharArray()
+        length = int(callbacks.length)
+        for i in range(length):
+            cb = callbacks[i]
+            cls_name = str(cb.getClass().getName())
+            if cls_name.endswith("NameCallback"):
+                if not cb.getName():
+                    cb.setName(self._principal)
+            elif cls_name.endswith("PasswordCallback"):
+                cb.setPassword(pwd_chars)

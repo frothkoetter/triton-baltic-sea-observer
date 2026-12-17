@@ -33,6 +33,27 @@ class TestTritonNiFiKerberos(unittest.TestCase):
             )
         self.assertIs(out, krb_user)
         krb_user.login.assert_called_once()
+
+    def test_principal_password_jaas_fallback(self) -> None:
+        jaas_user = MagicMock()
+        with unittest.mock.patch(
+            "triton_nifi_kerberos.jvm_load_class",
+            side_effect=RuntimeError(
+                "JVM class not visible: org.apache.nifi.security.krb.KerberosPasswordUser"
+            ),
+        ):
+            with unittest.mock.patch(
+                "triton_nifi_kerberos.login_kerberos_jaas_password",
+                return_value=jaas_user,
+            ) as jaas_login:
+                from triton_nifi_kerberos import login_kerberos_principal_password
+
+                out = login_kerberos_principal_password(
+                    MagicMock(), "user@REALM", "secret"
+                )
+        self.assertIs(out, jaas_user)
+        jaas_login.assert_called_once_with(unittest.mock.ANY, "user@REALM", "secret")
+
     def test_parse_kerberos_hint_uuid_vs_name(self):
         uid = "5255aa74-0000-4000-8000-000000000001"
         got_id, got_name = parse_kerberos_service_hint(uid)
