@@ -34,6 +34,14 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertIs(out, krb_user)
         krb_user.login.assert_called_once()
 
+    def test_kerberos_credential_diagnostics_no_secrets(self) -> None:
+        from triton_nifi_kerberos import kerberos_credential_diagnostics
+
+        d = kerberos_credential_diagnostics("u/instance@R", "secret\n")
+        self.assertEqual(d["rag.kerberos.password.len"], "6")
+        self.assertEqual(d["rag.kerberos.principal.has_at"], "true")
+        self.assertNotIn("secret", str(d.values()))
+
     def test_normalize_kerberos_password_strips_trailing_newline(self) -> None:
         from triton_nifi_kerberos import normalize_kerberos_password
 
@@ -47,28 +55,31 @@ class TestTritonNiFiKerberos(unittest.TestCase):
             login_kerberos_principal_password(MagicMock(), "u@R", "\n")
         self.assertIn("empty", str(ctx.exception).lower())
 
-    def test_jaas_login_composite_error_lists_all_paths(self) -> None:
+    def test_jaas_login_kinit_only_no_py4j_callback_fallback(self) -> None:
         jvm = MagicMock()
         with unittest.mock.patch(
             "triton_nifi_kerberos._login_kerberos_kinit_ticket_cache",
-            side_effect=RuntimeError("kinit-cache: kinit failed: Cryptosystem"),
+            side_effect=RuntimeError("kinit failed: Cryptosystem"),
         ):
-            with unittest.mock.patch(
-                "triton_nifi_kerberos._nifi_jaas_configuration",
-                side_effect=RuntimeError("ConfigurationUtil: JVM class not visible"),
-            ):
-                with unittest.mock.patch(
-                    "triton_nifi_kerberos._login_kerberos_jaas_with_temp_conf",
-                    side_effect=RuntimeError("jaas-callback: Py4J Python Proxy"),
-                ):
-                    from triton_nifi_kerberos import login_kerberos_jaas_password
+            from triton_nifi_kerberos import login_kerberos_jaas_password
 
-                    with self.assertRaises(RuntimeError) as ctx:
-                        login_kerberos_jaas_password(jvm, "u@R", "pwd")
+            with self.assertRaises(RuntimeError) as ctx:
+                login_kerberos_jaas_password(jvm, "u@R", "pwd")
         msg = str(ctx.exception)
         self.assertIn("kinit-cache:", msg)
-        self.assertIn("ConfigurationUtil:", msg)
-        self.assertIn("jaas-callback:", msg)
+        self.assertNotIn("jaas-callback:", msg)
+
+    def test_password_char_array_falls_back_to_list(self) -> None:
+        from triton_nifi_kerberos import _password_char_array
+
+        jvm = MagicMock()
+        jvm_load = unittest.mock.patch(
+            "triton_nifi_kerberos.jvm_load_class",
+            side_effect=RuntimeError("no java String"),
+        )
+        with jvm_load:
+            got = _password_char_array(jvm, "ab")
+        self.assertEqual(got, ["a", "b"])
 
     def test_jaas_login_prefers_kinit_ticket_cache(self) -> None:
         jvm = MagicMock()
@@ -224,6 +235,7 @@ class TestTritonNiFiKerberos(unittest.TestCase):
             else MagicMock(getValue=lambda: "")
         )
         context.getControllerServiceLookup.return_value = None
+        context.getJavaProcessContext.return_value = None
 
         class _D:
             name = "Kerberos User Service"
@@ -269,6 +281,17 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         lookup.getControllerService.return_value = None
         with self.assertRaises(RuntimeError):
             service_from_id(lookup, "deadbeef-dead-beef-dead-beefdeadbeef", None)
+
+    def test_controller_service_lookup_unwraps_java_process_context(self) -> None:
+        from triton_nifi_kerberos import controller_service_lookup
+
+        inner_ctx = MagicMock()
+        lookup = MagicMock()
+        inner_ctx.getControllerServiceLookup.return_value = lookup
+        wrapper = MagicMock()
+        wrapper.getJavaProcessContext.return_value = inner_ctx
+        got = controller_service_lookup(wrapper, MagicMock())
+        self.assertIs(got, lookup)
 
 
 if __name__ == "__main__":

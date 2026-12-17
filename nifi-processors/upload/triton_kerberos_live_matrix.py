@@ -10,8 +10,11 @@ from typing import Any
 from triton_embed_opensearch import document_from_record
 from triton_nifi_kerberos import (
     KERBEROS_PASSWORD_USER_FQN,
+    _enabled_kerberos_password_service_ids,
+    controller_service_lookup,
     diagnose_kerberos_login_paths,
     jvm_load_class,
+    kerberos_credential_diagnostics,
     login_kerberos_principal_password,
     login_kerberos_user,
     normalize_kerberos_password,
@@ -38,6 +41,25 @@ NIFI_CLASSLOADER_OPTIONAL_FOR_JAAS = frozenset(
         KERBEROS_PASSWORD_USER_FQN,
     }
 )
+
+
+def probe_controller_service_resolution(
+    nifi_context: Any | None,
+    jvm: Any | None,
+) -> dict[str, Any]:
+    if nifi_context is None or jvm is None:
+        return {"lookup_available": False}
+    lookup = controller_service_lookup(nifi_context, jvm)
+    out: dict[str, Any] = {"lookup_available": lookup is not None}
+    if lookup is None:
+        return out
+    ids = _enabled_kerberos_password_service_ids(lookup, jvm)
+    out["enabled_kerberos_password_services"] = len(ids)
+    if len(ids) == 1:
+        out["sole_enabled_id"] = ids[0]
+    elif ids:
+        out["enabled_ids_sample"] = ids[:3]
+    return out
 
 
 def probe_krb5_environment(jvm: Any | None) -> dict[str, str]:
@@ -233,6 +255,7 @@ def run_embedput_kerberos_live_matrix(
     http_host: str,
     index: str,
     kerberos_service: Any | None = None,
+    nifi_context: Any | None = None,
     ca_certificate_path: str = "",
     insecure_tls: bool = False,
     vector_dim: int = 3072,
@@ -259,6 +282,10 @@ def run_embedput_kerberos_live_matrix(
         return report
 
     report["steps"]["krb5_env"] = probe_krb5_environment(jvm)
+    report["steps"]["controller_services"] = probe_controller_service_resolution(
+        nifi_context, jvm
+    )
+    report["credential"] = kerberos_credential_diagnostics(principal, password)
     princ = normalize_kerberos_principal(principal)
     pwd = normalize_kerberos_password(password)
     report["steps"]["classloader"] = probe_jvm_classloader(jvm)
@@ -286,6 +313,13 @@ def run_embedput_kerberos_live_matrix(
             login_paths=login_paths,
             login_error=report["error"],
         )
+        cs = report["steps"].get("controller_services") or {}
+        if cs.get("enabled_kerberos_password_services", 0) >= 1 and kerberos_service is None:
+            report["blockers"].insert(
+                0,
+                "enabled_kerberos_password_user_service_in_pg — deploy 1.3.28+ "
+                "(runtime auto-wire / FetchCDP path) or wire Kerberos User Service",
+            )
         return report
 
     kerberos_user = login["user"]

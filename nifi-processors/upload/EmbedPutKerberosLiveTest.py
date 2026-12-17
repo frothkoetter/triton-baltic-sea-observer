@@ -34,7 +34,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.1"
+        version = "1.0.2"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
             "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest."
@@ -66,21 +66,25 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
     )
     KERBEROS_USER_SERVICE = PropertyDescriptor(
         name="Kerberos User Service",
+        description="Optional: same ENABLED KerberosPasswordUserService as FetchCDP.",
         required=False,
         controller_service_definition="org.apache.nifi.controller.ControllerService",
     )
     CERTIFICATE_PATH = PropertyDescriptor(
         name="Certificate Path",
+        description="TLS CA path (empty = auto like EmbedPut).",
         required=False,
     )
     INSECURE_TLS = PropertyDescriptor(
         name="Insecure TLS",
+        description="Skip TLS verify (dev only).",
         allowable_values=["true", "false"],
         default_value="false",
         required=True,
     )
     VECTOR_DIM = PropertyDescriptor(
         name="Vector Dimension",
+        description="Probe bulk vector size (3072 for text-embedding-3-large).",
         default_value="3072",
         required=True,
     )
@@ -127,6 +131,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
             http_host=host,
             index=index,
             kerberos_service=service,
+            nifi_context=context,
             ca_certificate_path=ca,
             insecure_tls=insecure,
             vector_dim=dim,
