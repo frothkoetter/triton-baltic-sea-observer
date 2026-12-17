@@ -39,7 +39,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.19"
+        version = "1.3.20"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -131,10 +131,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     KERBEROS_USER_SERVICE = PropertyDescriptor(
         name="Kerberos User Service",
         description=(
-            "ENABLED **KerberosPasswordUserService** in this PG (same instance as FetchCDPObjectStore). "
-            "Do not pick Keytab/TicketCache types unless they implement createKerberosUser(). "
-            "After upgrading EmbedPut: if UI shows Incompatible Service Configured, clear this property "
-            "and re-select the PG service (or leave empty + Kerberos User Service Hint / auto-wire)."
+            "**Required on CDF for :9200:** same ENABLED KerberosPasswordUserService as FetchCDPObjectStore "
+            "(asControllerService). Do not use Kerberos Service Override UUID on CDF Python."
         ),
         required=False,
         # CDF Python 2.11: KerberosUserService API in manifest wires drop-down but marks
@@ -145,11 +143,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     KERBEROS_USER_SERVICE_HINT = PropertyDescriptor(
         name="Kerberos User Service Hint",
         description=(
-            "Usually leave empty: with Username/Password empty, EmbedPut auto-uses the only "
-            "ENABLED KerberosPasswordUserService in this PG (same as FetchCDP). CDF Flow Designer "
-            "often cannot link Kerberos from the processor UI (Add Service shows no data) — "
-            "that is OK. Set this only if auto-wire fails: paste CS UUID from FetchCDP JSON "
-            "or the PG Controller Services **Name** column."
+            "CDF Python has no ControllerServiceLookup — UUID/Name here fails at runtime. "
+            "Use **Kerberos User Service** above (same pick as FetchCDP). Leave empty on CDF."
         ),
         required=False,
         display_name="Kerberos Service Override",
@@ -206,6 +201,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         INDEX_NAME,
         TEXT_FIELD,
         VECTOR_FIELD,
+        KERBEROS_USER_SERVICE,
         KERBEROS_USER_SERVICE_HINT,
         USERNAME,
         PASSWORD,
@@ -275,8 +271,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
             )
             if service is None:
                 self._kerberos_error = (
-                    "No ENABLED KerberosPasswordUserService found — enable the PG Kerberos CS "
-                    "(same as FetchCDP) or set Kerberos User Service Hint (UUID or Name column)"
+                    "Set property Kerberos User Service to the ENABLED KerberosPasswordUserService "
+                    "(same as FetchCDP). On CDF Python clear Kerberos Service Override — UUID does not work."
                 )
                 return
             self._kerberos_user = login_kerberos_user(service)

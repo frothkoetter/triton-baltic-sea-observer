@@ -133,7 +133,7 @@ where `doc.json` is the same body as the second NDJSON line in bulk (no `_id` fi
 2. **CDF Kerberos UI (Add Service → “No data to display”)** — normal on Flow Designer Python processors; **do not** add a new service from the processor. Ensure an **ENABLED** `KerberosPasswordUserService` exists on the PG **Controller Services** tab (ReadyFlow / same as FetchCDP). On **EmbedPut 1.3.9+** the broken **Kerberos User Service** picker is hidden; leave **Kerberos Service Override** (Hint) **empty** when only one ENABLED Kerberos CS exists — runtime **auto-wire** handles login.
 3. **1.2.9** used short name `KerberosUserService` (still `identifiesControllerService: null` on some CDF builds).
 4. In the **same process group** as EmbedPut, open **Controller Services** (wrench). You need an **ENABLED** `KerberosPasswordUserService` with **Kerberos Principal** = `#{CDP Workload User}` and **Kerberos Password** set (ReadyFlow parameter / Vault) — **not** blank fields on a new unused service.
-5. On **FetchCDPObjectStore**, note which Kerberos service is wired; select it on EmbedPut when the drop-down works, or paste its UUID into **Kerberos User Service Hint**.
+5. **CDF Python:** use property **Kerberos User Service** (same pick as FetchCDP). **Do not** paste UUID into **Kerberos Service Override** — no `ControllerServiceLookup` on CDF (EmbedPut **1.3.20+** exposes the CS property again).
 6. If there is **no** Kerberos CS in the PG, add one (+) → `KerberosPasswordUserService` → principal/password → **Enable** → then select it on EmbedPut.
 
 **Add Service dialog → “No data to display”** (CDF / NiFi 2 Flow Designer):

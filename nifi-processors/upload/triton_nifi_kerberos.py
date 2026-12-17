@@ -182,8 +182,9 @@ def resolve_kerberos_controller_service(
     if (raw_id or "").strip():
         if lookup is None:
             raise RuntimeError(
-                "Kerberos service hint/ID is set but ProcessContext has no "
-                "ControllerServiceLookup (CDF Python limitation)."
+                "Kerberos Service Override (UUID/Name) is set but CDF Python has no "
+                "ControllerServiceLookup — clear Override and set Kerberos User Service "
+                "to the same KerberosPasswordUserService as FetchCDP (asControllerService)."
             )
         return service_from_id(lookup, raw_id, jvm)
 
