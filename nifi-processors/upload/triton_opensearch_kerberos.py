@@ -85,6 +85,49 @@ def _java_signed_byte(b: int) -> int:
     return b - 256 if b >= 128 else b
 
 
+def _java_new(jvm, class_name: str, arg: str):
+    """Construct Java object (CDF Py4J: jvm.java.io.File(path) may be JavaPackage)."""
+    try:
+        cls = jvm
+        for part in class_name.split("."):
+            cls = getattr(cls, part)
+        return cls(arg)
+    except TypeError as exc:
+        if "not callable" not in str(exc) and "JavaPackage" not in str(exc):
+            raise
+    jclass = jvm.java.lang.Class.forName(class_name)
+    string_cls = jvm.java.lang.Class.forName("java.lang.String")
+    ctor = jclass.getConstructor(string_cls)
+    return ctor.newInstance([arg])
+
+
+def _java_url(jvm, url_str: str):
+    return _java_new(jvm, "java.net.URL", url_str)
+
+
+def _java_file(jvm, path: str):
+    return _java_new(jvm, "java.io.File", path)
+
+
+def _java_char_array(jvm, text: str):
+    """Truststore password for Apache SSLContexts.loadTrustMaterial."""
+    pwd = text or ""
+    if not pwd:
+        return None
+    try:
+        return jvm.java.lang.String(pwd).toCharArray()
+    except (AttributeError, TypeError):
+        pass
+    try:
+        char_type = jvm.java.lang.Character.TYPE
+    except AttributeError:
+        char_type = jvm.java.lang.Class.forName("char")
+    arr = jvm.java.lang.reflect.Array.newInstance(char_type, len(pwd))
+    for i, ch in enumerate(pwd):
+        arr[i] = ord(ch)
+    return arr
+
+
 def _python_bytes_to_java_byte_array(jvm, data: bytes):
     """Build jbyte[] from Python bytes without index-assign or java.lang.String.
 
@@ -93,7 +136,10 @@ def _python_bytes_to_java_byte_array(jvm, data: bytes):
     """
     if not data:
         return jvm.java.lang.reflect.Array.newInstance(jvm.java.lang.Byte.TYPE, 0)
-    baos = jvm.java.io.ByteArrayOutputStream(len(data))
+    try:
+        baos = jvm.java.io.ByteArrayOutputStream(len(data))
+    except TypeError:
+        baos = jvm.java.io.ByteArrayOutputStream()
     for b in data:
         baos.write(_java_signed_byte(b))
     return baos.toByteArray()
@@ -140,24 +186,21 @@ def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
     if not _is_https_url_connection(jvm, conn):
         return
     if insecure_tls:
-
-        class _AcceptAllHostname:
-            class Java:
-                implements = ["javax.net.ssl.HostnameVerifier"]
-
-            def verify(self, hostname, session):  # noqa: ARG002
-                return True
-
-        sc = jvm.javax.net.ssl.SSLContext.getInstance("TLS")
-        sc.init(None, None, None)
-        conn.setSSLSocketFactory(sc.getSocketFactory())
-        conn.setHostnameVerifier(_AcceptAllHostname())
+        SSLContexts = jvm.org.apache.http.ssl.SSLContexts
+        TrustAll = jvm.org.apache.http.conn.ssl.TrustAllStrategy
+        NoopHNV = jvm.org.apache.http.conn.ssl.NoopHostnameVerifier
+        ssl_context = (
+            SSLContexts.custom()
+            .loadTrustMaterial(None, TrustAll.INSTANCE)
+            .build()
+        )
+        conn.setSSLSocketFactory(ssl_context.getSocketFactory())
+        conn.setHostnameVerifier(NoopHNV.INSTANCE)
         return
     ca = (ca_certificate_path or "").strip()
-    File = jvm.java.io.File
     SSLContexts = jvm.org.apache.http.ssl.SSLContexts
     if ca and _usable_pem(ca):
-        ssl_context = SSLContexts.custom().loadTrustMaterial(File(ca), None).build()
+        ssl_context = SSLContexts.custom().loadTrustMaterial(_java_file(jvm, ca), None).build()
         conn.setSSLSocketFactory(ssl_context.getSocketFactory())
         return
     System = jvm.java.lang.System
@@ -165,13 +208,13 @@ def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
     ts_pass = System.getProperty("javax.net.ssl.trustStorePassword") or ""
     if ts_path:
         ts_s = str(ts_path).strip()
-        f = File(ts_s)
+        f = _java_file(jvm, ts_s)
         if f.isFile():
             pwd = str(ts_pass).strip()
             if pwd:
                 ssl_context = (
                     SSLContexts.custom()
-                    .loadTrustMaterial(f, pwd.toCharArray())
+                    .loadTrustMaterial(f, _java_char_array(jvm, pwd))
                     .build()
                 )
             else:
@@ -202,8 +245,7 @@ def _java_http_post(
     extra_headers: dict[str, str] | None = None,
     content_type: str = "application/x-ndjson",
 ) -> tuple[int, str]:
-    URL = jvm.java.net.URL
-    url_obj = URL(url_str)
+    url_obj = _java_url(jvm, url_str)
     conn = url_obj.openConnection()
     _apply_tls(jvm, conn, ca_certificate_path, insecure_tls)
     conn.setRequestMethod("POST")

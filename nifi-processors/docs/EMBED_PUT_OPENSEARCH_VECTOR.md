@@ -87,6 +87,10 @@ cd nifi-processors && python3 -m unittest tests.test_triton_embed_opensearch -q
 1. **OpenSearch** (`https://…:9200`): **Certificate Path** — leave empty on CDP NiFi (**1.3.1+** auto CA + JVM trustStore). Override only for non-standard AutoTLS paths. Kerberos: **1.3.5+** uses **Kerberos User Service Hint** (UUID or PG Name) when the CS drop-down is broken; or auto-wire when exactly one ENABLED Kerberos CS exists in the PG.
 2. **Azure embeddings TLS**: `urlopen` + `CERTIFICATE_VERIFY_FAILED` = Azure egress (not CSS). **1.3.6+** uses JVM HTTPS for embeddings; **1.3.8+** fixes Py4J `HttpsURLConnection.isInstance` (`rag.error` mentioning `isInstance does not exist in the JVM`). Until then: **Insecure TLS** = `true`, or stay on 1.3.5 without JVM embed path.
 
+**`rag.error` `'JavaPackage' object is not callable`** (Azure JVM HTTPS / Insecure TLS on CDF):
+
+Py4J on CDF NiFi may not treat `java.io.File`, `java.net.URL`, or Python `HostnameVerifier` wrappers as constructors. Deploy **`triton_opensearch_kerberos.py`** from **EmbedPut 1.3.15+** (Apache `NoopHostnameVerifier` / `TrustAllStrategy`, `Class.forName` URL/File fallbacks).
+
 **`rag.error` `'bytes' object does not support item assignment`** or **`'str' object has no attribute 'getBytes'`** (Kerberos bulk or Azure JVM embed):
 
 Py4J on CDF NiFi does not behave like desktop Py4J: Java `byte[]` can be **immutable** Python `bytes`, and `java.lang.String(...)` often becomes a Python `str`. Deploy **`triton_opensearch_kerberos.py`** from **EmbedPut 1.3.12+** (writes POST bodies via `OutputStream.write(int)` / `ByteArrayOutputStream`, no index-assign or `String.getBytes`).
