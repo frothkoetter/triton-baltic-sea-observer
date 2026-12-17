@@ -6,6 +6,11 @@ from typing import Any, Iterator
 
 
 KERBEROS_USER_SERVICE_FQN = "org.apache.nifi.kerberos.KerberosUserService"
+KERBEROS_PASSWORD_USER_FQN = "org.apache.nifi.security.krb.KerberosPasswordUser"
+_KERBEROS_CLASSLOADER_ANCHORS = (
+    "org.apache.nifi.kerberos.KerberosPasswordUserService",
+    "org.apache.nifi.kerberos.KerberosUserService",
+)
 _UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
@@ -193,6 +198,50 @@ def resolve_kerberos_controller_service(
     return None
 
 
+def jvm_load_class(jvm: Any, fqn: str, *, preferred_loader: Any = None) -> Any:
+    """
+    Load a JVM class from NiFi NAR classloaders (Py4J default Class.forName often fails).
+    """
+    jclass = jvm.java.lang.Class
+    loaders: list[Any] = []
+    if preferred_loader is not None:
+        loaders.append(preferred_loader)
+    try:
+        tcl = jvm.java.lang.Thread.currentThread().getContextClassLoader()
+        if tcl is not None:
+            loaders.append(tcl)
+    except Exception:
+        pass
+    for anchor_fqn in _KERBEROS_CLASSLOADER_ANCHORS:
+        for loader in loaders + [None]:
+            try:
+                if loader is None:
+                    anchor = jclass.forName(anchor_fqn)
+                else:
+                    anchor = jclass.forName(anchor_fqn, True, loader)
+                al = anchor.getClassLoader()
+                if al is not None:
+                    loaders.append(al)
+                break
+            except Exception:
+                continue
+    errors: list[str] = []
+    for loader in loaders + [None]:
+        try:
+            if loader is None:
+                return jclass.forName(fqn)
+            return jclass.forName(fqn, True, loader)
+        except Exception as exc:
+            msg = str(exc)
+            if msg and msg not in errors:
+                errors.append(msg)
+    tail = errors[-1][:400] if errors else "unknown"
+    raise RuntimeError(
+        f"JVM class not visible to Python processor: {fqn} "
+        f"(nifi-security-utils / nifi-kerberos-user-service-nar). {tail}"
+    )
+
+
 def login_kerberos_user(service: Any) -> Any:
     if not hasattr(service, "createKerberosUser"):
         raise RuntimeError(
@@ -215,15 +264,9 @@ def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any
     if not princ:
         raise RuntimeError("Kerberos Principal is empty")
     pwd = password or ""
-    KerberosPasswordUser = jvm.org.apache.nifi.security.krb.KerberosPasswordUser
-    try:
-        krb_user = KerberosPasswordUser(princ, pwd)
-    except TypeError:
-        jclass = jvm.java.lang.Class.forName(
-            "org.apache.nifi.security.krb.KerberosPasswordUser"
-        )
-        string_cls = jvm.java.lang.Class.forName("java.lang.String")
-        ctor = jclass.getConstructor(string_cls, string_cls)
-        krb_user = ctor.newInstance([princ, pwd])
+    kpu_class = jvm_load_class(jvm, KERBEROS_PASSWORD_USER_FQN)
+    string_cls = jvm_load_class(jvm, "java.lang.String")
+    ctor = kpu_class.getConstructor(string_cls, string_cls)
+    krb_user = ctor.newInstance([princ, pwd])
     krb_user.login()
     return krb_user

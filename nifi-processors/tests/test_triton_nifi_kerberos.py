@@ -1,4 +1,5 @@
 import unittest
+import unittest.mock
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -15,10 +16,21 @@ class TestTritonNiFiKerberos(unittest.TestCase):
     def test_login_kerberos_principal_password(self) -> None:
         jvm = MagicMock()
         krb_user = MagicMock()
-        jvm.org.apache.nifi.security.krb.KerberosPasswordUser.return_value = krb_user
-        from triton_nifi_kerberos import login_kerberos_principal_password
+        kpu_class = MagicMock()
+        string_cls = MagicMock()
+        ctor = MagicMock()
+        ctor.newInstance.return_value = krb_user
+        kpu_class.getConstructor.return_value = ctor
 
-        out = login_kerberos_principal_password(jvm, "frothkoetter@REALM", "secret")
+        with unittest.mock.patch(
+            "triton_nifi_kerberos.jvm_load_class",
+            side_effect=[kpu_class, string_cls],
+        ):
+            from triton_nifi_kerberos import login_kerberos_principal_password
+
+            out = login_kerberos_principal_password(
+                jvm, "frothkoetter@REALM", "secret"
+            )
         self.assertIs(out, krb_user)
         krb_user.login.assert_called_once()
     def test_parse_kerberos_hint_uuid_vs_name(self):
