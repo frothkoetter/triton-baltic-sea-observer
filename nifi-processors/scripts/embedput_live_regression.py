@@ -35,7 +35,7 @@ import sys
 import uuid
 from typing import Any
 
-from triton_embed_opensearch import document_from_record
+from triton_embed_opensearch import bulk_ndjson, document_from_record
 from triton_opensearch_kerberos import (
     MODULE_VERSION,
     normalize_opensearch_host,
@@ -167,10 +167,7 @@ def run_kerberos_9200_regression(
         vector_field="vector_embedding",
         ranger_role=None,
     )
-    doc["_id"] = doc_id
-
-    action = {"index": {"_index": idx, "_id": doc_id}}
-    bulk = (json.dumps(action) + "\n" + json.dumps(doc) + "\n").encode("utf-8")
+    bulk = bulk_ndjson(idx, [doc])
     url = opensearch_bulk_url(host_norm)
     status, payload = _requests_kerberos_post(
         url,
