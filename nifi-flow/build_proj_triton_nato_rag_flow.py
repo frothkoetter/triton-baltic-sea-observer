@@ -25,7 +25,8 @@ PUT_CDP = "org.apache.nifi.processors.hadoop.PutCDPObjectStore"
 # (not python-extensions 1.1.0 — that ghosts PartitionPdf/EmbedData/PutOpenSearchVector).
 PY_EXT = {"group": "org.apache.nifi", "artifact": "python-extensions", "version": CDF_NAR_VERSION}
 # CDF 2.11 often ships ChunkDocument, not ChunkData (override: CDF_RAG_CHUNK_PROCESSOR=ChunkData).
-CHUNK_PROCESSOR = __import__("os").environ.get("CDF_RAG_CHUNK_PROCESSOR", "ChunkDocument")
+# ChunkDocument expects JSONL from ParseDocument; PartitionPdf output needs ChunkData (+ Jolt).
+CHUNK_PROCESSOR = __import__("os").environ.get("CDF_RAG_CHUNK_PROCESSOR", "ChunkData")
 # ReadyFlow pattern (default): OpenAI embeddings inside PutOpenSearchVector — no EmbedData.
 # Legacy local/HuggingFace: CDF_RAG_EMBEDDING_MODE=embed_data (PutOpenSearchVector Embedding Model = Hugging Face).
 CDF_RAG_EMBEDDING_MODE = __import__("os").environ.get("CDF_RAG_EMBEDDING_MODE", "openai_put_opensearch")
