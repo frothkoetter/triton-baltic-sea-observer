@@ -277,23 +277,73 @@ def _login_kerberos_nifi_password_user(jvm: Any, principal: str, password: str) 
     return krb_user
 
 
+_JAAS_APP_NAMES = (
+    "Client",
+    "hadoop-keytab-kerberos",
+    "com.sun.security.jgss.krb5.initiate",
+    "KafkaClient",
+    "NiFi",
+    "ZkClient",
+)
+
+
+def _nifi_jaas_configuration(jvm: Any, principal: str) -> Any:
+    """JDK Configuration from NiFi ConfigurationUtil (Java object — not a Py4J proxy)."""
+    util = jvm_load_class(jvm, "org.apache.nifi.security.krb.ConfigurationUtil")
+    options = jvm.java.util.HashMap()
+    options.put("useTicketCache", "false")
+    options.put("useKeyTab", "false")
+    options.put("doNotPrompt", "false")
+    options.put("refreshTicket", "true")
+    options.put("principal", principal)
+    return util.createConfiguration(options)
+
+
 def login_kerberos_jaas_password(jvm: Any, principal: str, password: str) -> JaasKerberosDoAs:
     """
-    CDF Python: KerberosPasswordUser not on Py4J classpath — JDK Krb5LoginModule + Subject.doAs.
+    CDF Python: KerberosPasswordUser not on Py4J classpath — JAAS password login.
+    Py4J cannot proxy javax.security.auth.login.Configuration (abstract class); use JVM
+    ConfigurationUtil or cluster jaas.conf via LoginContext(name, CallbackHandler).
     """
-    config = _JaasPasswordConfiguration(jvm, principal)
     handler = _JaasPasswordCallbackHandler(jvm, principal, password)
-    login_context = jvm.javax.security.auth.login.LoginContext(
-        "NiFiEmbedPut",
-        None,
-        handler,
-        config,
+    errors: list[str] = []
+    config: Any = None
+    try:
+        config = _nifi_jaas_configuration(jvm, principal)
+    except Exception as exc:
+        errors.append(f"ConfigurationUtil: {exc}")
+
+    attempts: list[tuple[str, Any | None]] = []
+    if config is not None:
+        attempts.append(("NiFiEmbedPut", config))
+    for name in _JAAS_APP_NAMES:
+        attempts.append((name, None))
+
+    for app_name, jaas_config in attempts:
+        try:
+            if jaas_config is not None:
+                login_context = jvm.javax.security.auth.login.LoginContext(
+                    app_name,
+                    None,
+                    handler,
+                    jaas_config,
+                )
+            else:
+                login_context = jvm.javax.security.auth.login.LoginContext(
+                    app_name,
+                    handler,
+                )
+            login_context.login()
+            subject = login_context.getSubject()
+            if subject is not None:
+                return JaasKerberosDoAs(jvm, login_context, subject)
+            errors.append(f"{app_name}: login ok but no Subject")
+        except Exception as exc:
+            errors.append(f"{app_name}: {str(exc)[:300]}")
+    raise RuntimeError(
+        "JAAS Kerberos login failed (principal/password or krb5.conf on NiFi node). "
+        + " | ".join(errors[:8])
     )
-    login_context.login()
-    subject = login_context.getSubject()
-    if subject is None:
-        raise RuntimeError("JAAS Kerberos login returned no Subject")
-    return JaasKerberosDoAs(jvm, login_context, subject)
 
 
 def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any:
@@ -314,40 +364,6 @@ def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any
         if KERBEROS_PASSWORD_USER_FQN not in msg and "ClassNotFoundException" not in msg:
             raise
     return login_kerberos_jaas_password(jvm, princ, pwd)
-
-
-class _JaasPasswordConfiguration:
-    """javax.security.auth.login.Configuration for password Kerberos on CDF Python."""
-
-    class Java:
-        implements = ["javax.security.auth.login.Configuration"]
-
-    def __init__(self, jvm: Any, principal: str) -> None:
-        self._jvm = jvm
-        self._principal = principal
-
-    def getAppConfigurationEntry(self, _name: str) -> Any:
-        jvm = self._jvm
-        options = jvm.java.util.HashMap()
-        options.put("useTicketCache", "false")
-        options.put("useKeyTab", "false")
-        options.put("doNotPrompt", "false")
-        options.put("refreshTicket", "true")
-        options.put("principal", self._principal)
-        required = (
-            jvm.javax.security.auth.login.AppConfigurationEntry.LoginModuleControlFlag.REQUIRED
-        )
-        entry = jvm.javax.security.auth.login.AppConfigurationEntry(
-            "com.sun.security.auth.module.Krb5LoginModule",
-            required,
-            options,
-        )
-        arr = jvm.java.lang.reflect.Array.newInstance(
-            jvm.javax.security.auth.login.AppConfigurationEntry,
-            1,
-        )
-        jvm.java.lang.reflect.Array.set(arr, 0, entry)
-        return arr
 
 
 class _JaasPasswordCallbackHandler:

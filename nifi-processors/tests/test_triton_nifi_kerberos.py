@@ -34,6 +34,30 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertIs(out, krb_user)
         krb_user.login.assert_called_once()
 
+    def test_jaas_login_avoids_python_configuration_proxy(self) -> None:
+        jvm = MagicMock()
+        lc = MagicMock()
+        subject = MagicMock()
+        lc.getSubject.return_value = subject
+        jvm.javax.security.auth.login.LoginContext.return_value = lc
+        handler = MagicMock()
+
+        with unittest.mock.patch(
+            "triton_nifi_kerberos.jvm_load_class",
+            side_effect=RuntimeError("ConfigurationUtil not on classpath"),
+        ):
+            with unittest.mock.patch(
+                "triton_nifi_kerberos._JaasPasswordCallbackHandler",
+                return_value=handler,
+            ):
+                from triton_nifi_kerberos import JaasKerberosDoAs, login_kerberos_jaas_password
+
+                out = login_kerberos_jaas_password(jvm, "user@REALM", "secret")
+        self.assertIsInstance(out, JaasKerberosDoAs)
+        first = jvm.javax.security.auth.login.LoginContext.call_args_list[0]
+        self.assertEqual(len(first[0]), 2)
+        self.assertEqual(first[0][1], handler)
+
     def test_principal_password_jaas_fallback(self) -> None:
         jaas_user = MagicMock()
         with unittest.mock.patch(
