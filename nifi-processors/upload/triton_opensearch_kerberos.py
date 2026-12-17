@@ -9,6 +9,9 @@ from typing import Any
 
 from triton_tls_ca import _usable_pem, resolve_ca_certificate_path
 
+# Bump when changing JVM HTTPS helpers (redeploy with EmbedPut .py bundle).
+MODULE_VERSION = "1.3.16"
+
 
 def ssl_context_for_opensearch(
     *,
@@ -109,6 +112,120 @@ def _java_file(jvm, path: str):
     return _java_new(jvm, "java.io.File", path)
 
 
+def _java_byte_array_output_stream(jvm, capacity: int | None = None):
+    try:
+        if capacity is None:
+            return jvm.java.io.ByteArrayOutputStream()
+        return jvm.java.io.ByteArrayOutputStream(int(capacity))
+    except TypeError as exc:
+        if "not callable" not in str(exc) and "JavaPackage" not in str(exc):
+            raise
+    jclass = jvm.java.lang.Class.forName("java.io.ByteArrayOutputStream")
+    if capacity is None:
+        return jclass.getConstructor().newInstance([])
+    int_type = jvm.java.lang.Integer.TYPE
+    ctor = jclass.getConstructor(int_type)
+    boxed = jvm.java.lang.Integer(int(capacity))
+    return ctor.newInstance([boxed])
+
+
+class _JvmTrustAllX509:
+    class Java:
+        implements = ["javax.net.ssl.X509TrustManager"]
+
+    def getAcceptedIssuers(self):
+        return None
+
+    def checkClientTrusted(self, certs, authType):
+        return None
+
+    def checkServerTrusted(self, certs, authType):
+        return None
+
+
+class _JvmAcceptAllHostname:
+    class Java:
+        implements = ["javax.net.ssl.HostnameVerifier"]
+
+    def verify(self, hostname, session):
+        return True
+
+
+def _jvm_set_trust_managers(jvm, ctx, trust_manager) -> None:
+    tm_class = jvm.java.lang.Class.forName("javax.net.ssl.TrustManager")
+    managers = jvm.java.lang.reflect.Array.newInstance(tm_class, 1)
+    try:
+        managers[0] = trust_manager
+    except TypeError:
+        jvm.java.lang.reflect.Array.set(managers, 0, trust_manager)
+    ctx.init(None, managers, None)
+
+
+def _apply_tls_insecure_javax(jvm, conn) -> None:
+    ctx = jvm.javax.net.ssl.SSLContext.getInstance("TLS")
+    _jvm_set_trust_managers(jvm, ctx, _JvmTrustAllX509())
+    conn.setSSLSocketFactory(ctx.getSocketFactory())
+    conn.setHostnameVerifier(_JvmAcceptAllHostname())
+
+
+def _apply_tls_secure_javax_pem(jvm, conn, ca_path: str) -> bool:
+    if not ca_path or not _usable_pem(ca_path):
+        return False
+    try:
+        cf = jvm.java.security.cert.CertificateFactory.getInstance("X.509")
+        fis = _java_new(jvm, "java.io.FileInputStream", ca_path)
+        cert = cf.generateCertificate(fis)
+        fis.close()
+        ks = jvm.java.security.KeyStore.getInstance(
+            jvm.java.security.KeyStore.getDefaultType()
+        )
+        ks.load(None, None)
+        ks.setCertificateEntry("triton-ca", cert)
+        tmf = jvm.javax.net.ssl.TrustManagerFactory.getInstance(
+            jvm.javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()
+        )
+        tmf.init(ks)
+        ctx = jvm.javax.net.ssl.SSLContext.getInstance("TLS")
+        ctx.init(None, tmf.getTrustManagers(), None)
+        conn.setSSLSocketFactory(ctx.getSocketFactory())
+        return True
+    except Exception:
+        return False
+
+
+def _apply_tls_secure_javax_truststore(jvm, conn) -> bool:
+    try:
+        System = jvm.java.lang.System
+        ts_path = System.getProperty("javax.net.ssl.trustStore")
+        if not ts_path:
+            return False
+        ts_s = str(ts_path).strip()
+        f = _java_file(jvm, ts_s)
+        if not f.isFile():
+            return False
+        ts_pass = System.getProperty("javax.net.ssl.trustStorePassword") or ""
+        ks = jvm.java.security.KeyStore.getInstance(
+            jvm.java.security.KeyStore.getDefaultType()
+        )
+        fis = _java_new(jvm, "java.io.FileInputStream", ts_s)
+        pwd = _java_char_array(jvm, str(ts_pass).strip())
+        if pwd is None:
+            ks.load(fis, None)
+        else:
+            ks.load(fis, pwd)
+        fis.close()
+        tmf = jvm.javax.net.ssl.TrustManagerFactory.getInstance(
+            jvm.javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()
+        )
+        tmf.init(ks)
+        ctx = jvm.javax.net.ssl.SSLContext.getInstance("TLS")
+        ctx.init(None, tmf.getTrustManagers(), None)
+        conn.setSSLSocketFactory(ctx.getSocketFactory())
+        return True
+    except Exception:
+        return False
+
+
 def _java_char_array(jvm, text: str):
     """Truststore password for Apache SSLContexts.loadTrustMaterial."""
     pwd = text or ""
@@ -137,9 +254,9 @@ def _python_bytes_to_java_byte_array(jvm, data: bytes):
     if not data:
         return jvm.java.lang.reflect.Array.newInstance(jvm.java.lang.Byte.TYPE, 0)
     try:
-        baos = jvm.java.io.ByteArrayOutputStream(len(data))
+        baos = _java_byte_array_output_stream(jvm, len(data))
     except TypeError:
-        baos = jvm.java.io.ByteArrayOutputStream()
+        baos = _java_byte_array_output_stream(jvm, None)
     for b in data:
         baos.write(_java_signed_byte(b))
     return baos.toByteArray()
@@ -162,7 +279,7 @@ def _read_java_stream(jvm, stream) -> bytes:
         return _java_byte_array_to_bytes(read_all)
     except AttributeError:
         pass
-    baos = jvm.java.io.ByteArrayOutputStream()
+    baos = _java_byte_array_output_stream(jvm, None)
     buf = jvm.java.lang.reflect.Array.newInstance(jvm.java.lang.Byte.TYPE, 8192)
     while True:
         n = int(stream.read(buf))
@@ -182,10 +299,8 @@ def _is_https_url_connection(jvm, conn) -> bool:
         return False
 
 
-def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
-    if not _is_https_url_connection(jvm, conn):
-        return
-    if insecure_tls:
+def _apply_tls_apache_insecure(jvm, conn) -> bool:
+    try:
         SSLContexts = jvm.org.apache.http.ssl.SSLContexts
         TrustAll = jvm.org.apache.http.conn.ssl.TrustAllStrategy
         NoopHNV = jvm.org.apache.http.conn.ssl.NoopHostnameVerifier
@@ -196,31 +311,70 @@ def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
         )
         conn.setSSLSocketFactory(ssl_context.getSocketFactory())
         conn.setHostnameVerifier(NoopHNV.INSTANCE)
+        return True
+    except TypeError as exc:
+        if "JavaPackage" not in str(exc) and "not callable" not in str(exc):
+            raise
+        return False
+    except Exception:
+        return False
+
+
+def _apply_tls_apache_secure(jvm, conn, ca: str) -> bool:
+    try:
+        SSLContexts = jvm.org.apache.http.ssl.SSLContexts
+        if ca and _usable_pem(ca):
+            ssl_context = (
+                SSLContexts.custom()
+                .loadTrustMaterial(_java_file(jvm, ca), None)
+                .build()
+            )
+            conn.setSSLSocketFactory(ssl_context.getSocketFactory())
+            return True
+        System = jvm.java.lang.System
+        ts_path = System.getProperty("javax.net.ssl.trustStore")
+        ts_pass = System.getProperty("javax.net.ssl.trustStorePassword") or ""
+        if ts_path:
+            ts_s = str(ts_path).strip()
+            f = _java_file(jvm, ts_s)
+            if f.isFile():
+                pwd = str(ts_pass).strip()
+                if pwd:
+                    ssl_context = (
+                        SSLContexts.custom()
+                        .loadTrustMaterial(f, _java_char_array(jvm, pwd))
+                        .build()
+                    )
+                else:
+                    ssl_context = (
+                        SSLContexts.custom().loadTrustMaterial(f, None).build()
+                    )
+                conn.setSSLSocketFactory(ssl_context.getSocketFactory())
+                return True
+        return False
+    except TypeError as exc:
+        if "JavaPackage" not in str(exc) and "not callable" not in str(exc):
+            raise
+        return False
+    except Exception:
+        return False
+
+
+def _apply_tls(jvm, conn, ca_certificate_path: str, insecure_tls: bool) -> None:
+    if not _is_https_url_connection(jvm, conn):
+        return
+    if insecure_tls:
+        if _apply_tls_apache_insecure(jvm, conn):
+            return
+        _apply_tls_insecure_javax(jvm, conn)
         return
     ca = (ca_certificate_path or "").strip()
-    SSLContexts = jvm.org.apache.http.ssl.SSLContexts
-    if ca and _usable_pem(ca):
-        ssl_context = SSLContexts.custom().loadTrustMaterial(_java_file(jvm, ca), None).build()
-        conn.setSSLSocketFactory(ssl_context.getSocketFactory())
+    if _apply_tls_apache_secure(jvm, conn, ca):
         return
-    System = jvm.java.lang.System
-    ts_path = System.getProperty("javax.net.ssl.trustStore")
-    ts_pass = System.getProperty("javax.net.ssl.trustStorePassword") or ""
-    if ts_path:
-        ts_s = str(ts_path).strip()
-        f = _java_file(jvm, ts_s)
-        if f.isFile():
-            pwd = str(ts_pass).strip()
-            if pwd:
-                ssl_context = (
-                    SSLContexts.custom()
-                    .loadTrustMaterial(f, _java_char_array(jvm, pwd))
-                    .build()
-                )
-            else:
-                ssl_context = SSLContexts.custom().loadTrustMaterial(f, None).build()
-            conn.setSSLSocketFactory(ssl_context.getSocketFactory())
-            return
+    if _apply_tls_secure_javax_pem(jvm, conn, ca):
+        return
+    if _apply_tls_secure_javax_truststore(jvm, conn):
+        return
     default_ctx = jvm.javax.net.ssl.SSLContext.getDefault()
     conn.setSSLSocketFactory(default_ctx.getSocketFactory())
 

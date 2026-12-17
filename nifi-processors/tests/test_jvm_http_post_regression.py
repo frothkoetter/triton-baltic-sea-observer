@@ -4,7 +4,11 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
-from triton_opensearch_kerberos import _java_http_post, _java_signed_byte
+from triton_opensearch_kerberos import (
+    _apply_tls,
+    _java_http_post,
+    _java_signed_byte,
+)
 
 
 class TestJvmHttpPostRegression(unittest.TestCase):
@@ -93,6 +97,31 @@ class TestJvmHttpPostRegression(unittest.TestCase):
         self.assertFalse(json.loads(text).get("errors"))
         total_written = len(out.write.call_args_list)
         self.assertEqual(total_written, len(bulk))
+
+    def test_apply_tls_insecure_falls_back_when_apache_sslcontexts_not_callable(
+        self,
+    ) -> None:
+        jvm = MagicMock()
+        https_cls = MagicMock()
+        https_cls.isInstance.return_value = True
+        jvm.java.lang.Class.forName.return_value = https_cls
+
+        ssl_contexts = MagicMock()
+        ssl_contexts.custom.side_effect = TypeError(
+            "'JavaPackage' object is not callable"
+        )
+        jvm.org.apache.http.ssl.SSLContexts = ssl_contexts
+
+        ctx = MagicMock()
+        factory = MagicMock()
+        ctx.getSocketFactory.return_value = factory
+        jvm.javax.net.ssl.SSLContext.getInstance.return_value = ctx
+
+        conn = MagicMock()
+        _apply_tls(jvm, conn, ca_certificate_path="", insecure_tls=True)
+
+        conn.setSSLSocketFactory.assert_called_once_with(factory)
+        conn.setHostnameVerifier.assert_called_once()
 
 
 if __name__ == "__main__":
