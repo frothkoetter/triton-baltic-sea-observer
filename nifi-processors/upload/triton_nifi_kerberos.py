@@ -124,16 +124,25 @@ def _unwrap_java_process_context(context: Any) -> Any:
 
 
 def controller_service_lookup(context: Any, jvm: Any) -> Any:
+    """ControllerServiceLookup when exposed; CDF Python often only has asControllerService()."""
+    direct = _attr_no_mock_autocreate(context, "getControllerServiceLookup")
+    if callable(direct):
+        try:
+            lookup = direct()
+            if lookup is not None:
+                return lookup
+        except Exception:
+            pass
     java_ctx = _unwrap_java_process_context(context)
     if java_ctx is not None:
         lookup_fn = getattr(java_ctx, "getControllerServiceLookup", None)
         if callable(lookup_fn):
-            lookup = lookup_fn()
-            if lookup is not None:
-                return lookup
-    direct = _attr_no_mock_autocreate(context, "getControllerServiceLookup")
-    if callable(direct):
-        return direct()
+            try:
+                lookup = lookup_fn()
+                if lookup is not None:
+                    return lookup
+            except Exception:
+                pass
     return None
 
 
@@ -435,6 +444,16 @@ def apply_ticket_cache_to_jvm(jvm: Any | None, ccache_path: str) -> None:
         system.setProperty("sun.security.krb5.ccache", ccache_path)
     except Exception:
         pass
+
+
+def kerberos_password_user_class_visible(jvm: Any | None) -> bool:
+    if jvm is None:
+        return False
+    try:
+        jvm_load_class(jvm, KERBEROS_PASSWORD_USER_FQN)
+        return True
+    except Exception:
+        return False
 
 
 def kerberos_credential_diagnostics(principal: str | None, password: str | None) -> dict[str, str]:
@@ -790,9 +809,20 @@ def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any
         raise RuntimeError("Kerberos Password is empty")
     try:
         return _login_kerberos_nifi_password_user(jvm, princ, pwd)
-    except RuntimeError as exc:
+    except Exception as exc:
         msg = str(exc)
-        if KERBEROS_PASSWORD_USER_FQN not in msg and "ClassNotFoundException" not in msg:
+        class_missing = (
+            KERBEROS_PASSWORD_USER_FQN in msg
+            or "ClassNotFoundException" in msg
+            or "not visible" in msg.lower()
+        )
+        if not class_missing and kerberos_password_user_class_visible(jvm):
+            raise RuntimeError(
+                "NiFi KerberosPasswordUser.login failed — verify Principal/Password match "
+                "ENABLED KerberosPasswordUserService (FetchCDP). "
+                f"{msg[:500]}"
+            ) from exc
+        if not class_missing:
             raise
     return login_kerberos_jaas_password(jvm, princ, pwd)
 

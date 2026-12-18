@@ -28,6 +28,7 @@ except ImportError:
 from triton_embed_opensearch import ingest_flowfile_cloud
 from triton_nifi_kerberos import (
     kerberos_credential_diagnostics,
+    kerberos_password_user_class_visible,
     legacy_kerberos_override_set,
     login_kerberos_principal_password,
     login_kerberos_user,
@@ -41,7 +42,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.29"
+        version = "1.3.30"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -283,9 +284,18 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         if not self._expects_kerberos(host, user, password):
             return
         self._kerberos_cs_lookup = False
+        self._kerberos_cs_wired = False
         try:
             from triton_nifi_kerberos import controller_service_lookup
 
+            krb_cs_prop = context.getProperty(self.KERBEROS_USER_SERVICE)
+            if krb_cs_prop is not None and krb_cs_prop.isSet():
+                try:
+                    self._kerberos_cs_wired = (
+                        krb_cs_prop.asControllerService() is not None
+                    )
+                except Exception:
+                    self._kerberos_cs_wired = False
             self._kerberos_cs_lookup = controller_service_lookup(
                 context, JvmHolder.jvm
             ) is not None
@@ -401,6 +411,12 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                     fail["rag.kerberos.login.path"] = self._kerberos_login_path
                 fail["rag.kerberos.cs.lookup"] = str(
                     getattr(self, "_kerberos_cs_lookup", False)
+                ).lower()
+                fail["rag.kerberos.cs.wired"] = str(
+                    getattr(self, "_kerberos_cs_wired", False)
+                ).lower()
+                fail["rag.kerberos.kpu.class.visible"] = str(
+                    kerberos_password_user_class_visible(JvmHolder.jvm)
                 ).lower()
                 return FlowFileTransformResult(
                     relationship="failure",
