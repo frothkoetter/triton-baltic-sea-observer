@@ -89,6 +89,7 @@ import {
 import { listTtydCatalog, resolveGoldenExample, runTtydE2e, buildMappingPlan } from "./agent-ttyd.js";
 import { listGlossarySummary, listTerminologyCatalog } from "./agent-ttyd-nato-glossary.js";
 import { runTtydAsk } from "./agent-ttyd-pipeline.js";
+import { ragCorpusStats, searchTtydRag } from "./agent-ttyd-rag.js";
 import { readOntologyMapApi } from "./agent-ontology-schema.js";
 import {
   getSemanticaBusinessRules,
@@ -718,6 +719,27 @@ app.post("/api/agents/ttyd/e2e", async (req, res) => {
   res.json(out);
 });
 
+app.get("/api/agents/ttyd/rag/search", async (req, res) => {
+  try {
+    const q = String(req.query?.q ?? req.query?.query ?? "").trim();
+    const limit = Number(req.query?.limit ?? 6);
+    const source_id = req.query?.source_id ? String(req.query.source_id) : undefined;
+    const out = await searchTtydRag(q, {
+      limit: Number.isFinite(limit) ? limit : 6,
+      source_id,
+    });
+    const code = out.ok ? 200 : out.error === "q required" ? 400 : 422;
+    res.status(code).json(out);
+  } catch (err) {
+    console.error("[ttyd/rag/search]", err);
+    res.status(500).json({ ok: false, error: String(err.message || err), hits: [] });
+  }
+});
+
+app.get("/api/agents/ttyd/rag/status", (_req, res) => {
+  res.json({ ok: true, ...ragCorpusStats() });
+});
+
 app.post("/api/agents/ttyd/ask", async (req, res) => {
   try {
     const text = req.body?.text;
@@ -726,7 +748,7 @@ app.post("/api/agents/ttyd/ask", async (req, res) => {
     res.status(code).json(out);
   } catch (err) {
     console.error("[ttyd/ask]", err);
-    res.status(500).json({ ok: false, error: String(err.message || err), schema: "triton-ttyd-ask/2" });
+    res.status(500).json({ ok: false, error: String(err.message || err), schema: "triton-ttyd-ask/3" });
   }
 });
 
