@@ -1,5 +1,7 @@
 # Client-side examples (PbC) — index
 
+Upstream naming and drift vs **payert/OpenSearch** `cdpd-master/example-clients`: [`../example-clients/UPSTREAM_MAPPING.md`](../example-clients/UPSTREAM_MAPPING.md).
+
 Cloudera *Client-side examples* covers **in-VPC** clients to Semantic Search **master:9200** with **Kerberos + TLS**:
 
 | Client | Path |
