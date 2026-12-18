@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from langchain.vectorstores import OpenSearchVectorSearch
@@ -57,12 +58,37 @@ def _resolve_certificate_path(configured: str | None) -> str:
     return ""
 
 
+def _normalize_azure_openai_config(
+    endpoint: str,
+    deployment: str,
+    api_version: str,
+) -> tuple[str, str, str]:
+    """Same rules as triton_embed_opensearch (paste-safe endpoint/deployment)."""
+    ep = (endpoint or "").strip()
+    dep = (deployment or "").strip()
+    ver = (api_version or "2024-02-01").strip()
+    if ep and "/openai/deployments/" in ep:
+        root = re.match(r"(https?://[^/?#]+)", ep, re.IGNORECASE)
+        if root:
+            ep = root.group(1)
+        mdep = re.search(r"/openai/deployments/([^/?#]+)", endpoint, re.IGNORECASE)
+        if mdep and (not dep or "CHANGEME" in dep.upper()):
+            dep = mdep.group(1)
+        mver = re.search(r"[?&]api-version=([^&]+)", endpoint, re.IGNORECASE)
+        if mver:
+            ver = mver.group(1)
+    ep = ep.rstrip("/")
+    if ep.lower().endswith("/openai"):
+        ep = ep[: -len("/openai")]
+    return ep, dep, ver
+
+
 class PutOpenSearchVectorAzure(FlowFileTransform):
     class Java:
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.1.2"
+        version = "1.1.3"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
@@ -286,22 +312,27 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
 
     @staticmethod
     def _azure_embeddings(context):
-        from langchain.embeddings.openai import OpenAIEmbeddings
+        from langchain_community.embeddings import AzureOpenAIEmbeddings
 
         key = (context.getProperty(PutOpenSearchVectorAzure.AZURE_OPENAI_API_KEY).getValue() or "").strip()
-        endpoint = (context.getProperty(PutOpenSearchVectorAzure.AZURE_ENDPOINT).getValue() or "").strip().rstrip("/")
+        endpoint = (context.getProperty(PutOpenSearchVectorAzure.AZURE_ENDPOINT).getValue() or "").strip()
         deployment = (context.getProperty(PutOpenSearchVectorAzure.AZURE_DEPLOYMENT).getValue() or "").strip()
         version = (
             context.getProperty(PutOpenSearchVectorAzure.AZURE_API_VERSION).getValue() or "2024-02-01"
         ).strip()
         if not key or not endpoint or not deployment:
             raise RuntimeError("Azure OpenAI API Key, Endpoint, and Deployment Name are required")
-        return OpenAIEmbeddings(
-            openai_api_key=key,
-            model=deployment,
-            openai_api_base=endpoint,
-            openai_api_type="azure",
-            openai_api_version=version,
+        base, dep, ver = _normalize_azure_openai_config(endpoint, deployment, version)
+        if not base or not dep or "CHANGEME" in dep.upper():
+            raise RuntimeError(
+                "Azure Endpoint and Deployment Name must be set (Portal deployment id, "
+                "e.g. cemea-hol-text-embedding-3-large — not model name text-embedding-3-large)"
+            )
+        return AzureOpenAIEmbeddings(
+            azure_endpoint=f"{base}/",
+            azure_deployment=dep,
+            api_key=key,
+            api_version=ver,
         )
 
     @staticmethod
