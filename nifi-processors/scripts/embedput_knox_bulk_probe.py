@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Mirror EmbedPut OpenSearch bulk (stdlib) on the NiFi node or laptop.
 
-Run where NiFi runs to compare with a working curl:
+Run on **dfx-nifi-0** (or same VPC as NiFi)—not a Mac off VPN; sandbox URLs time out from the public internet.
 
   cd nifi-processors
   export OPENSEARCH_HOST='https://…/triton-css/cdp-proxy-api/opensearch'
   export OPENSEARCH_USER='…'
   export OPENSEARCH_PASSWORD='…'
-  export OPENSEARCH_INDEX='triton-index'
+  export OPENSEARCH_INDEX='triton_ttyd_nato_rag'
   export VECTOR_DIM='3072'   # set 0 for tiny smoke vector
   export INSECURE_TLS='false'
   # optional: export CA_CERTIFICATE_PATH=/path/cm-auto-global_cacerts.pem
@@ -34,11 +34,16 @@ def main() -> int:
         return 2
     user = os.environ.get("OPENSEARCH_USER", "")
     password = os.environ.get("OPENSEARCH_PASSWORD", "")
-    index = os.environ.get("OPENSEARCH_INDEX", "triton-index")
+    index = (
+        os.environ.get("OPENSEARCH_INDEX")
+        or os.environ.get("INDEX")
+        or "triton-index"
+    )
     dim = int(os.environ.get("VECTOR_DIM", "3072"))
     insecure = os.environ.get("INSECURE_TLS", "false").lower() == "true"
     ca = os.environ.get("CA_CERTIFICATE_PATH", "")
 
+    print(f"index={index!r} host={host!r}", file=sys.stderr)
     if dim > 0:
         vec = [0.001] * dim
     else:

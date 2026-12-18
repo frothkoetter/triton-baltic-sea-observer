@@ -29,7 +29,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.7"
+        version = "1.0.8"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
             "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest."
@@ -172,15 +172,54 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
                 indent=2,
             )
 
+    def _matrix_summary_attributes(self, body: str) -> dict[str, str]:
+        attrs: dict[str, str] = {
+            "rag.kerberos.matrix.ok": str(self._matrix_ok).lower(),
+            "rag.kerberos.matrix.chars": str(len(body)),
+            "mime.type": "application/json",
+        }
+        try:
+            report = json.loads(body)
+        except json.JSONDecodeError:
+            return attrs
+        err = report.get("error")
+        if err:
+            attrs["rag.kerberos.matrix.error"] = str(err)[:1024]
+        blockers = report.get("blockers")
+        if isinstance(blockers, list) and blockers:
+            attrs["rag.kerberos.matrix.blockers"] = "; ".join(str(b) for b in blockers)[
+                :1024
+            ]
+        steps = report.get("steps") or {}
+        login = steps.get("login") or {}
+        if login.get("ok") is True:
+            attrs["rag.kerberos.matrix.login"] = "true"
+        elif login:
+            attrs["rag.kerberos.matrix.login"] = "false"
+        host_kinit = steps.get("host_kinit") or {}
+        if host_kinit:
+            attrs["rag.kerberos.matrix.host_kinit"] = str(
+                host_kinit.get("ok", False)
+            ).lower()
+        bulk = steps.get("bulk_3072") or {}
+        if bulk:
+            if bulk.get("http_status") is not None:
+                attrs["rag.kerberos.matrix.bulk.http"] = str(bulk.get("http_status"))
+            if bulk.get("ok") is not None:
+                attrs["rag.kerberos.matrix.bulk.ok"] = str(bulk.get("ok")).lower()
+        cred = report.get("credential") or {}
+        if cred.get("password_len") is not None:
+            attrs["rag.kerberos.matrix.password.len"] = str(cred.get("password_len"))
+        return attrs
+
     def transform(self, context, flowfile):
         rel = "success" if self._matrix_ok else "failure"
         body = self._matrix_json or '{"ok":false,"error":"empty matrix output"}'
+        body_bytes = body.encode("utf-8")
+        attrs = self._matrix_summary_attributes(body)
+        attrs["rag.kerberos.matrix.bytes"] = str(len(body_bytes))
         return FlowFileTransformResult(
             relationship=rel,
-            attributes={
-                "rag.kerberos.matrix.ok": str(self._matrix_ok).lower(),
-                "rag.kerberos.matrix.chars": str(len(body)),
-                "mime.type": "application/json",
-            },
-            contents=body,
+            attributes=attrs,
+            contents=body_bytes,
         )
