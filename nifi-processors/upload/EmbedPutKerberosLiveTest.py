@@ -34,7 +34,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.3"
+        version = "1.0.4"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
             "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest."
@@ -99,6 +99,14 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         INSECURE_TLS,
         VECTOR_DIM,
     ]
+
+    def __init__(self, jvm=None, **kwargs):
+        if jvm is not None:
+            JvmHolder.jvm = jvm
+        kwargs.pop("jvm", None)
+        super().__init__(**kwargs)
+        self._matrix_json = "{}"
+        self._matrix_ok = False
 
     def onScheduled(self, context):
         self._matrix_json = "{}"
