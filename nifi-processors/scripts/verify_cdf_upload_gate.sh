@@ -9,5 +9,6 @@ python3 -m unittest \
   tests.test_put_opensearch_vector_azure_manifest \
   tests.test_embed_put_kerberos_live_test_manifest \
   tests.test_triton_tls_ca \
+  tests.test_put_opensearch_vector_azure_tls \
   -q
 echo "OK: CDF upload gate passed"

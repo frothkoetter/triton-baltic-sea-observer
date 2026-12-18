@@ -1,0 +1,86 @@
+"""TLS / CA resolution for self-contained PutOpenSearchVectorAzure."""
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+
+UPLOAD = Path(__file__).resolve().parents[1] / "upload"
+_PROCESSOR = UPLOAD / "PutOpenSearchVectorAzure.py"
+
+
+def _load_processor_module():
+    import importlib.util
+    from unittest.mock import MagicMock
+
+    for name in (
+        "nifiapi",
+        "nifiapi.flowfiletransform",
+        "nifiapi.properties",
+        "langchain",
+        "langchain.vectorstores",
+    ):
+        sys.modules.setdefault(name, MagicMock())
+    spec = importlib.util.spec_from_file_location("PutOpenSearchVectorAzure", _PROCESSOR)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+az = _load_processor_module()
+
+
+class TestPutOpenSearchVectorAzureTls(unittest.TestCase):
+    def test_https_requires_ca(self) -> None:
+        with unittest.mock.patch.object(az, "_resolve_certificate_path", return_value=""):
+            with self.assertRaises(RuntimeError) as ctx:
+                az._opensearch_tls_params("https://knox.example/cdp-proxy-api", None)
+            self.assertIn("CA_CERTIFICATE_PATH", str(ctx.exception))
+
+    def test_https_with_ca_sets_verify(self) -> None:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".pem", delete=False) as f:
+            f.write("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")
+            pem = f.name
+        try:
+            with unittest.mock.patch.object(az, "_resolve_certificate_path", return_value=pem):
+                params = az._opensearch_tls_params("https://knox.example/", "cm-auto-global_cacerts.pem")
+            self.assertEqual(params["ca_certs"], pem)
+            self.assertTrue(params["verify_certs"])
+        finally:
+            os.unlink(pem)
+
+    def test_discover_prefers_cloudera_autotls_when_default(self) -> None:
+        root = tempfile.mkdtemp()
+        try:
+            sub = os.path.join(root, "AutoTLS")
+            os.makedirs(sub)
+            cluster_pem = os.path.join(sub, az._CA_PEM_BASENAME)
+            with open(cluster_pem, "w", encoding="utf-8") as f:
+                f.write("-----BEGIN CERTIFICATE-----\nCLUSTER\n-----END CERTIFICATE-----\n")
+            ext = tempfile.mkdtemp()
+            bundled = os.path.join(ext, az._CA_PEM_BASENAME)
+            with open(bundled, "w", encoding="utf-8") as f:
+                f.write("-----BEGIN CERTIFICATE-----\nBUNDLED\n-----END CERTIFICATE-----\n")
+            old_candidates = az._NODE_CA_CANDIDATES
+            old_roots = az._CA_SEARCH_ROOTS
+            try:
+                az._NODE_CA_CANDIDATES = (cluster_pem,)
+                az._CA_SEARCH_ROOTS = ()
+                with unittest.mock.patch.object(az, "_EXT_DIR", Path(ext)):
+                    got = az._resolve_certificate_path(az._CA_PEM_BASENAME)
+                self.assertEqual(got, cluster_pem)
+            finally:
+                az._NODE_CA_CANDIDATES = old_candidates
+                az._CA_SEARCH_ROOTS = old_roots
+            shutil.rmtree(ext)
+        finally:
+            shutil.rmtree(root)
+
+
+if __name__ == "__main__":
+    unittest.main()
