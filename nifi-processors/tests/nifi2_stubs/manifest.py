@@ -16,6 +16,7 @@ class ManifestControllerServiceDefinition:
 @dataclass(frozen=True)
 class ManifestProperty:
     name: str
+    description: str
     controller_service_definition: ManifestControllerServiceDefinition | None
 
 
@@ -105,7 +106,12 @@ def manifest_property_from_descriptor_info(descriptor_info: dict[str, Any]) -> M
         descriptor_info.get("controller_service_definition")
     )
     name = descriptor_info.get("name") or ""
-    return ManifestProperty(name=name, controller_service_definition=cs)
+    description = descriptor_info.get("description") or ""
+    return ManifestProperty(
+        name=name,
+        description=description,
+        controller_service_definition=cs,
+    )
 
 
 def inspect_processor_module(module_path: Path) -> dict[str, ManifestProperty]:

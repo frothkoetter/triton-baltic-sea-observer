@@ -27,6 +27,7 @@ except ImportError:
 
 from triton_embed_opensearch import ingest_flowfile_cloud
 from triton_nifi_kerberos import (
+    kerberos_credential_diagnostics,
     legacy_kerberos_override_set,
     login_kerberos_principal_password,
     login_kerberos_user,
@@ -40,7 +41,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.27"
+        version = "1.3.29"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -218,7 +219,6 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         INDEX_NAME,
         TEXT_FIELD,
         VECTOR_FIELD,
-        KERBEROS_USER_SERVICE,
         KERBEROS_USER_SERVICE_HINT,
         KERBEROS_PRINCIPAL,
         KERBEROS_PASSWORD,
@@ -239,7 +239,8 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         self._kerberos_error: str | None = None
 
     def getPropertyDescriptors(self):
-        return self.property_descriptors
+        # KERBEROS_USER_SERVICE omitted from property_descriptors (CDF broken CS picker).
+        return self.property_descriptors + [self.KERBEROS_USER_SERVICE]
 
     @staticmethod
     def _expects_kerberos(host: str, user: str, password: str) -> bool:
@@ -275,12 +276,19 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     def onScheduled(self, context):
         self._kerberos_user = None
         self._kerberos_error = None
+        self._kerberos_login_path = ""
         user = (context.getProperty(self.USERNAME).getValue() or "").strip()
         password = (context.getProperty(self.PASSWORD).getValue() or "").strip()
         host = context.getProperty(self.HTTP_HOST).getValue() or ""
         if not self._expects_kerberos(host, user, password):
             return
+        self._kerberos_cs_lookup = False
         try:
+            from triton_nifi_kerberos import controller_service_lookup
+
+            self._kerberos_cs_lookup = controller_service_lookup(
+                context, JvmHolder.jvm
+            ) is not None
             service = resolve_kerberos_controller_service(
                 context,
                 krb_descriptor=self.KERBEROS_USER_SERVICE,
@@ -290,6 +298,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
             )
             if service is not None:
                 self._kerberos_user = login_kerberos_user(service)
+                self._kerberos_login_path = "controller_service"
                 return
             krb_principal = (
                 context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or ""
@@ -302,6 +311,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 self._kerberos_user = login_kerberos_principal_password(
                     JvmHolder.jvm, krb_principal, krb_password
                 )
+                self._kerberos_login_path = "principal_password"
                 return
             self._kerberos_error = (
                 "CDF: Kerberos User Service dropdown unavailable — set Kerberos Principal "
@@ -376,19 +386,46 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
             )
         if self._expects_kerberos(host, user, password):
             if self._kerberos_error:
+                krb_principal = (
+                    context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or ""
+                )
+                krb_pwd_prop = context.getProperty(self.KERBEROS_PASSWORD)
+                krb_password = (
+                    krb_pwd_prop.getValue() if krb_pwd_prop is not None else None
+                ) or ""
+                fail = {"rag.error": self._kerberos_error}
+                fail.update(
+                    kerberos_credential_diagnostics(krb_principal, krb_password)
+                )
+                if self._kerberos_login_path:
+                    fail["rag.kerberos.login.path"] = self._kerberos_login_path
+                fail["rag.kerberos.cs.lookup"] = str(
+                    getattr(self, "_kerberos_cs_lookup", False)
+                ).lower()
                 return FlowFileTransformResult(
                     relationship="failure",
-                    attributes={"rag.error": self._kerberos_error},
+                    attributes=fail,
                 )
             if not self._kerberos_user:
+                krb_principal = (
+                    context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or ""
+                )
+                krb_pwd_prop = context.getProperty(self.KERBEROS_PASSWORD)
+                krb_password = (
+                    krb_pwd_prop.getValue() if krb_pwd_prop is not None else None
+                ) or ""
+                fail = {
+                    "rag.error": (
+                        "Kerberos required for CSS :9200 but no login — stop/start processor "
+                        "after PG KerberosPasswordUserService is ENABLED (same as FetchCDP)"
+                    ),
+                }
+                fail.update(
+                    kerberos_credential_diagnostics(krb_principal, krb_password)
+                )
                 return FlowFileTransformResult(
                     relationship="failure",
-                    attributes={
-                        "rag.error": (
-                            "Kerberos required for CSS :9200 but no login — stop/start processor "
-                            "after PG KerberosPasswordUserService is ENABLED (same as FetchCDP)"
-                        ),
-                    },
+                    attributes=fail,
                 )
         if self._kerberos_explicit(context) and (user or password):
             return FlowFileTransformResult(

@@ -36,6 +36,7 @@ EMBEDPUT_JAAS_APP_NAME = "EmbedPutKrbPassword"
 KERBEROS_USER_SERVICE_FQN = "org.apache.nifi.kerberos.KerberosUserService"
 KERBEROS_PASSWORD_USER_FQN = "org.apache.nifi.security.krb.KerberosPasswordUser"
 _KERBEROS_CLASSLOADER_ANCHORS = (
+    "org.apache.nifi.python.processor.FlowFileTransform",
     "org.apache.nifi.kerberos.KerberosPasswordUserService",
     "org.apache.nifi.kerberos.KerberosUserService",
     "org.apache.nifi.security.krb.ConfigurationUtil",
@@ -44,6 +45,38 @@ _KERBEROS_CLASSLOADER_ANCHORS = (
 _UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
+_UNWRAP_ATTRS = (
+    "getJavaProcessContext",
+    "javaProcessContext",
+    "_java_process_context",
+    "_process_context",
+    "process_context",
+    "_processContext",
+    "processContext",
+    "_delegate",
+    "delegate",
+    "java_delegate",
+)
+_MAX_UNWRAP_NODES = 32
+
+
+def _is_unit_test_mock(obj: Any) -> bool:
+    cls = type(obj)
+    return cls.__module__ == "unittest.mock" and cls.__name__ in {
+        "MagicMock",
+        "NonCallableMagicMock",
+        "Mock",
+    }
+
+
+def _attr_no_mock_autocreate(obj: Any, name: str) -> Any:
+    """Read attribute without creating unittest.mock children (prevents unwrap blow-ups)."""
+    if _is_unit_test_mock(obj):
+        children = getattr(obj, "_mock_children", None)
+        if not children or name not in children:
+            return None
+        return children[name]
+    return getattr(obj, name, None)
 
 
 def parse_kerberos_service_hint(raw: str | None) -> tuple[str | None, str | None]:
@@ -59,30 +92,48 @@ def parse_kerberos_service_hint(raw: str | None) -> tuple[str | None, str | None
     return None, text
 
 
+def _unwrap_java_process_context(context: Any) -> Any:
+    """Reach a Java ProcessContext from CDF Python wrappers (for CS lookup)."""
+    seen: set[int] = set()
+    queue: list[Any] = [context]
+    while queue and len(seen) < _MAX_UNWRAP_NODES:
+        cur = queue.pop(0)
+        if cur is None or id(cur) in seen:
+            continue
+        seen.add(id(cur))
+        for attr in _UNWRAP_ATTRS:
+            inner = _attr_no_mock_autocreate(cur, attr)
+            if inner is None:
+                continue
+            if callable(inner):
+                try:
+                    inner = inner()
+                except TypeError:
+                    continue
+            if inner is None or inner is cur:
+                continue
+            lookup_fn = getattr(inner, "getControllerServiceLookup", None)
+            if callable(lookup_fn):
+                try:
+                    if lookup_fn() is not None:
+                        return inner
+                except Exception:
+                    pass
+            queue.append(inner)
+    return None
+
+
 def controller_service_lookup(context: Any, jvm: Any) -> Any:
-    direct = getattr(context, "getControllerServiceLookup", None)
+    java_ctx = _unwrap_java_process_context(context)
+    if java_ctx is not None:
+        lookup_fn = getattr(java_ctx, "getControllerServiceLookup", None)
+        if callable(lookup_fn):
+            lookup = lookup_fn()
+            if lookup is not None:
+                return lookup
+    direct = _attr_no_mock_autocreate(context, "getControllerServiceLookup")
     if callable(direct):
         return direct()
-    for attr in (
-        "getJavaProcessContext",
-        "javaProcessContext",
-        "_java_process_context",
-        "_process_context",
-        "process_context",
-        "_processContext",
-        "processContext",
-    ):
-        inner = getattr(context, attr, None)
-        if inner is None:
-            continue
-        if callable(inner):
-            try:
-                inner = inner()
-            except TypeError:
-                continue
-        lookup = getattr(inner, "getControllerServiceLookup", None)
-        if callable(lookup):
-            return lookup()
     return None
 
 
@@ -137,13 +188,37 @@ def service_from_name(lookup: Any, jvm: Any, display_name: str) -> Any:
     )
 
 
-def sole_enabled_kerberos_service(lookup: Any, jvm: Any) -> Any:
-    """When the PG has exactly one ENABLED KerberosUserService, use it (ReadyFlow)."""
+def _enabled_kerberos_password_service_ids(lookup: Any, jvm: Any) -> list[str]:
+    """ENABLED KerberosPasswordUserService instances in this PG (ReadyFlow / FetchCDP)."""
+    enabled: list[str] = []
     cs_iface = jvm.org.apache.nifi.kerberos.KerberosUserService
-    enabled_ids: list[str] = []
     for sid in _iter_java_set(lookup.getControllerServiceIdentifiers(cs_iface)):
         if _service_enabled(lookup, sid):
-            enabled_ids.append(str(sid))
+            enabled.append(str(sid))
+    if enabled:
+        return enabled
+    try:
+        base = jvm.org.apache.nifi.controller.ControllerService
+        for sid in _iter_java_set(lookup.getControllerServiceIdentifiers(base)):
+            if not _service_enabled(lookup, sid):
+                continue
+            node = lookup.getControllerService(sid)
+            if node is None:
+                continue
+            service = node.getService()
+            if service is None:
+                continue
+            name = str(service.getClass().getName())
+            if "KerberosPasswordUserService" in name:
+                enabled.append(str(sid))
+    except Exception:
+        pass
+    return enabled
+
+
+def sole_enabled_kerberos_service(lookup: Any, jvm: Any) -> Any:
+    """When the PG has exactly one ENABLED KerberosUserService, use it (ReadyFlow)."""
+    enabled_ids = _enabled_kerberos_password_service_ids(lookup, jvm)
     if len(enabled_ids) == 1:
         return service_from_id(lookup, enabled_ids[0], jvm)
     return None
@@ -228,30 +303,52 @@ def resolve_kerberos_controller_service(
     return None
 
 
+def _append_class_loader(loaders: list[Any], seen: set[int], loader: Any) -> None:
+    if loader is None:
+        return
+    try:
+        key = int(loader.hashCode())
+    except Exception:
+        key = id(loader)
+    if key in seen:
+        return
+    seen.add(key)
+    loaders.append(loader)
+    try:
+        parent = loader.getParent()
+    except Exception:
+        parent = None
+    if parent is not None:
+        _append_class_loader(loaders, seen, parent)
+
+
 def jvm_load_class(jvm: Any, fqn: str, *, preferred_loader: Any = None) -> Any:
     """
     Load a JVM class from NiFi NAR classloaders (Py4J default Class.forName often fails).
     """
     jclass = jvm.java.lang.Class
     loaders: list[Any] = []
+    seen: set[int] = set()
     if preferred_loader is not None:
-        loaders.append(preferred_loader)
+        _append_class_loader(loaders, seen, preferred_loader)
     try:
-        tcl = jvm.java.lang.Thread.currentThread().getContextClassLoader()
-        if tcl is not None:
-            loaders.append(tcl)
+        _append_class_loader(
+            loaders, seen, jvm.java.lang.Thread.currentThread().getContextClassLoader()
+        )
+    except Exception:
+        pass
+    try:
+        _append_class_loader(loaders, seen, jclass.forName("java.lang.Object").getClassLoader())
     except Exception:
         pass
     for anchor_fqn in _KERBEROS_CLASSLOADER_ANCHORS:
-        for loader in loaders + [None]:
+        for loader in list(loaders) + [None]:
             try:
                 if loader is None:
                     anchor = jclass.forName(anchor_fqn)
                 else:
                     anchor = jclass.forName(anchor_fqn, True, loader)
-                al = anchor.getClassLoader()
-                if al is not None:
-                    loaders.append(al)
+                _append_class_loader(loaders, seen, anchor.getClassLoader())
                 break
             except Exception:
                 continue
@@ -340,6 +437,53 @@ def apply_ticket_cache_to_jvm(jvm: Any | None, ccache_path: str) -> None:
         pass
 
 
+def kerberos_credential_diagnostics(principal: str | None, password: str | None) -> dict[str, str]:
+    """Safe hints for flowfile attributes (no secret values)."""
+    princ = normalize_kerberos_principal(principal)
+    pwd = normalize_kerberos_password(password)
+    return {
+        "rag.kerberos.principal.len": str(len(princ)),
+        "rag.kerberos.principal.has_at": str("@" in princ).lower(),
+        "rag.kerberos.principal.has_slash": str("/" in princ).lower(),
+        "rag.kerberos.password.len": str(len(pwd)),
+        "rag.kerberos.password.empty": str(not bool(pwd)).lower(),
+    }
+
+
+def _kinit_java_process(
+    jvm: Any,
+    *,
+    argv: list[str],
+    password: str,
+    env: dict[str, str],
+) -> tuple[int, str]:
+    """Run kinit via JVM ProcessBuilder (same env semantics as NiFi JVM)."""
+    arrays = jvm.java.util.Arrays
+    pb = jvm.java.lang.ProcessBuilder(arrays.asList(argv))
+    jenv = pb.environment()
+    for key, val in env.items():
+        jenv.put(key, val)
+    pb = pb.redirectErrorStream(True)
+    proc = pb.start()
+    writer = jvm.java.io.BufferedWriter(
+        jvm.java.io.OutputStreamWriter(proc.getOutputStream(), "UTF-8")
+    )
+    writer.write(password + "\n")
+    writer.flush()
+    writer.close()
+    rc = int(proc.waitFor())
+    stream = proc.getInputStream()
+    reader = jvm.java.io.BufferedReader(jvm.java.io.InputStreamReader(stream, "UTF-8"))
+    sb = jvm.java.lang.StringBuilder()
+    line = reader.readLine()
+    while line is not None:
+        sb.append(line)
+        sb.append("\n")
+        line = reader.readLine()
+    reader.close()
+    return rc, str(sb)
+
+
 def _kinit_principal_password(
     principal: str,
     password: str,
@@ -361,30 +505,51 @@ def _kinit_principal_password(
         pass
     apply_ticket_cache_to_jvm(jvm, ccache_path)
     env = os.environ.copy()
-    err_text = ""
+    env["KRB5CCNAME"] = f"FILE:{ccache_path}"
+    err_parts: list[str] = []
     argv_variants = (
         [kinit_bin, "-E", "-c", ccache_path, princ],
         [kinit_bin, "-E", princ],
         [kinit_bin, "-c", ccache_path, princ],
         [kinit_bin, princ],
     )
-    for argv in argv_variants:
-        proc = subprocess.run(
-            argv,
-            input=(pwd + "\n").encode("utf-8"),
-            capture_output=True,
-            check=False,
-            env=env,
-        )
-        if proc.returncode == 0:
-            apply_ticket_cache_to_jvm(jvm, ccache_path)
-            return ccache_path
-        err_text = (proc.stderr or proc.stdout or b"").decode("utf-8", errors="replace")
+    runners: list[tuple[str, Any]] = [("python", None)]
+    if jvm is not None:
+        runners.insert(0, ("java", jvm))
+
+    for runner_name, runner in runners:
+        for argv in argv_variants:
+            try:
+                if runner_name == "java" and runner is not None:
+                    rc, out = _kinit_java_process(runner, argv=argv, password=pwd, env=env)
+                    if rc == 0:
+                        apply_ticket_cache_to_jvm(jvm, ccache_path)
+                        return ccache_path
+                    err_parts.append(f"java-kinit: {(out or '')[:300]}")
+                else:
+                    proc = subprocess.run(
+                        argv,
+                        input=(pwd + "\n").encode("utf-8"),
+                        capture_output=True,
+                        check=False,
+                        env=env,
+                    )
+                    if proc.returncode == 0:
+                        apply_ticket_cache_to_jvm(jvm, ccache_path)
+                        return ccache_path
+                    err_parts.append(
+                        (proc.stderr or proc.stdout or b"").decode("utf-8", errors="replace")[
+                            :300
+                        ]
+                    )
+            except Exception as exc:
+                err_parts.append(f"{runner_name}-kinit: {str(exc)[:200]}")
     try:
         os.unlink(ccache_path)
     except OSError:
         pass
-    raise RuntimeError(f"kinit failed: {err_text[:400]}")
+    tail = err_parts[-1] if err_parts else "unknown"
+    raise RuntimeError(f"kinit failed: {tail[:400]}")
 
 
 def _write_embedput_jaas_conf(
@@ -597,41 +762,17 @@ def diagnose_kerberos_login_paths(
 
 def login_kerberos_jaas_password(jvm: Any, principal: str, password: str) -> JaasKerberosDoAs:
     """
-    CDF Python: kinit + ticket-cache JAAS first (avoids broken Py4J CallbackHandler).
+    CDF Python: kinit + ticket-cache JAAS only (Py4J CallbackHandler / ConfigurationUtil broken).
     """
-    errors: list[str] = []
     try:
         return _login_kerberos_kinit_ticket_cache(jvm, principal, password)
     except Exception as exc:
-        errors.append(f"kinit-cache: {str(exc)[:400]}")
-
-    handler = _JaasPasswordCallbackHandler(jvm, principal, password)
-    try:
-        config = _nifi_jaas_configuration(jvm, principal)
-        login_context = jvm.javax.security.auth.login.LoginContext(
-            EMBEDPUT_JAAS_APP_NAME,
-            None,
-            handler,
-            config,
-        )
-        login_context.login()
-        subject = login_context.getSubject()
-        if subject is not None:
-            return JaasKerberosDoAs(jvm, login_context, subject)
-        errors.append("ConfigurationUtil: login ok but no Subject")
-    except Exception as exc:
-        errors.append(f"ConfigurationUtil: {str(exc)[:200]}")
-
-    try:
-        return _login_kerberos_jaas_with_temp_conf(
-            jvm, principal, handler=handler, use_ticket_cache=False
-        )
-    except Exception as exc:
-        errors.append(f"jaas-callback: {str(exc)[:300]}")
-    raise RuntimeError(
-        "JAAS Kerberos login failed — CDP Workload User/Password, kinit on NiFi pod, krb5. "
-        + " | ".join(errors[:4])
-    )
+        kinit_msg = str(exc)[:400]
+        raise RuntimeError(
+            "Kerberos kinit + ticket-cache failed on NiFi pod — use same Principal/Password as "
+            "ENABLED KerberosPasswordUserService (FetchCDP) or wire Kerberos User Service. "
+            f"kinit-cache: {kinit_msg}"
+        ) from exc
 
 
 def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any:
@@ -656,6 +797,18 @@ def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any
     return login_kerberos_jaas_password(jvm, princ, pwd)
 
 
+def _password_char_array(jvm: Any, password: str) -> Any:
+    """JDK char[] for PasswordCallback (Py4J may return Python str from java.lang.String)."""
+    try:
+        string_cls = jvm_load_class(jvm, "java.lang.String")
+        jstr = string_cls(password)
+        if hasattr(jstr, "toCharArray"):
+            return jstr.toCharArray()
+    except Exception:
+        pass
+    return list(password)
+
+
 class _JaasPasswordCallbackHandler:
     """Supplies principal + password to Krb5LoginModule."""
 
@@ -669,7 +822,7 @@ class _JaasPasswordCallbackHandler:
 
     def handle(self, callbacks: Any) -> None:
         jvm = self._jvm
-        pwd_chars = jvm.java.lang.String(self._password).toCharArray()
+        pwd_chars = _password_char_array(jvm, self._password)
         items: list[Any] = []
         try:
             n = int(callbacks.length)
