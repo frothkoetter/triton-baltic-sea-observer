@@ -133,7 +133,7 @@ def embedput_login_blockers(
             blockers.append(f"kinit_failed — {kinit_msg[:200]}")
 
     cb = str((login_paths or {}).get("jaas_callback") or "")
-    if "Py4J" in cb or "Python Proxy" in cb:
+    if "Py4J" in cb or "Python Proxy" in cb or "Cannot convert java.lang.Integer to char" in cb:
         blockers.append(
             "jaas_py4j_callback_broken — primary path must be kinit + ticket cache (1.3.27+)"
         )

@@ -12,7 +12,7 @@ from typing import Any
 from triton_tls_ca import _usable_pem, resolve_ca_certificate_path
 
 # Bump when changing JVM HTTPS helpers (redeploy with EmbedPut .py bundle).
-MODULE_VERSION = "1.3.19"
+MODULE_VERSION = "1.3.20"
 
 
 def ssl_context_for_opensearch(
@@ -376,8 +376,10 @@ def _java_char_array(jvm, text: str):
     except AttributeError:
         char_type = jvm.java.lang.Class.forName("char")
     arr = jvm.java.lang.reflect.Array.newInstance(char_type, len(pwd))
+    reflect = jvm.java.lang.reflect.Array
     for i, ch in enumerate(pwd):
-        arr[i] = ord(ch)
+        # Py4J: index assign with ord(int) fails (Integer → char); use Array.set + str
+        reflect.set(arr, i, ch)
     return arr
 
 

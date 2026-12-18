@@ -905,6 +905,8 @@ def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any
 
 def _password_char_array(jvm: Any, password: str) -> Any:
     """JDK char[] for PasswordCallback (Py4J cannot pass Python list to setPassword)."""
+    from triton_opensearch_kerberos import _java_char_array
+
     pwd = password or ""
     if not pwd:
         try:
@@ -912,6 +914,9 @@ def _password_char_array(jvm: Any, password: str) -> Any:
         except AttributeError:
             char_type = jvm.java.lang.Class.forName("char")
         return jvm.java.lang.reflect.Array.newInstance(char_type, 0)
+    chars = _java_char_array(jvm, pwd)
+    if chars is not None:
+        return chars
     try:
         string_cls = jvm_load_class(jvm, "java.lang.String")
         jstr = string_cls(pwd)
@@ -919,18 +924,7 @@ def _password_char_array(jvm: Any, password: str) -> Any:
             return jstr.toCharArray()
     except Exception:
         pass
-    try:
-        return jvm.java.lang.String(pwd).toCharArray()
-    except (AttributeError, TypeError):
-        pass
-    try:
-        char_type = jvm.java.lang.Character.TYPE
-    except AttributeError:
-        char_type = jvm.java.lang.Class.forName("char")
-    arr = jvm.java.lang.reflect.Array.newInstance(char_type, len(pwd))
-    for i, ch in enumerate(pwd):
-        arr[i] = ord(ch)
-    return arr
+    raise RuntimeError("Could not build Java char[] for Kerberos password callback")
 
 
 class _JaasPasswordCallbackHandler:

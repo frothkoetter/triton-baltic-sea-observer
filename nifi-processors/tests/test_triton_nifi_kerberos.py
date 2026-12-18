@@ -70,27 +70,31 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertIn("kinit-cache:", msg)
         self.assertNotIn("jaas-callback:", msg)
 
-    def test_password_char_array_uses_java_reflect_array(self) -> None:
+    def test_password_char_array_delegates_to_java_char_array(self) -> None:
         from triton_nifi_kerberos import _password_char_array
 
         jvm = MagicMock()
-
-        class _CharArray:
-            def __init__(self, n: int) -> None:
-                self.data = [0] * n
-
-            def __setitem__(self, i: int, v: int) -> None:
-                self.data[i] = v
-
-        jvm.java.lang.reflect.Array.newInstance.side_effect = lambda _t, n: _CharArray(n)
+        char_arr = object()
         with unittest.mock.patch(
-            "triton_nifi_kerberos.jvm_load_class",
-            side_effect=RuntimeError("no java String"),
-        ):
-            jvm.java.lang.String.side_effect = TypeError("stub str")
+            "triton_opensearch_kerberos._java_char_array",
+            return_value=char_arr,
+        ) as mock_java:
             got = _password_char_array(jvm, "ab")
-        self.assertEqual(got.data, [97, 98])
-        self.assertEqual(jvm.java.lang.reflect.Array.newInstance.call_count, 1)
+        self.assertIs(got, char_arr)
+        mock_java.assert_called_once_with(jvm, "ab")
+
+    def test_java_char_array_uses_reflect_set_not_ord(self) -> None:
+        from triton_opensearch_kerberos import _java_char_array
+
+        jvm = MagicMock()
+        jvm.java.lang.String.return_value.toCharArray.side_effect = TypeError("stub")
+        arr_obj = object()
+        jvm.java.lang.reflect.Array.newInstance.return_value = arr_obj
+        chars: list[str] = []
+        jvm.java.lang.reflect.Array.set.side_effect = lambda a, i, ch: chars.append(ch)
+        got = _java_char_array(jvm, "xy")
+        self.assertIs(got, arr_obj)
+        self.assertEqual(chars, ["x", "y"])
 
     def test_jaas_login_prefers_kinit_ticket_cache(self) -> None:
         jvm = MagicMock()
