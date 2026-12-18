@@ -123,8 +123,71 @@ def _unwrap_java_process_context(context: Any) -> Any:
     return None
 
 
+def resolved_property_value(prop: Any) -> str:
+    """NiFi PropertyValue: EL + parameter resolution (same as Java evaluateAttributeExpressions)."""
+    if prop is None:
+        return ""
+    try:
+        eval_fn = getattr(prop, "evaluateAttributeExpressions", None)
+        if callable(eval_fn):
+            evaluated = eval_fn()
+            if evaluated is not None:
+                val = getattr(evaluated, "getValue", None)
+                if callable(val):
+                    text = val()
+                    if text is not None and str(text).strip():
+                        return str(text)
+    except Exception:
+        pass
+    try:
+        raw = prop.getValue()
+        return str(raw) if raw is not None else ""
+    except Exception:
+        return ""
+
+
+def as_controller_service(prop: Any) -> Any:
+    """Python PropertyValue.asControllerService(); tolerate CDF wrappers."""
+    if prop is None:
+        return None
+    try:
+        svc = prop.asControllerService()
+        if svc is not None:
+            return svc
+    except Exception:
+        pass
+    for attr in ("getJavaPropertyValue", "javaPropertyValue", "_property_value"):
+        inner = _attr_no_mock_autocreate(prop, attr)
+        if inner is None:
+            continue
+        if callable(inner):
+            try:
+                inner = inner()
+            except TypeError:
+                continue
+        try:
+            svc = inner.asControllerService()
+            if svc is not None:
+                return svc
+        except Exception:
+            continue
+    return None
+
+
 def controller_service_lookup(context: Any, jvm: Any) -> Any:
     """ControllerServiceLookup when exposed; CDF Python often only has asControllerService()."""
+    java_pc = _attr_no_mock_autocreate(context, "getJavaProcessContext")
+    if callable(java_pc):
+        try:
+            inner = java_pc()
+            if inner is not None:
+                lookup_fn = getattr(inner, "getControllerServiceLookup", None)
+                if callable(lookup_fn):
+                    lookup = lookup_fn()
+                    if lookup is not None:
+                        return lookup
+        except Exception:
+            pass
     direct = _attr_no_mock_autocreate(context, "getControllerServiceLookup")
     if callable(direct):
         try:
@@ -271,7 +334,7 @@ def resolve_kerberos_controller_service(
     """
     krb_prop = context.getProperty(krb_descriptor)
     if krb_prop is not None and krb_prop.isSet():
-        service = krb_prop.asControllerService()
+        service = as_controller_service(krb_prop)
         if service is not None:
             return service
 
@@ -425,10 +488,10 @@ def normalize_kerberos_principal(principal: str | None) -> str:
 
 
 def normalize_kerberos_password(password: str | None) -> str:
-    """Strip trailing newlines from NiFi parameters; keep intentional internal spaces."""
+    """Strip NiFi parameter whitespace; keep intentional internal spaces."""
     if password is None:
         return ""
-    return password.rstrip("\r\n")
+    return password.strip("\r\n\t ")
 
 
 def apply_ticket_cache_to_jvm(jvm: Any | None, ccache_path: str) -> None:
@@ -460,13 +523,26 @@ def kerberos_credential_diagnostics(principal: str | None, password: str | None)
     """Safe hints for flowfile attributes (no secret values)."""
     princ = normalize_kerberos_principal(principal)
     pwd = normalize_kerberos_password(password)
-    return {
+    realm = ""
+    local = princ
+    if "@" in princ:
+        local, realm = princ.rsplit("@", 1)
+    out: dict[str, str] = {
         "rag.kerberos.principal.len": str(len(princ)),
         "rag.kerberos.principal.has_at": str("@" in princ).lower(),
         "rag.kerberos.principal.has_slash": str("/" in princ).lower(),
         "rag.kerberos.password.len": str(len(pwd)),
         "rag.kerberos.password.empty": str(not bool(pwd)).lower(),
     }
+    if realm:
+        out["rag.kerberos.principal.realm"] = realm[:80]
+    if local:
+        out["rag.kerberos.principal.local.len"] = str(len(local))
+    if princ.startswith("#{"):
+        out["rag.kerberos.principal.hint"] = "parameter_not_resolved"
+    if pwd.startswith("#{"):
+        out["rag.kerberos.password.hint"] = "parameter_not_resolved"
+    return out
 
 
 def _kinit_java_process(

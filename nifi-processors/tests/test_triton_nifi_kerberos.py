@@ -303,6 +303,36 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         got = controller_service_lookup(wrapper, MagicMock())
         self.assertIs(got, lookup)
 
+    def test_controller_service_lookup_via_get_java_process_context(self) -> None:
+        from triton_nifi_kerberos import controller_service_lookup
+
+        lookup = MagicMock()
+        inner_ctx = MagicMock()
+        inner_ctx.getControllerServiceLookup.return_value = lookup
+        context = MagicMock()
+        context.getJavaProcessContext.return_value = inner_ctx
+        got = controller_service_lookup(context, MagicMock())
+        self.assertIs(got, lookup)
+
+    def test_resolved_property_value_prefers_evaluate_attribute_expressions(self) -> None:
+        from triton_nifi_kerberos import resolved_property_value
+
+        prop = MagicMock()
+        prop.evaluateAttributeExpressions.return_value.getValue.return_value = "evaluated"
+        prop.getValue.return_value = "raw"
+        self.assertEqual(resolved_property_value(prop), "evaluated")
+
+    def test_as_controller_service_falls_back_to_java_property_value(self) -> None:
+        from triton_nifi_kerberos import as_controller_service
+
+        svc = object()
+        prop = MagicMock()
+        prop.asControllerService.return_value = None
+        inner = MagicMock()
+        inner.asControllerService.return_value = svc
+        prop.getJavaPropertyValue.return_value = inner
+        self.assertIs(as_controller_service(prop), svc)
+
 
 if __name__ == "__main__":
     unittest.main()

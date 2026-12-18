@@ -27,12 +27,14 @@ except ImportError:
 
 from triton_embed_opensearch import ingest_flowfile_cloud
 from triton_nifi_kerberos import (
+    as_controller_service,
     kerberos_credential_diagnostics,
     kerberos_password_user_class_visible,
     legacy_kerberos_override_set,
     login_kerberos_principal_password,
     login_kerberos_user,
     resolve_kerberos_controller_service,
+    resolved_property_value,
 )
 from triton_tls_ca import https_tls_viable, resolve_ca_certificate_path
 
@@ -42,7 +44,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.30"
+        version = "1.3.31"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -238,6 +240,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         super().__init__(**kwargs)
         self._kerberos_user = None
         self._kerberos_error: str | None = None
+        self._kerberos_transform_retry = False
 
     def getPropertyDescriptors(self):
         # KERBEROS_USER_SERVICE omitted from property_descriptors (CDF broken CS picker).
@@ -274,63 +277,65 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
             out["rag.azure.key.hint"] = "masked_asterisks_not_a_real_key"
         return out
 
+    def _init_kerberos_session(self, context) -> None:
+        from triton_nifi_kerberos import controller_service_lookup
+
+        self._kerberos_cs_lookup = False
+        self._kerberos_cs_wired = False
+        krb_cs_prop = context.getProperty(self.KERBEROS_USER_SERVICE)
+        if krb_cs_prop is not None and krb_cs_prop.isSet():
+            self._kerberos_cs_wired = as_controller_service(krb_cs_prop) is not None
+        self._kerberos_cs_lookup = controller_service_lookup(
+            context, JvmHolder.jvm
+        ) is not None
+        service = resolve_kerberos_controller_service(
+            context,
+            krb_descriptor=self.KERBEROS_USER_SERVICE,
+            krb_hint_descriptor=self.KERBEROS_USER_SERVICE_HINT,
+            jvm=JvmHolder.jvm,
+            allow_singleton=True,
+        )
+        if service is not None:
+            self._kerberos_user = login_kerberos_user(service)
+            self._kerberos_login_path = "controller_service"
+            self._kerberos_error = None
+            return
+        krb_principal = resolved_property_value(
+            context.getProperty(self.KERBEROS_PRINCIPAL)
+        ).strip()
+        krb_password = resolved_property_value(
+            context.getProperty(self.KERBEROS_PASSWORD)
+        )
+        if krb_principal and krb_password:
+            self._kerberos_user = login_kerberos_principal_password(
+                JvmHolder.jvm, krb_principal, krb_password
+            )
+            self._kerberos_login_path = "principal_password"
+            self._kerberos_error = None
+            return
+        self._kerberos_user = None
+        self._kerberos_error = (
+            "CDF: wire Kerberos User Service to the same ENABLED KerberosPasswordUserService "
+            "as FetchCDP (rag.kerberos.cs.wired=true), or set Kerberos Principal / Password "
+            "to the exact #{CDP Workload User} / #{CDP Workload User Password} on that CS. "
+            "Kerberos Service Override UUID does not work without ControllerServiceLookup."
+        )
+
     def onScheduled(self, context):
         self._kerberos_user = None
         self._kerberos_error = None
         self._kerberos_login_path = ""
+        self._kerberos_transform_retry = False
         user = (context.getProperty(self.USERNAME).getValue() or "").strip()
         password = (context.getProperty(self.PASSWORD).getValue() or "").strip()
         host = context.getProperty(self.HTTP_HOST).getValue() or ""
         if not self._expects_kerberos(host, user, password):
             return
-        self._kerberos_cs_lookup = False
-        self._kerberos_cs_wired = False
         try:
-            from triton_nifi_kerberos import controller_service_lookup
-
-            krb_cs_prop = context.getProperty(self.KERBEROS_USER_SERVICE)
-            if krb_cs_prop is not None and krb_cs_prop.isSet():
-                try:
-                    self._kerberos_cs_wired = (
-                        krb_cs_prop.asControllerService() is not None
-                    )
-                except Exception:
-                    self._kerberos_cs_wired = False
-            self._kerberos_cs_lookup = controller_service_lookup(
-                context, JvmHolder.jvm
-            ) is not None
-            service = resolve_kerberos_controller_service(
-                context,
-                krb_descriptor=self.KERBEROS_USER_SERVICE,
-                krb_hint_descriptor=self.KERBEROS_USER_SERVICE_HINT,
-                jvm=JvmHolder.jvm,
-                allow_singleton=True,
-            )
-            if service is not None:
-                self._kerberos_user = login_kerberos_user(service)
-                self._kerberos_login_path = "controller_service"
-                return
-            krb_principal = (
-                context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or ""
-            ).strip()
-            krb_pwd_prop = context.getProperty(self.KERBEROS_PASSWORD)
-            krb_password = (
-                krb_pwd_prop.getValue() if krb_pwd_prop is not None else None
-            ) or ""
-            if krb_principal and krb_password:
-                self._kerberos_user = login_kerberos_principal_password(
-                    JvmHolder.jvm, krb_principal, krb_password
-                )
-                self._kerberos_login_path = "principal_password"
-                return
-            self._kerberos_error = (
-                "CDF: Kerberos User Service dropdown unavailable — set Kerberos Principal "
-                "to #{CDP Workload User} and Kerberos Password to #{CDP Workload User Password} "
-                "(same as ENABLED KerberosPasswordUserService for FetchCDP). "
-                "Kerberos Service Override UUID does not work on Python processors."
-            )
+            self._init_kerberos_session(context)
         except Exception as exc:
             self._kerberos_error = str(exc)[:2000]
+            self._kerberos_user = None
 
     def onStopped(self, context):
         if self._kerberos_user is not None:
@@ -395,14 +400,20 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 attributes={"rag.error": "OpenAI API Key required for openai type"},
             )
         if self._expects_kerberos(host, user, password):
+            if self._kerberos_error and not self._kerberos_transform_retry:
+                self._kerberos_transform_retry = True
+                try:
+                    self._init_kerberos_session(context)
+                except Exception as exc:
+                    self._kerberos_error = str(exc)[:2000]
+                    self._kerberos_user = None
             if self._kerberos_error:
-                krb_principal = (
-                    context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or ""
+                krb_principal = resolved_property_value(
+                    context.getProperty(self.KERBEROS_PRINCIPAL)
                 )
-                krb_pwd_prop = context.getProperty(self.KERBEROS_PASSWORD)
-                krb_password = (
-                    krb_pwd_prop.getValue() if krb_pwd_prop is not None else None
-                ) or ""
+                krb_password = resolved_property_value(
+                    context.getProperty(self.KERBEROS_PASSWORD)
+                )
                 fail = {"rag.error": self._kerberos_error}
                 fail.update(
                     kerberos_credential_diagnostics(krb_principal, krb_password)
@@ -418,18 +429,25 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
                 fail["rag.kerberos.kpu.class.visible"] = str(
                     kerberos_password_user_class_visible(JvmHolder.jvm)
                 ).lower()
+                if not getattr(self, "_kerberos_cs_wired", False):
+                    fail["rag.kerberos.fix"] = (
+                        "wire_kerberos_user_service_same_as_fetchcdp"
+                    )
+                elif "Pre-authentication failed" in self._kerberos_error:
+                    fail["rag.kerberos.fix"] = (
+                        "principal_password_mismatch_vs_enabled_cs_or_pod_kinit"
+                    )
                 return FlowFileTransformResult(
                     relationship="failure",
                     attributes=fail,
                 )
             if not self._kerberos_user:
-                krb_principal = (
-                    context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or ""
+                krb_principal = resolved_property_value(
+                    context.getProperty(self.KERBEROS_PRINCIPAL)
                 )
-                krb_pwd_prop = context.getProperty(self.KERBEROS_PASSWORD)
-                krb_password = (
-                    krb_pwd_prop.getValue() if krb_pwd_prop is not None else None
-                ) or ""
+                krb_password = resolved_property_value(
+                    context.getProperty(self.KERBEROS_PASSWORD)
+                )
                 fail = {
                     "rag.error": (
                         "Kerberos required for CSS :9200 but no login — stop/start processor "
