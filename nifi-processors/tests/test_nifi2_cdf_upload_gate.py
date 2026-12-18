@@ -52,6 +52,49 @@ class TestNiFi2CdfUploadGate(unittest.TestCase):
         path = UPLOAD / "PutOpenSearchVectorAzure.py"
         ast.parse(path.read_text(encoding="utf-8"))
 
+    def test_put_opensearch_vector_azure_opensearch_props_on_class_body(self) -> None:
+        """NiFi ProcessorInspection walks the processor class — not module-level descriptors."""
+        path = UPLOAD / "PutOpenSearchVectorAzure.py"
+        root = ast.parse(path.read_text(encoding="utf-8"))
+        cls = find_processor_class(root, "PutOpenSearchVectorAzure")
+        assert cls is not None
+
+        def descriptor_names_in(node: ast.AST) -> set[str]:
+            names: set[str] = set()
+            for assign in node.body if isinstance(node, ast.ClassDef) else []:
+                if not isinstance(assign, ast.Assign):
+                    continue
+                if not isinstance(assign.value, ast.Call):
+                    continue
+                func = assign.value.func
+                if isinstance(func, ast.Name) and func.id == "PropertyDescriptor":
+                    for target in assign.targets:
+                        if isinstance(target, ast.Name):
+                            names.add(target.id)
+            return names
+
+        module_level = set()
+        for node in root.body:
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+                func = node.value.func
+                if isinstance(func, ast.Name) and func.id == "PropertyDescriptor":
+                    for target in node.targets:
+                        if isinstance(target, ast.Name):
+                            module_level.add(target.id)
+
+        on_class = descriptor_names_in(cls)
+        for attr in (
+            "HTTP_HOST",
+            "INDEX_NAME",
+            "USERNAME",
+            "PASSWORD",
+            "CERTIFICATE_PATH",
+            "TEXT_FIELD",
+            "VECTOR_FIELD",
+        ):
+            self.assertIn(attr, on_class, f"{attr} must be a class attribute for CDF UI")
+            self.assertNotIn(attr, module_level, f"{attr} must not be module-level")
+
 
 if __name__ == "__main__":
     unittest.main()

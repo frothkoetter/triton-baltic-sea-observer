@@ -6,7 +6,7 @@ Upstream stock [`PutOpenSearchVector`](https://github.com/apache/nifi-python-ext
 
 ## Deploy
 
-**CDF Python Auto-Loader** usually syncs only **`PutOpenSearchVectorAzure.py`** from the flow — **1.1.0+** is self-contained (no helper `.py` imports). You still need:
+**CDF Python Auto-Loader** usually syncs only **`PutOpenSearchVectorAzure.py`** from the flow — **1.1.1+** is self-contained (no helper `.py` imports) and exposes all OpenSearch properties in the UI. You still need:
 
 | File | Required |
 |------|----------|
@@ -25,16 +25,22 @@ After code changes, stop/start the processor or restart NiFi.
 
 ## Configure (mirror stock PutOpenSearchVector)
 
+Copy **all** OpenSearch properties from stock **PutOpenSearchVector** when swapping processors in the UI — otherwise **Index Name is required** and fields like **HTTP Host** are missing from the versioned flow (fixed in code **1.1.1+** by defining props on the processor **class** for CDF manifest).
+
 | Property | Typical TRITON value |
 |----------|---------------------|
 | Azure OpenAI API Key | `#{nato.rag.azure.openai.api.key}` |
 | Azure OpenAI Endpoint | `#{nato.rag.azure.openai.endpoint}` |
 | Azure Deployment Name | `#{nato.rag.azure.openai.deployment}` |
 | Azure API Version | `2024-02-01` |
-| HTTP Host | Same as stock (Knox `cdp-proxy-api` or your working URL) |
-| Username / Password | Same as stock |
-| Certificate Path | Default **`cm-auto-global_cacerts.pem`** (bundled in `upload/`; see [`CERTIFICATE_BUNDLE.md`](../upload/CERTIFICATE_BUNDLE.md)) |
-| Index / Text / Vector fields | Same as stock; use **Lucene** + **cosinesimil** custom mapping for CSS if you create indices here |
+| HTTP Host | `#{nato.rag.opensearch.host}` |
+| Index Name | `#{nato.rag.opensearch.index}` |
+| Username / Password | `#{nato.rag.opensearch.username}` / `#{nato.rag.opensearch.password}` |
+| Text / Vector Field Name | `#{nato.rag.opensearch.text.field}` / `#{nato.rag.opensearch.vector.field}` |
+| Certificate Path | Default **`cm-auto-global_cacerts.pem`** (see [`CERTIFICATE_BUNDLE.md`](../upload/CERTIFICATE_BUNDLE.md)) |
+| New Index Strategy | **Custom index mapping** + **Engine** Lucene + **Lucene Space Type** cosinesimil (CSS) |
+
+Flow builder helper: `nifi-flow/build_proj_triton_nato_rag_flow.py` → `_put_opensearch_vector_azure_properties()`.
 
 Replace the **PutOpenSearchVector** processor in the canvas with **PutOpenSearchVectorAzure**; keep upstream connections and chunk format (json-lines `text` + `metadata`).
 
