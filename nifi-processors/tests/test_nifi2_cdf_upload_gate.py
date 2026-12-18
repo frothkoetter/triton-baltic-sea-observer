@@ -5,7 +5,13 @@ import ast
 import unittest
 from pathlib import Path
 
-from nifi2_stubs.manifest import find_processor_class, inspect_processor_module
+from nifi2_stubs.manifest import (
+    find_processor_class,
+    inspect_processor_module,
+    pip_dep_list_satisfies,
+    processor_details_dependencies,
+    property_descriptors_in_class_list,
+)
 
 UPLOAD = Path(__file__).resolve().parents[1] / "upload"
 
@@ -13,6 +19,15 @@ NATO_RAG_PROCESSORS: tuple[tuple[str, str], ...] = (
     ("PutOpenSearchVectorAzure.py", "PutOpenSearchVectorAzure"),
     ("EmbedPutOpenSearchVector.py", "EmbedPutOpenSearchVector"),
     ("EmbedPutKerberosLiveTest.py", "EmbedPutKerberosLiveTest"),
+)
+
+# apache/nifi-python-extensions vectorstores/requirements.txt (OpenSearch + LangChain OpenAI path)
+UPSTREAM_VECTORSTORE_OPENSEARCH_PIP = (
+    "langchain",
+    "langchain-community",
+    "opensearch-py",
+    "openai",
+    "tiktoken",
 )
 
 
@@ -94,6 +109,38 @@ class TestNiFi2CdfUploadGate(unittest.TestCase):
         ):
             self.assertIn(attr, on_class, f"{attr} must be a class attribute for CDF UI")
             self.assertNotIn(attr, module_level, f"{attr} must not be module-level")
+
+    def test_put_opensearch_vector_azure_get_property_descriptors_lists_opensearch(self) -> None:
+        path = UPLOAD / "PutOpenSearchVectorAzure.py"
+        root = ast.parse(path.read_text(encoding="utf-8"))
+        cls = find_processor_class(root, "PutOpenSearchVectorAzure")
+        assert cls is not None
+        listed = property_descriptors_in_class_list(cls, root)
+        for attr in (
+            "HTTP_HOST",
+            "INDEX_NAME",
+            "USERNAME",
+            "PASSWORD",
+            "CERTIFICATE_PATH",
+            "TEXT_FIELD",
+            "VECTOR_FIELD",
+        ):
+            self.assertIn(attr, listed, f"{attr} must be in property_descriptors for NiFi UI")
+
+    def test_put_opensearch_vector_azure_pip_deps_match_upstream_vectorstores(self) -> None:
+        """Regression: missing tiktoken broke embed_documents at runtime (langchain OpenAI)."""
+        path = UPLOAD / "PutOpenSearchVectorAzure.py"
+        root = ast.parse(path.read_text(encoding="utf-8"))
+        cls = find_processor_class(root, "PutOpenSearchVectorAzure")
+        assert cls is not None
+        deps = processor_details_dependencies(cls)
+        self.assertTrue(deps, "ProcessorDetails.dependencies must be non-empty")
+        missing = [pkg for pkg in UPSTREAM_VECTORSTORE_OPENSEARCH_PIP if not pip_dep_list_satisfies(deps, pkg)]
+        self.assertEqual(
+            missing,
+            [],
+            f"add to ProcessorDetails.dependencies (upstream vectorstores): {missing}; have {deps}",
+        )
 
 
 if __name__ == "__main__":

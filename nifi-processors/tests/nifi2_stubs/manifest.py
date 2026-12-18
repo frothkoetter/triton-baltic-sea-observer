@@ -144,3 +144,40 @@ def find_processor_class(root: ast.AST, class_name: str) -> ast.ClassDef | None:
         if isinstance(node, ast.ClassDef) and node.name == class_name:
             return node
     return None
+
+
+def find_nested_class(parent: ast.ClassDef, name: str) -> ast.ClassDef | None:
+    for node in parent.body:
+        if isinstance(node, ast.ClassDef) and node.name == name:
+            return node
+    return None
+
+
+def processor_details_dependencies(processor_class: ast.ClassDef) -> list[str]:
+    """Parse ProcessorDetails.dependencies = [\"pkg\", ...] from processor AST."""
+    details = find_nested_class(processor_class, "ProcessorDetails")
+    if details is None:
+        return []
+    for node in details.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            if not isinstance(target, ast.Name) or target.id != "dependencies":
+                continue
+            if isinstance(node.value, ast.List):
+                out: list[str] = []
+                for elt in node.value.elts:
+                    if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                        out.append(elt.value)
+                return out
+    return []
+
+
+def pip_dep_list_satisfies(deps: list[str], package_prefix: str) -> bool:
+    """True if some dependency string names package (before ==, >=, etc.)."""
+    want = package_prefix.lower().replace("_", "-")
+    for dep in deps:
+        head = dep.split("==")[0].split(">=")[0].split("<")[0].strip().lower()
+        if head.replace("_", "-") == want or head.replace("_", "-").startswith(want):
+            return True
+    return False
