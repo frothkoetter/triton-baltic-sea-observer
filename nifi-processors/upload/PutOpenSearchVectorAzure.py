@@ -52,7 +52,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.2"
+        version = "1.0.3"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
@@ -106,12 +106,17 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     )
     NEW_INDEX_STRATEGY = PropertyDescriptor(
         name="New Index Strategy",
+        description=(
+            "Mapping strategy for new index creation. Default template uses "
+            "{engine: nmslib, space_type: l2, ef_search: 512, ef_construction: 512, m: 16}."
+        ),
         allowable_values=[DEFAULT_INDEX_MAPPING, CUSTOM_INDEX_MAPPING],
         default_value=DEFAULT_INDEX_MAPPING,
         required=False,
     )
     ENGINE = PropertyDescriptor(
         name="Engine",
+        description="Approximate k-NN library for indexing and search.",
         allowable_values=ENGINE_VALUES.keys(),
         default_value=NMSLIB[0],
         required=False,
@@ -119,6 +124,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     )
     NMSLIB_SPACE_TYPE = PropertyDescriptor(
         name="NMSLIB Space Type",
+        description="Vector space used to calculate distance between vectors.",
         allowable_values=NMSLIB_SPACE_TYPE_VALUES.keys(),
         default_value=L2[0],
         required=False,
@@ -129,6 +135,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     )
     FAISS_SPACE_TYPE = PropertyDescriptor(
         name="FAISS Space Type",
+        description="Vector space used to calculate distance between vectors.",
         allowable_values=FAISS_SPACE_TYPE_VALUES.keys(),
         default_value=L2[0],
         required=False,
@@ -139,6 +146,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     )
     LUCENE_SPACE_TYPE = PropertyDescriptor(
         name="LUCENE Space Type",
+        description="Vector space used to calculate distance between vectors.",
         allowable_values=LUCENE_SPACE_TYPE_VALUES.keys(),
         default_value=L2[0],
         required=False,
@@ -149,6 +157,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     )
     EF_SEARCH = PropertyDescriptor(
         name="EF Search",
+        description="Dynamic list size during k-NN searches (higher = more accurate, slower).",
         default_value="512",
         required=False,
         validators=[StandardValidators.NON_NEGATIVE_INTEGER_VALIDATOR],
@@ -156,6 +165,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     )
     EF_CONSTRUCTION = PropertyDescriptor(
         name="EF Construction",
+        description="Dynamic list size during k-NN graph creation (higher = more accurate, slower indexing).",
         default_value="512",
         required=False,
         validators=[StandardValidators.NON_NEGATIVE_INTEGER_VALIDATOR],
@@ -163,6 +173,9 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     )
     M = PropertyDescriptor(
         name="M",
+        description=(
+            "Bidirectional links per new element in the k-NN graph; impacts memory (typical range 2–100)."
+        ),
         default_value="16",
         required=False,
         validators=[StandardValidators.NON_NEGATIVE_INTEGER_VALIDATOR],
