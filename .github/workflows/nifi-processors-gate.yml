@@ -1,0 +1,33 @@
+name: NiFi processors gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "nifi-processors/**"
+  pull_request:
+    paths:
+      - "nifi-processors/**"
+
+jobs:
+  cdf-upload-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: CDF NiFi 2.x upload gate (manifest, pip deps, Azure class)
+        run: |
+          cd nifi-processors
+          PYTHONPATH=tests:upload python3 -m unittest \
+            tests.test_nifi2_cdf_upload_gate \
+            tests.test_put_opensearch_vector_azure_manifest \
+            -q
+      - name: TLS CA + kerberos unit tests
+        run: |
+          cd nifi-processors
+          PYTHONPATH=tests:upload python3 -m unittest \
+            tests.test_triton_tls_ca \
+            tests.test_embed_put_kerberos_live_test_manifest \
+            -q

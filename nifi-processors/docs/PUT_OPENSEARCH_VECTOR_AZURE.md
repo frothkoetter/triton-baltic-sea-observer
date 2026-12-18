@@ -25,7 +25,7 @@ so NiFi recreates the environment on next start.
 
 After code changes, stop/start the processor or restart NiFi.
 
-**CI gate:** `cd nifi-processors && PYTHONPATH=tests:upload python3 -m unittest tests.test_nifi2_cdf_upload_gate -q`
+**Gate (local or CI):** `./nifi-processors/scripts/verify_cdf_upload_gate.sh` — also runs on every PR touching `nifi-processors/` (`.github/workflows/nifi-processors-gate.yml`).
 
 ## Configure (mirror stock PutOpenSearchVector)
 
