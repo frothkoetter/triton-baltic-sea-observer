@@ -284,7 +284,7 @@ def _default_ca_bundle_configured(configured: str | None) -> bool:
     return not explicit or Path(explicit).name == _CA_PEM_BASENAME
 
 
-_MERGED_CA_PEM_CACHE: str = ""
+_MERGED_CA_PEM_CACHE: tuple[str, str] = ("", "")
 _CERT_BLOCK_RE = re.compile(
     r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",
     re.DOTALL,
@@ -301,8 +301,9 @@ def _merge_ca_pem_bundle(paths: list[str]) -> str:
     if len(paths) == 1:
         return paths[0]
     key = "|".join(paths)
-    if _MERGED_CA_PEM_CACHE and _usable_pem(_MERGED_CA_PEM_CACHE):
-        return _MERGED_CA_PEM_CACHE
+    cached_key, cached_path = _MERGED_CA_PEM_CACHE
+    if cached_key == key and cached_path and _usable_pem(cached_path):
+        return cached_path
     seen: set[str] = set()
     chunks: list[str] = []
     for path in paths:
@@ -321,7 +322,7 @@ def _merge_ca_pem_bundle(paths: list[str]) -> str:
     os.close(fd)
     with open(out_path, "w", encoding="utf-8") as out:
         out.writelines(chunks)
-    _MERGED_CA_PEM_CACHE = out_path
+    _MERGED_CA_PEM_CACHE = (key, out_path)
     return out_path
 
 
@@ -440,7 +441,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         super().__init__(**kwargs)
 
     class ProcessorDetails:
-        version = "1.1.8"
+        version = "1.1.9"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
@@ -653,11 +654,6 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         EF_CONSTRUCTION,
         M,
     ]
-
-    embeddings = None
-
-    def __init__(self, **kwargs):
-        pass
 
     def getPropertyDescriptors(self):
         return self.property_descriptors

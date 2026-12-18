@@ -134,6 +134,16 @@ class TestNiFi2CdfUploadGate(unittest.TestCase):
         self.assertIn("AzureOpenAIEmbeddings", src)
         self.assertNotIn('openai_api_type="azure"', src)
 
+    def test_put_opensearch_vector_azure_single_init_wires_jvm_holder(self) -> None:
+        path = UPLOAD / "PutOpenSearchVectorAzure.py"
+        root = ast.parse(path.read_text(encoding="utf-8"))
+        cls = find_processor_class(root, "PutOpenSearchVectorAzure")
+        assert cls is not None
+        inits = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"]
+        self.assertEqual(len(inits), 1, "duplicate __init__ breaks JvmHolder.jvm injection on CDF NiFi")
+        src = ast.unparse(inits[0])
+        self.assertIn("JvmHolder", src)
+
     def test_put_opensearch_vector_azure_discovers_cm_autotls_for_https(self) -> None:
         path = UPLOAD / "PutOpenSearchVectorAzure.py"
         src = path.read_text(encoding="utf-8")
