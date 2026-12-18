@@ -65,7 +65,12 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
     )
     KERBEROS_USER_SERVICE = PropertyDescriptor(
         name="Kerberos User Service",
-        description="Optional: same ENABLED KerberosPasswordUserService as FetchCDP.",
+        description=(
+            "CDF Python: drop-down / Add Service often shows **No data to display** — normal. "
+            "Do not create CS here. Use PG **Configure → Controller Services** (wrench on process group). "
+            "Leave empty when exactly one ENABLED KerberosPasswordUserService exists (runtime auto-wire). "
+            "Otherwise set Principal/Password to #{CDP Workload User} / Password (1.1.0+)."
+        ),
         required=False,
         controller_service_definition="org.apache.nifi.controller.ControllerService",
     )
