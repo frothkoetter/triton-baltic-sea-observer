@@ -19,7 +19,6 @@ import json
 import os
 import re
 import shutil
-import ssl
 import subprocess
 import tempfile
 from pathlib import Path
@@ -210,9 +209,7 @@ def _export_truststore_keytool(ts_path: str, ts_pass: str) -> str:
     attempts: list[list[str]] = []
     if ts_pass:
         attempts.append([keytool, "-list", "-rfc", "-keystore", ts_path, "-storepass", ts_pass])
-    attempts.append([keytool, "-list", "-rfc", "-keystore", ts_path, "-storepass", "changeit"])
-    if not ts_pass:
-        attempts.insert(0, [keytool, "-list", "-rfc", "-keystore", ts_path])
+    attempts.append([keytool, "-list", "-rfc", "-keystore", ts_path])
     for cmd in attempts:
         try:
             proc = subprocess.run(
@@ -287,35 +284,79 @@ def _default_ca_bundle_configured(configured: str | None) -> bool:
     return not explicit or Path(explicit).name == _CA_PEM_BASENAME
 
 
-def _resolve_certificate_path(configured: str | None, *, jvm: Any | None = None) -> str:
+_MERGED_CA_PEM_CACHE: str = ""
+_CERT_BLOCK_RE = re.compile(
+    r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",
+    re.DOTALL,
+)
+
+
+def _append_pem_candidates(candidates: list[str], path: str) -> None:
+    if path and _usable_pem(path) and path not in candidates:
+        candidates.append(path)
+
+
+def _merge_ca_pem_bundle(paths: list[str]) -> str:
+    global _MERGED_CA_PEM_CACHE
+    if len(paths) == 1:
+        return paths[0]
+    key = "|".join(paths)
+    if _MERGED_CA_PEM_CACHE and _usable_pem(_MERGED_CA_PEM_CACHE):
+        return _MERGED_CA_PEM_CACHE
+    seen: set[str] = set()
+    chunks: list[str] = []
+    for path in paths:
+        try:
+            text = Path(path).read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for block in _CERT_BLOCK_RE.findall(text):
+            norm = block.strip()
+            if norm and norm not in seen:
+                seen.add(norm)
+                chunks.append(norm + "\n")
+    if not chunks:
+        return paths[0] if paths else ""
+    fd, out_path = tempfile.mkstemp(prefix="nifi-merged-ca-", suffix=".pem")
+    os.close(fd)
+    with open(out_path, "w", encoding="utf-8") as out:
+        out.writelines(chunks)
+    _MERGED_CA_PEM_CACHE = out_path
+    return out_path
+
+
+def _collect_ca_pem_candidates(configured: str | None, *, jvm: Any | None = None) -> list[str]:
     explicit = (configured or "").strip()
+    candidates: list[str] = []
     if explicit and _usable_pem(explicit):
-        return explicit
+        return [explicit]
     for env_key in ("CA_CERTIFICATE_PATH", "TRITON_CA_CERTIFICATE_PATH"):
         env_val = (os.environ.get(env_key) or "").strip()
-        if env_val and _usable_pem(env_val):
-            return env_val
+        if env_val:
+            _append_pem_candidates(candidates, env_val)
     pem_name = Path(explicit).name if explicit else _CA_PEM_BASENAME
     if _default_ca_bundle_configured(configured):
-        found = _discover_ca_certificate_path()
-        if found:
-            return found
-        # Before bundled LE-staging copy beside this .py — NiFi JVM truststore matches Knox on CDP.
-        jvm_ca = _jvm_truststore_ca_path(jvm)
-        if jvm_ca:
-            return jvm_ca
+        _append_pem_candidates(candidates, _jvm_truststore_ca_path(jvm))
+        _append_pem_candidates(candidates, _discover_ca_certificate_path())
+        _append_pem_candidates(candidates, str(_EXT_DIR / pem_name))
+        if pem_name != _CA_PEM_BASENAME:
+            _append_pem_candidates(candidates, str(_EXT_DIR / _CA_PEM_BASENAME))
+        return candidates
     beside = _EXT_DIR / pem_name
-    if _usable_pem(str(beside)):
-        return str(beside)
-    default_beside = _EXT_DIR / _CA_PEM_BASENAME
-    if pem_name != _CA_PEM_BASENAME and _usable_pem(str(default_beside)):
-        return str(default_beside)
-    jvm_ca = _jvm_truststore_ca_path(jvm)
-    if jvm_ca:
-        return jvm_ca
-    if _default_ca_bundle_configured(configured):
+    if beside:
+        _append_pem_candidates(candidates, str(beside))
+    _append_pem_candidates(candidates, _jvm_truststore_ca_path(jvm))
+    _append_pem_candidates(candidates, _discover_ca_certificate_path())
+    return candidates
+
+
+def _resolve_certificate_path(configured: str | None, *, jvm: Any | None = None) -> str:
+    candidates = _collect_ca_pem_candidates(configured, jvm=jvm)
+    if not candidates:
         return ""
-    return _discover_ca_certificate_path()
+    if len(candidates) == 1:
+        return candidates[0]
+    return _merge_ca_pem_bundle(candidates)
 
 
 def _https_opensearch_url(opensearch_url: str) -> bool:
@@ -354,11 +395,12 @@ def _opensearch_tls_params(
         )
     if not ca:
         return {}
-    params: dict = {"ca_certs": ca, "verify_certs": True, "ssl_show_warn": False}
-    try:
-        params["ssl_context"] = ssl.create_default_context(cafile=ca)
-    except ssl.SSLError:
-        pass
+    params: dict = {
+        "ca_certs": ca,
+        "verify_certs": True,
+        "ssl_show_warn": False,
+        "use_ssl": True,
+    }
     return params
 
 
@@ -398,7 +440,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         super().__init__(**kwargs)
 
     class ProcessorDetails:
-        version = "1.1.7"
+        version = "1.1.8"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "

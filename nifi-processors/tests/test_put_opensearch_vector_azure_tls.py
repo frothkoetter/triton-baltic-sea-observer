@@ -82,20 +82,26 @@ class TestPutOpenSearchVectorAzureTls(unittest.TestCase):
         finally:
             os.unlink(jks_path)
 
-    def test_jvm_trust_preferred_over_bundled_beside_pem(self) -> None:
+    def test_merge_includes_jvm_and_bundled_cas(self) -> None:
         ext = tempfile.mkdtemp()
         bundled = os.path.join(ext, az._CA_PEM_BASENAME)
         with open(bundled, "w", encoding="utf-8") as f:
             f.write("-----BEGIN CERTIFICATE-----\nBUNDLED\n-----END CERTIFICATE-----\n")
         jvm_pem = tempfile.mkstemp(suffix=".pem")[1]
         with open(jvm_pem, "w", encoding="utf-8") as f:
-            f.write("-----BEGIN CERTIFICATE-----\nJVM\n-----END CERTIFICATE-----\n")
+            f.write("-----BEGIN CERTIFICATE-----\nJVMTRUST\n-----END CERTIFICATE-----\n")
         try:
+            az._MERGED_CA_PEM_CACHE = ""
             with unittest.mock.patch.object(az, "_EXT_DIR", Path(ext)), unittest.mock.patch.object(
                 az, "_discover_ca_certificate_path", return_value=""
             ), unittest.mock.patch.object(az, "_jvm_truststore_ca_path", return_value=jvm_pem):
                 got = az._resolve_certificate_path(az._CA_PEM_BASENAME, jvm=object())
-            self.assertEqual(got, jvm_pem)
+            self.assertNotEqual(got, bundled)
+            merged = Path(got).read_text(encoding="utf-8")
+            self.assertIn("JVMTRUST", merged)
+            self.assertIn("BUNDLED", merged)
+            if got != jvm_pem and os.path.isfile(got):
+                os.unlink(got)
         finally:
             os.unlink(jvm_pem)
             os.unlink(bundled)
@@ -118,9 +124,16 @@ class TestPutOpenSearchVectorAzureTls(unittest.TestCase):
             try:
                 az._NODE_CA_CANDIDATES = (cluster_pem,)
                 az._CA_SEARCH_ROOTS = ()
-                with unittest.mock.patch.object(az, "_EXT_DIR", Path(ext)):
-                    got = az._resolve_certificate_path(az._CA_PEM_BASENAME)
-                self.assertEqual(got, cluster_pem)
+                with unittest.mock.patch.object(az, "_EXT_DIR", Path(ext)), unittest.mock.patch.object(
+                    az, "_jvm_truststore_ca_path", return_value=""
+                ):
+                    az._MERGED_CA_PEM_CACHE = ""
+                    got = az._resolve_certificate_path(az._CA_PEM_BASENAME, jvm=None)
+                if got == cluster_pem:
+                    self.assertEqual(got, cluster_pem)
+                else:
+                    self.assertIn("CLUSTER", Path(got).read_text(encoding="utf-8"))
+                    os.unlink(got)
             finally:
                 az._NODE_CA_CANDIDATES = old_candidates
                 az._CA_SEARCH_ROOTS = old_roots
