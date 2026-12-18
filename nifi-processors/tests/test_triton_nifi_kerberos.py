@@ -69,17 +69,27 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertIn("kinit-cache:", msg)
         self.assertNotIn("jaas-callback:", msg)
 
-    def test_password_char_array_falls_back_to_list(self) -> None:
+    def test_password_char_array_uses_java_reflect_array(self) -> None:
         from triton_nifi_kerberos import _password_char_array
 
         jvm = MagicMock()
-        jvm_load = unittest.mock.patch(
+
+        class _CharArray:
+            def __init__(self, n: int) -> None:
+                self.data = [0] * n
+
+            def __setitem__(self, i: int, v: int) -> None:
+                self.data[i] = v
+
+        jvm.java.lang.reflect.Array.newInstance.side_effect = lambda _t, n: _CharArray(n)
+        with unittest.mock.patch(
             "triton_nifi_kerberos.jvm_load_class",
             side_effect=RuntimeError("no java String"),
-        )
-        with jvm_load:
+        ):
+            jvm.java.lang.String.side_effect = TypeError("stub str")
             got = _password_char_array(jvm, "ab")
-        self.assertEqual(got, ["a", "b"])
+        self.assertEqual(got.data, [97, 98])
+        self.assertEqual(jvm.java.lang.reflect.Array.newInstance.call_count, 1)
 
     def test_jaas_login_prefers_kinit_ticket_cache(self) -> None:
         jvm = MagicMock()

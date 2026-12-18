@@ -29,7 +29,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.5"
+        version = "1.0.6"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
             "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest."
@@ -141,33 +141,46 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
             allow_singleton=True,
         )
         use_principal_login = service is None and principal and password
-        report = run_embedput_kerberos_live_matrix(
-            jvm=JvmHolder.jvm,
-            principal=principal if use_principal_login else "",
-            password=password if use_principal_login else "",
-            http_host=host,
-            index=index,
-            kerberos_service=service,
-            nifi_context=context,
-            ca_certificate_path=ca,
-            insecure_tls=insecure,
-            vector_dim=dim,
-            run_host_kinit=bool(principal and password),
-        )
-        if report.get("steps", {}).get("login", {}).get("user") is not None:
-            report["steps"]["login"] = {
-                k: v for k, v in report["steps"]["login"].items() if k != "user"
-            }
-        self._matrix_ok = bool(report.get("ok"))
-        self._matrix_json = format_matrix_report(report)
+        try:
+            report = run_embedput_kerberos_live_matrix(
+                jvm=JvmHolder.jvm,
+                principal=principal if use_principal_login else "",
+                password=password if use_principal_login else "",
+                http_host=host,
+                index=index,
+                kerberos_service=service,
+                nifi_context=context,
+                ca_certificate_path=ca,
+                insecure_tls=insecure,
+                vector_dim=dim,
+                run_host_kinit=bool(principal and password),
+            )
+            if report.get("steps", {}).get("login", {}).get("user") is not None:
+                report["steps"]["login"] = {
+                    k: v for k, v in report["steps"]["login"].items() if k != "user"
+                }
+            self._matrix_ok = bool(report.get("ok"))
+            self._matrix_json = format_matrix_report(report)
+        except Exception as exc:
+            self._matrix_ok = False
+            self._matrix_json = json.dumps(
+                {
+                    "ok": False,
+                    "error": str(exc)[:2000],
+                    "blockers": ["onScheduled_exception"],
+                },
+                indent=2,
+            )
 
     def transform(self, context, flowfile):
         rel = "success" if self._matrix_ok else "failure"
+        body = self._matrix_json or '{"ok":false,"error":"empty matrix output"}'
         return FlowFileTransformResult(
             relationship=rel,
             attributes={
                 "rag.kerberos.matrix.ok": str(self._matrix_ok).lower(),
+                "rag.kerberos.matrix.chars": str(len(body)),
                 "mime.type": "application/json",
             },
-            contents=self._matrix_json,
+            contents=body,
         )
