@@ -30,7 +30,12 @@ PASSWORD = PropertyDescriptor(
 )
 CERTIFICATE_PATH = PropertyDescriptor(
     name="Certificate Path",
-    description="Path to CA PEM for TLS (optional).",
+    description=(
+        "CA PEM for TLS. Default cm-auto-global_cacerts.pem is shipped in the upload bundle "
+        "(next to this processor on the NiFi node). Replace with CM AutoTLS export for CSS "
+        "master:9200; sandbox Knox often uses the bundled Let's Encrypt staging root."
+    ),
+    default_value="cm-auto-global_cacerts.pem",
     required=False,
     validators=[StandardValidators.NON_EMPTY_VALIDATOR],
 )
@@ -60,14 +65,17 @@ TEXT_FIELD = PropertyDescriptor(
 
 
 def create_authentication_params(context) -> dict:
+    from triton_tls_ca import resolve_upload_relative_ca
+
     username = context.getProperty(USERNAME).getValue()
     password = context.getProperty(PASSWORD).getValue()
     certificate_path = context.getProperty(CERTIFICATE_PATH).getValue()
     params: dict = {}
     if username is not None and password is not None:
         params["http_auth"] = (username, password)
-    if certificate_path is not None:
-        params["ca_certs"] = certificate_path
+    ca = resolve_upload_relative_ca(certificate_path)
+    if ca:
+        params["ca_certs"] = ca
     return params
 
 

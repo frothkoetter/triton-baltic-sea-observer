@@ -2,7 +2,13 @@ import os
 import tempfile
 import unittest
 
-from triton_tls_ca import discover_ca_certificate_path, resolve_ca_certificate_path
+from triton_tls_ca import (
+    CA_PEM_BASENAME,
+    discover_ca_certificate_path,
+    resolve_ca_certificate_path,
+    resolve_upload_relative_ca,
+    upload_extensions_dir,
+)
 
 
 class TestResolveCa(unittest.TestCase):
@@ -56,6 +62,22 @@ class TestResolveCa(unittest.TestCase):
                 mod.NIFI_NODE_CA_CANDIDATES = old_candidates
         finally:
             shutil.rmtree(root)
+
+
+    def test_resolve_upload_relative_ca_beside_extensions(self) -> None:
+        import unittest.mock
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as root:
+            pem = os.path.join(root, CA_PEM_BASENAME)
+            with open(pem, "w", encoding="utf-8") as f:
+                f.write("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")
+            with unittest.mock.patch(
+                "triton_tls_ca.upload_extensions_dir",
+                return_value=Path(root),
+            ):
+                got = resolve_upload_relative_ca(CA_PEM_BASENAME)
+            self.assertEqual(got, pem)
 
 
 if __name__ == "__main__":

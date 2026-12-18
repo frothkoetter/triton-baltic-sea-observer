@@ -44,7 +44,7 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.3.31"
+        version = "1.3.32"
         description = (
             "Azure OpenAI or public OpenAI embeddings + OpenSearch _bulk index. "
             "Kerberos User Service + CA path for CSS master:9200 (like FetchCDPObjectStore). "
@@ -184,9 +184,11 @@ class EmbedPutOpenSearchVector(FlowFileTransform):
     CERTIFICATE_PATH = PropertyDescriptor(
         name="Certificate Path",
         description=(
-            "Leave empty on CDP NiFi — auto-discovers cm-auto-global_cacerts.pem or JVM trustStore "
-            "(Kerberos bulk + Azure embeddings). Set only if AutoTLS uses a non-standard CA path."
+            "Default cm-auto-global_cacerts.pem ships in upload/ beside processors. "
+            "Leave default on Knox/sandbox; replace file with CM AutoTLS export for CSS master:9200. "
+            "Empty still triggers pod discovery + JVM trustStore (1.3.1+)."
         ),
+        default_value="cm-auto-global_cacerts.pem",
         required=False,
     )
     INSECURE_TLS = PropertyDescriptor(
