@@ -18,7 +18,11 @@ from .data_access import (
     summary_table_qualified,
 )
 from .llm_client import chat_completion_text
-from .prompts import build_comparison_prompt, build_situation_prompt
+from .prompts import (
+    build_adatp_fallback_report,
+    build_comparison_prompt,
+    build_situation_prompt,
+)
 from .lagebild_viz_prep import normalize_lagebild_frame, socmint_feed_summary
 from .geo_rewrite import ensure_report_geography
 from .harbour_geography import enrich_harbour_columns, geography_context_block
@@ -68,10 +72,7 @@ def run_pipeline(
     report_time_str = report_time.strftime("%Y-%m-%d %H:%M:%S UTC")
 
     if skip_llm:
-        report_text = (
-            f"Situation Awareness Summary ({report_time_str})\n\n"
-            f"[LLM skipped — dataset only]\n{dataset_summary}\n"
-        )
+        report_text = build_adatp_fallback_report(report_time_str, dataset_summary)
         comparison_text = None
     else:
         messages = build_situation_prompt(report_time_str, dataset_summary, md_table)
