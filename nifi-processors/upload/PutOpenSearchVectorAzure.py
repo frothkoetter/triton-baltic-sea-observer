@@ -6,45 +6,145 @@ and the same HTTP Host / Username / Password / Certificate Path as ReadyFlow.
 No Kerberos — same OpenSearch auth as upstream:
 https://github.com/apache/nifi-python-extensions/blob/main/src/extensions/vectorstores/PutOpenSearchVector.py
 
-Deploy beside this file on the NiFi node (python/extensions):
-  triton_put_opensearch_langchain_utils.py, triton_tls_ca.py, cm-auto-global_cacerts.pem
-(or redeploy the full nifi-processors/upload/ directory).
+Self-contained for CDF Python Auto-Loader (syncs this .py only). Also deploy
+cm-auto-global_cacerts.pem beside this file for the default Certificate Path.
+
+First start may show “In the process of loading Processor code” for ~30–60s while
+pip installs langchain/opensearch-py into the processor venv — that is normal.
 """
 from __future__ import annotations
 
-import sys
+import json
+import os
 from pathlib import Path
-
-_EXT_DIR = Path(__file__).resolve().parent
-if str(_EXT_DIR) not in sys.path:
-    sys.path.insert(0, str(_EXT_DIR))
 
 from langchain.vectorstores import OpenSearchVectorSearch
 from nifiapi.flowfiletransform import FlowFileTransform, FlowFileTransformResult
 from nifiapi.properties import ExpressionLanguageScope, PropertyDependency, PropertyDescriptor, StandardValidators
 
-try:
-    from triton_put_opensearch_langchain_utils import (
-        CERTIFICATE_PATH,
-        COSINESIMIL,
-        HTTP_HOST,
-        INDEX_NAME,
-        L1,
-        L2,
-        LINF,
-        PASSWORD,
-        TEXT_FIELD,
-        USERNAME,
-        VECTOR_FIELD,
-        create_authentication_params,
-        parse_documents,
-    )
-except ModuleNotFoundError as exc:
-    raise ModuleNotFoundError(
-        "Missing triton_put_opensearch_langchain_utils.py (and usually triton_tls_ca.py) "
-        "in the NiFi Python extensions directory next to PutOpenSearchVectorAzure.py. "
-        "Copy the full nifi-processors/upload/ folder or at least those helpers."
-    ) from exc
+_EXT_DIR = Path(__file__).resolve().parent
+_CA_PEM_BASENAME = "cm-auto-global_cacerts.pem"
+
+L2 = ("L2 (Euclidean distance)", "l2")
+L1 = ("L1 (Manhattan distance)", "l1")
+LINF = ("L-infinity (chessboard) distance", "linf")
+COSINESIMIL = ("Cosine similarity", "cosinesimil")
+
+HTTP_HOST = PropertyDescriptor(
+    name="HTTP Host",
+    description="URL where OpenSearch is hosted (same as stock PutOpenSearchVector).",
+    default_value="http://localhost:9200",
+    required=True,
+    validators=[StandardValidators.URL_VALIDATOR],
+)
+USERNAME = PropertyDescriptor(
+    name="Username",
+    description="Basic auth to OpenSearch (Knox cdp-proxy-api).",
+    required=False,
+    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+)
+PASSWORD = PropertyDescriptor(
+    name="Password",
+    description="Basic auth password.",
+    required=False,
+    sensitive=True,
+    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+)
+CERTIFICATE_PATH = PropertyDescriptor(
+    name="Certificate Path",
+    description=(
+        "CA PEM for TLS. Default cm-auto-global_cacerts.pem is shipped in the upload bundle "
+        "(next to this processor on the NiFi node). Replace with CM AutoTLS export for CSS "
+        "master:9200; sandbox Knox often uses the bundled Let's Encrypt staging root."
+    ),
+    default_value="cm-auto-global_cacerts.pem",
+    required=False,
+    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+)
+INDEX_NAME = PropertyDescriptor(
+    name="Index Name",
+    description="OpenSearch index name.",
+    required=True,
+    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+    expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
+)
+VECTOR_FIELD = PropertyDescriptor(
+    name="Vector Field Name",
+    description="knn_vector field name.",
+    default_value="vector_field",
+    required=True,
+    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+    expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
+)
+TEXT_FIELD = PropertyDescriptor(
+    name="Text Field Name",
+    description="Text field name.",
+    default_value="text",
+    required=True,
+    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+    expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
+)
+
+
+def _usable_pem(path: str) -> bool:
+    try:
+        p = Path(path)
+        return p.is_file() and p.stat().st_size > 0 and "-----BEGIN" in p.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return False
+
+
+def _resolve_certificate_path(configured: str | None) -> str:
+    name = (configured or "").strip() or _CA_PEM_BASENAME
+    path = Path(name)
+    if path.is_absolute() and _usable_pem(str(path)):
+        return str(path)
+    beside = _EXT_DIR / path.name
+    if _usable_pem(str(beside)):
+        return str(beside)
+    default_beside = _EXT_DIR / _CA_PEM_BASENAME
+    if _usable_pem(str(default_beside)):
+        return str(default_beside)
+    for env_key in ("CA_CERTIFICATE_PATH", "TRITON_CA_CERTIFICATE_PATH"):
+        env_val = (os.environ.get(env_key) or "").strip()
+        if env_val and _usable_pem(env_val):
+            return env_val
+    return ""
+
+
+def create_authentication_params(context) -> dict:
+    username = context.getProperty(USERNAME).getValue()
+    password = context.getProperty(PASSWORD).getValue()
+    certificate_path = context.getProperty(CERTIFICATE_PATH).getValue()
+    params: dict = {}
+    if username is not None and password is not None:
+        params["http_auth"] = (username, password)
+    ca = _resolve_certificate_path(certificate_path)
+    if ca:
+        params["ca_certs"] = ca
+    return params
+
+
+def parse_documents(json_lines: str, id_field_name: str | None, file_name: str) -> dict:
+    texts: list = []
+    metadatas: list = []
+    ids: list = []
+    for i, line in enumerate(json_lines.split("\n"), start=1):
+        if not line.strip():
+            continue
+        try:
+            doc = json.loads(line)
+        except Exception as exc:
+            raise ValueError(f"Could not parse line {i} as JSON") from exc
+        texts.append(doc.get("text"))
+        metadata = doc.get("metadata") or {}
+        filtered_metadata = {k: v for k, v in metadata.items() if v is not None}
+        metadatas.append(filtered_metadata)
+        doc_id = metadata.get(id_field_name) if id_field_name else None
+        if doc_id is None:
+            doc_id = f"{file_name}-{i}"
+        ids.append(doc_id)
+    return {"texts": texts, "metadatas": metadatas, "ids": ids}
 
 
 class PutOpenSearchVectorAzure(FlowFileTransform):
@@ -52,7 +152,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.3"
+        version = "1.1.0"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "

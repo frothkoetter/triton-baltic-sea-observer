@@ -111,7 +111,7 @@ Der ReadyFlow- und TRITON-**PutOpenSearchVector** (`Embedding Model` = **OpenAI 
 | Ziel | Empfehlung |
 |------|------------|
 | **OpenAI (Standard)** | `nato.rag.openai.api.key` + `nato.rag.openai.model` in **PutOpenSearchVector** (wie Technical Preview ReadyFlow). |
-| **Azure OpenAI** | **`PutOpenSearchVectorAzure` (1.0.0)** — wie Stock **PutOpenSearchVector** (LangChain + Username/Password), nur Azure-Embeddings. Oder **`EmbedPutOpenSearchVector`** nur wenn **master:9200 + Kerberos** (kein Knox-Basic). Siehe `PUT_OPENSEARCH_VECTOR_AZURE.md`. |
+| **Azure OpenAI** | **`PutOpenSearchVectorAzure` (1.1.0+)** — self-contained für CDF Auto-Loader + **`cm-auto-global_cacerts.pem`**. Wie Stock **PutOpenSearchVector** (LangChain + Username/Password), nur Azure-Embeddings. **`EmbedPutOpenSearchVector`** nur wenn **master:9200 + Kerberos**. Siehe `PUT_OPENSEARCH_VECTOR_AZURE.md`. |
 | **Public OpenAI** | Gleicher Prozessor, API Type `openai`, Key `nato.rag.openai.api.key`. |
 | **OpenSearch (CSS)** | Gleiche **ENABLED** **`KerberosPasswordUserService`** wie **FetchCDPObjectStore** → **Kerberos User Service** oder **Kerberos User Service ID** (EmbedPut **1.3.0+**). **Certificate Path** leer (EmbedPut **1.3.1+** findet `cm-auto-global_cacerts.pem` auf dem NiFi-Pod). Username/Password leer. Siehe `EMBED_PUT_OPENSEARCH_VECTOR.md`. |
 
