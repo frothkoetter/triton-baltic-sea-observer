@@ -29,7 +29,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.8"
+        version = "1.0.9"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
             "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest."
@@ -116,13 +116,17 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
             format_matrix_report,
             run_embedput_kerberos_live_matrix,
         )
-        from triton_nifi_kerberos import resolve_kerberos_controller_service
+        from triton_nifi_kerberos import (
+            resolve_kerberos_controller_service,
+            resolved_property_value,
+        )
         from triton_tls_ca import resolve_ca_certificate_path
         self._matrix_json = "{}"
         self._matrix_ok = False
-        principal = (context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or "").strip()
-        pwd_prop = context.getProperty(self.KERBEROS_PASSWORD)
-        password = (pwd_prop.getValue() if pwd_prop is not None else None) or ""
+        principal = resolved_property_value(
+            context.getProperty(self.KERBEROS_PRINCIPAL)
+        ).strip()
+        password = resolved_property_value(context.getProperty(self.KERBEROS_PASSWORD))
         host = context.getProperty(self.HTTP_HOST).getValue() or ""
         index = context.getProperty(self.INDEX_NAME).getValue() or "triton-rag-3072"
         ca = resolve_ca_certificate_path(
@@ -208,11 +212,31 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
             if bulk.get("ok") is not None:
                 attrs["rag.kerberos.matrix.bulk.ok"] = str(bulk.get("ok")).lower()
         cred = report.get("credential") or {}
-        if cred.get("password_len") is not None:
-            attrs["rag.kerberos.matrix.password.len"] = str(cred.get("password_len"))
+        pw_len = cred.get("rag.kerberos.password.len") or cred.get("password_len")
+        if pw_len is not None:
+            attrs["rag.kerberos.matrix.password.len"] = str(pw_len)
+        pw_empty = cred.get("rag.kerberos.password.empty")
+        if pw_empty is not None:
+            attrs["rag.kerberos.matrix.password.empty"] = str(pw_empty)
+        if cred.get("rag.kerberos.principal.hint"):
+            attrs["rag.kerberos.matrix.principal.hint"] = str(
+                cred["rag.kerberos.principal.hint"]
+            )[:256]
+        if cred.get("rag.kerberos.password.hint"):
+            attrs["rag.kerberos.matrix.password.hint"] = str(
+                cred["rag.kerberos.password.hint"]
+            )[:256]
+        login_paths = (report.get("steps") or {}).get("login_paths") or {}
+        path_cred = login_paths.get("credential") or {}
+        if path_cred.get("password_empty") is True:
+            attrs["rag.kerberos.matrix.password.empty"] = "true"
         return attrs
 
     def transform(self, context, flowfile):
+        try:
+            flowfile.getContentsAsBytes()
+        except Exception:
+            pass
         rel = "success" if self._matrix_ok else "failure"
         body = self._matrix_json or '{"ok":false,"error":"empty matrix output"}'
         body_bytes = body.encode("utf-8")
