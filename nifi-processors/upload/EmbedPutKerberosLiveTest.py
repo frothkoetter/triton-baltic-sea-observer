@@ -24,17 +24,12 @@ except ImportError:
     class JvmHolder:  # type: ignore[no-redef]
         jvm = None
 
-from triton_kerberos_live_matrix import format_matrix_report, run_embedput_kerberos_live_matrix
-from triton_nifi_kerberos import resolve_kerberos_controller_service
-from triton_tls_ca import resolve_ca_certificate_path
-
-
 class EmbedPutKerberosLiveTest(FlowFileTransform):
     class Java:
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.4"
+        version = "1.0.5"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
             "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest."
@@ -51,16 +46,19 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         name="Index Name",
         description="e.g. triton-rag-3072",
         default_value="triton-rag-3072",
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         required=True,
     )
     KERBEROS_PRINCIPAL = PropertyDescriptor(
         name="Kerberos Principal",
         description="#{CDP Workload User}",
+        validators=[StandardValidators.ALWAYS_VALID],
         required=False,
     )
     KERBEROS_PASSWORD = PropertyDescriptor(
         name="Kerberos Password",
         description="#{CDP Workload User Password}",
+        validators=[StandardValidators.ALWAYS_VALID],
         required=False,
         sensitive=True,
     )
@@ -73,6 +71,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
     CERTIFICATE_PATH = PropertyDescriptor(
         name="Certificate Path",
         description="TLS CA path (empty = auto like EmbedPut).",
+        validators=[StandardValidators.ALWAYS_VALID],
         required=False,
     )
     INSECURE_TLS = PropertyDescriptor(
@@ -86,6 +85,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         name="Vector Dimension",
         description="Probe bulk vector size (3072 for text-embedding-3-large).",
         default_value="3072",
+        validators=[StandardValidators.POSITIVE_INTEGER_VALIDATOR],
         required=True,
     )
 
@@ -108,7 +108,16 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         self._matrix_json = "{}"
         self._matrix_ok = False
 
+    def getPropertyDescriptors(self):
+        return list(self.property_descriptors)
+
     def onScheduled(self, context):
+        from triton_kerberos_live_matrix import (
+            format_matrix_report,
+            run_embedput_kerberos_live_matrix,
+        )
+        from triton_nifi_kerberos import resolve_kerberos_controller_service
+        from triton_tls_ca import resolve_ca_certificate_path
         self._matrix_json = "{}"
         self._matrix_ok = False
         principal = (context.getProperty(self.KERBEROS_PRINCIPAL).getValue() or "").strip()
