@@ -720,7 +720,14 @@ def opensearch_ingest_documents(
         return code, payload, opensearch_bulk_url(host_norm), len(bulk)
     if is_knox_opensearch_host(host_norm):
         total_bytes = sum(len(json.dumps(d).encode("utf-8")) for d in docs)
-        url = f"{host_norm}/{index}/_doc/{{id}}?refresh=true"
+        sample_id = "id"
+        for raw in docs:
+            sample_id = str(raw.get("_id") or raw.get("chunk_id") or sample_id)
+            break
+        url = (
+            f"{host_norm}/{index}/_doc/"
+            f"{urllib.parse.quote(sample_id, safe='')}?refresh=true"
+        )
         code, payload = opensearch_index_documents_basic(
             host_norm,
             index,

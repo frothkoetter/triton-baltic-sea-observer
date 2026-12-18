@@ -34,11 +34,16 @@ def main() -> int:
         return 2
     user = os.environ.get("OPENSEARCH_USER", "")
     password = os.environ.get("OPENSEARCH_PASSWORD", "")
-    index = os.environ.get("OPENSEARCH_INDEX", "triton-index")
+    index = (
+        os.environ.get("OPENSEARCH_INDEX")
+        or os.environ.get("INDEX")
+        or "triton-index"
+    )
     dim = int(os.environ.get("VECTOR_DIM", "3072"))
     insecure = os.environ.get("INSECURE_TLS", "false").lower() == "true"
     ca = os.environ.get("CA_CERTIFICATE_PATH", "")
 
+    print(f"index={index!r} host={host!r}", file=sys.stderr)
     if dim > 0:
         vec = [0.001] * dim
     else:
