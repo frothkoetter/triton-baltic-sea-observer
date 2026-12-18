@@ -42,11 +42,12 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertEqual(d["rag.kerberos.principal.has_at"], "true")
         self.assertNotIn("secret", str(d.values()))
 
-    def test_normalize_kerberos_password_strips_trailing_newline(self) -> None:
+    def test_normalize_kerberos_password_strips_trailing_whitespace(self) -> None:
         from triton_nifi_kerberos import normalize_kerberos_password
 
         self.assertEqual(normalize_kerberos_password("abc\n"), "abc")
-        self.assertEqual(normalize_kerberos_password("a b "), "a b ")
+        self.assertEqual(normalize_kerberos_password("a b "), "a b")
+        self.assertEqual(normalize_kerberos_password("  x\t"), "x")
 
     def test_principal_password_empty_password_raises(self) -> None:
         from triton_nifi_kerberos import login_kerberos_principal_password
