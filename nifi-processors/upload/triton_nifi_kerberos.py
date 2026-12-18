@@ -123,6 +123,20 @@ def _unwrap_java_process_context(context: Any) -> Any:
     return None
 
 
+def _value_from_evaluated_prop(evaluated: Any) -> str:
+    if evaluated is None:
+        return ""
+    try:
+        val = getattr(evaluated, "getValue", None)
+        if callable(val):
+            text = val()
+            if text is not None and str(text).strip():
+                return str(text)
+    except Exception:
+        pass
+    return ""
+
+
 def resolved_property_value(prop: Any) -> str:
     """NiFi PropertyValue: EL + parameter resolution (same as Java evaluateAttributeExpressions)."""
     if prop is None:
@@ -130,13 +144,9 @@ def resolved_property_value(prop: Any) -> str:
     try:
         eval_fn = getattr(prop, "evaluateAttributeExpressions", None)
         if callable(eval_fn):
-            evaluated = eval_fn()
-            if evaluated is not None:
-                val = getattr(evaluated, "getValue", None)
-                if callable(val):
-                    text = val()
-                    if text is not None and str(text).strip():
-                        return str(text)
+            text = _value_from_evaluated_prop(eval_fn())
+            if text:
+                return text
     except Exception:
         pass
     try:
@@ -144,6 +154,22 @@ def resolved_property_value(prop: Any) -> str:
         return str(raw) if raw is not None else ""
     except Exception:
         return ""
+
+
+def resolved_property_value_for_flowfile(prop: Any, flowfile: Any | None) -> str:
+    """Resolve property with optional FlowFile (CDP PG parameters / EL on transform)."""
+    if prop is None:
+        return ""
+    if flowfile is not None:
+        try:
+            eval_fn = getattr(prop, "evaluateAttributeExpressions", None)
+            if callable(eval_fn):
+                text = _value_from_evaluated_prop(eval_fn(flowfile))
+                if text:
+                    return text
+        except Exception:
+            pass
+    return resolved_property_value(prop)
 
 
 def as_controller_service(prop: Any) -> Any:
