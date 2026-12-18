@@ -176,19 +176,37 @@ NATO_RAG_SENSITIVE_PARAMS = frozenset(
 )
 
 
-def _put_opensearch_vector_properties() -> dict:
-    """Property names match NiFi 2.11 PutOpenSearchVector (ReadyFlow S3 → OpenSearch)."""
-    base = {
+def _put_opensearch_stock_host_props() -> dict:
+    return {
         "HTTP Host": "#{nato.rag.opensearch.host}",
         "Index Name": "#{nato.rag.opensearch.index}",
         "Text Field Name": "#{nato.rag.opensearch.text.field}",
         "Vector Field Name": "#{nato.rag.opensearch.vector.field}",
         "Username": "#{nato.rag.opensearch.username}",
         "Password": "#{nato.rag.opensearch.password}",
+        "Certificate Path": "cm-auto-global_cacerts.pem",
         "New Index Strategy": "Custom index mapping",
         "Engine": "lucene (lucene)",
         "Lucene Space Type": "Cosine similarity (cosinesimil)",
     }
+
+
+def _put_opensearch_vector_azure_properties() -> dict:
+    """PutOpenSearchVectorAzure 1.1.1+ (same OpenSearch props as stock + Azure embeddings)."""
+    return {
+        **_put_opensearch_stock_host_props(),
+        "Azure OpenAI API Key": "#{nato.rag.azure.openai.api.key}",
+        "Azure OpenAI Endpoint": "#{nato.rag.azure.openai.endpoint}",
+        "Azure Deployment Name": "#{nato.rag.azure.openai.deployment}",
+        "Azure API Version": "2024-02-01",
+    }
+
+
+def _put_opensearch_vector_properties() -> dict:
+    """Property names match NiFi 2.11 PutOpenSearchVector (ReadyFlow S3 → OpenSearch)."""
+    base = _put_opensearch_stock_host_props()
+    if "Certificate Path" in base:
+        base = {k: v for k, v in base.items() if k != "Certificate Path"}
     if CDF_RAG_EMBEDDING_MODE == "embed_data":
         return {
             **base,

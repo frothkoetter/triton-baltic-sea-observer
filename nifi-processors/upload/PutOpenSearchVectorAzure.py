@@ -30,61 +30,6 @@ L1 = ("L1 (Manhattan distance)", "l1")
 LINF = ("L-infinity (chessboard) distance", "linf")
 COSINESIMIL = ("Cosine similarity", "cosinesimil")
 
-HTTP_HOST = PropertyDescriptor(
-    name="HTTP Host",
-    description="URL where OpenSearch is hosted (same as stock PutOpenSearchVector).",
-    default_value="http://localhost:9200",
-    required=True,
-    validators=[StandardValidators.URL_VALIDATOR],
-)
-USERNAME = PropertyDescriptor(
-    name="Username",
-    description="Basic auth to OpenSearch (Knox cdp-proxy-api).",
-    required=False,
-    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-)
-PASSWORD = PropertyDescriptor(
-    name="Password",
-    description="Basic auth password.",
-    required=False,
-    sensitive=True,
-    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-)
-CERTIFICATE_PATH = PropertyDescriptor(
-    name="Certificate Path",
-    description=(
-        "CA PEM for TLS. Default cm-auto-global_cacerts.pem is shipped in the upload bundle "
-        "(next to this processor on the NiFi node). Replace with CM AutoTLS export for CSS "
-        "master:9200; sandbox Knox often uses the bundled Let's Encrypt staging root."
-    ),
-    default_value="cm-auto-global_cacerts.pem",
-    required=False,
-    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-)
-INDEX_NAME = PropertyDescriptor(
-    name="Index Name",
-    description="OpenSearch index name.",
-    required=True,
-    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-    expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
-)
-VECTOR_FIELD = PropertyDescriptor(
-    name="Vector Field Name",
-    description="knn_vector field name.",
-    default_value="vector_field",
-    required=True,
-    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-    expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
-)
-TEXT_FIELD = PropertyDescriptor(
-    name="Text Field Name",
-    description="Text field name.",
-    default_value="text",
-    required=True,
-    validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-    expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
-)
-
 
 def _usable_pem(path: str) -> bool:
     try:
@@ -112,47 +57,12 @@ def _resolve_certificate_path(configured: str | None) -> str:
     return ""
 
 
-def create_authentication_params(context) -> dict:
-    username = context.getProperty(USERNAME).getValue()
-    password = context.getProperty(PASSWORD).getValue()
-    certificate_path = context.getProperty(CERTIFICATE_PATH).getValue()
-    params: dict = {}
-    if username is not None and password is not None:
-        params["http_auth"] = (username, password)
-    ca = _resolve_certificate_path(certificate_path)
-    if ca:
-        params["ca_certs"] = ca
-    return params
-
-
-def parse_documents(json_lines: str, id_field_name: str | None, file_name: str) -> dict:
-    texts: list = []
-    metadatas: list = []
-    ids: list = []
-    for i, line in enumerate(json_lines.split("\n"), start=1):
-        if not line.strip():
-            continue
-        try:
-            doc = json.loads(line)
-        except Exception as exc:
-            raise ValueError(f"Could not parse line {i} as JSON") from exc
-        texts.append(doc.get("text"))
-        metadata = doc.get("metadata") or {}
-        filtered_metadata = {k: v for k, v in metadata.items() if v is not None}
-        metadatas.append(filtered_metadata)
-        doc_id = metadata.get(id_field_name) if id_field_name else None
-        if doc_id is None:
-            doc_id = f"{file_name}-{i}"
-        ids.append(doc_id)
-    return {"texts": texts, "metadatas": metadatas, "ids": ids}
-
-
 class PutOpenSearchVectorAzure(FlowFileTransform):
     class Java:
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.1.0"
+        version = "1.1.1"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
@@ -195,6 +105,61 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         description="Azure OpenAI API version.",
         default_value="2024-02-01",
         required=True,
+    )
+
+    # OpenSearch props must live on the class (not module-level) so CDF/NiFi manifest + versioned flow expose them.
+    HTTP_HOST = PropertyDescriptor(
+        name="HTTP Host",
+        description="URL where OpenSearch is hosted; use #{nato.rag.opensearch.host} in TRITON flows.",
+        default_value="http://localhost:9200",
+        required=True,
+        validators=[StandardValidators.URL_VALIDATOR],
+    )
+    USERNAME = PropertyDescriptor(
+        name="Username",
+        description="Basic auth to OpenSearch (Knox); #{nato.rag.opensearch.username}.",
+        required=False,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+    )
+    PASSWORD = PropertyDescriptor(
+        name="Password",
+        description="Basic auth password; #{nato.rag.opensearch.password}.",
+        required=False,
+        sensitive=True,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+    )
+    CERTIFICATE_PATH = PropertyDescriptor(
+        name="Certificate Path",
+        description=(
+            "CA PEM for TLS. Default cm-auto-global_cacerts.pem beside this processor on the NiFi node. "
+            "Replace with CM AutoTLS export for CSS master:9200."
+        ),
+        default_value="cm-auto-global_cacerts.pem",
+        required=False,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+    )
+    INDEX_NAME = PropertyDescriptor(
+        name="Index Name",
+        description="OpenSearch index; #{nato.rag.opensearch.index}.",
+        required=True,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
+    )
+    VECTOR_FIELD = PropertyDescriptor(
+        name="Vector Field Name",
+        description="knn_vector field; #{nato.rag.opensearch.vector.field}.",
+        default_value="vector_field",
+        required=True,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
+    )
+    TEXT_FIELD = PropertyDescriptor(
+        name="Text Field Name",
+        description="Text field; #{nato.rag.opensearch.text.field}.",
+        default_value="text",
+        required=True,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
     )
 
     DOC_ID_FIELD_NAME = PropertyDescriptor(
@@ -333,20 +298,55 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
             openai_api_version=version,
         )
 
+    @staticmethod
+    def create_authentication_params(context) -> dict:
+        username = context.getProperty(PutOpenSearchVectorAzure.USERNAME).getValue()
+        password = context.getProperty(PutOpenSearchVectorAzure.PASSWORD).getValue()
+        certificate_path = context.getProperty(PutOpenSearchVectorAzure.CERTIFICATE_PATH).getValue()
+        params: dict = {}
+        if username is not None and password is not None:
+            params["http_auth"] = (username, password)
+        ca = _resolve_certificate_path(certificate_path)
+        if ca:
+            params["ca_certs"] = ca
+        return params
+
+    @staticmethod
+    def parse_documents(json_lines: str, id_field_name: str | None, file_name: str) -> dict:
+        texts: list = []
+        metadatas: list = []
+        ids: list = []
+        for i, line in enumerate(json_lines.split("\n"), start=1):
+            if not line.strip():
+                continue
+            try:
+                doc = json.loads(line)
+            except Exception as exc:
+                raise ValueError(f"Could not parse line {i} as JSON") from exc
+            texts.append(doc.get("text"))
+            metadata = doc.get("metadata") or {}
+            filtered_metadata = {k: v for k, v in metadata.items() if v is not None}
+            metadatas.append(filtered_metadata)
+            doc_id = metadata.get(id_field_name) if id_field_name else None
+            if doc_id is None:
+                doc_id = f"{file_name}-{i}"
+            ids.append(doc_id)
+        return {"texts": texts, "metadatas": metadatas, "ids": ids}
+
     def onScheduled(self, context):
         self.embeddings = self._azure_embeddings(context)
 
     def transform(self, context, flowfile):
         file_name = flowfile.getAttribute("filename")
-        http_host = context.getProperty(HTTP_HOST).evaluateAttributeExpressions(flowfile).getValue()
-        index_name = context.getProperty(INDEX_NAME).evaluateAttributeExpressions(flowfile).getValue()
+        http_host = context.getProperty(self.HTTP_HOST).evaluateAttributeExpressions(flowfile).getValue()
+        index_name = context.getProperty(self.INDEX_NAME).evaluateAttributeExpressions(flowfile).getValue()
         id_field_name = context.getProperty(self.DOC_ID_FIELD_NAME).evaluateAttributeExpressions(flowfile).getValue()
-        vector_field = context.getProperty(VECTOR_FIELD).evaluateAttributeExpressions(flowfile).getValue()
-        text_field = context.getProperty(TEXT_FIELD).evaluateAttributeExpressions(flowfile).getValue()
+        vector_field = context.getProperty(self.VECTOR_FIELD).evaluateAttributeExpressions(flowfile).getValue()
+        text_field = context.getProperty(self.TEXT_FIELD).evaluateAttributeExpressions(flowfile).getValue()
         new_index_strategy = context.getProperty(self.NEW_INDEX_STRATEGY).evaluateAttributeExpressions().getValue()
 
         params = {"vector_field": vector_field, "text_field": text_field}
-        params.update(create_authentication_params(context))
+        params.update(self.create_authentication_params(context))
 
         if new_index_strategy == self.CUSTOM_INDEX_MAPPING:
             engine = context.getProperty(self.ENGINE).evaluateAttributeExpressions().getValue()
@@ -365,7 +365,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
             params["m"] = context.getProperty(self.M).evaluateAttributeExpressions().asInteger()
 
         json_lines = flowfile.getContentsAsBytes().decode()
-        parsed_documents = parse_documents(json_lines, id_field_name, file_name)
+        parsed_documents = self.parse_documents(json_lines, id_field_name, file_name)
 
         vectorstore = OpenSearchVectorSearch(
             opensearch_url=http_host,
