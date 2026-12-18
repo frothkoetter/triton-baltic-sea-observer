@@ -62,13 +62,19 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.1.1"
+        version = "1.1.2"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
             "not Kerberos."
         )
-        dependencies = ["langchain==0.1.11", "opensearch-py==2.5.0", "openai>=1.9.0"]
+        dependencies = [
+            "langchain==0.1.11",
+            "langchain-community==0.0.38",
+            "opensearch-py==2.5.0",
+            "openai>=1.9.0",
+            "tiktoken",
+        ]
         tags = ["triton", "opensearch", "vector", "azure", "embeddings", "langchain"]
 
     NMSLIB = ("nmslib (Non-Metric Space Library)", "nmslib")
