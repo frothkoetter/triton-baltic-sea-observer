@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Mirror EmbedPut OpenSearch bulk (stdlib) on the NiFi node or laptop.
 
-Run where NiFi runs to compare with a working curl:
+Run on **dfx-nifi-0** (or same VPC as NiFi)—not a Mac off VPN; sandbox URLs time out from the public internet.
 
   cd nifi-processors
   export OPENSEARCH_HOST='https://…/triton-css/cdp-proxy-api/opensearch'
   export OPENSEARCH_USER='…'
   export OPENSEARCH_PASSWORD='…'
-  export OPENSEARCH_INDEX='triton-index'
+  export OPENSEARCH_INDEX='triton_ttyd_nato_rag'
   export VECTOR_DIM='3072'   # set 0 for tiny smoke vector
   export INSECURE_TLS='false'
   # optional: export CA_CERTIFICATE_PATH=/path/cm-auto-global_cacerts.pem
