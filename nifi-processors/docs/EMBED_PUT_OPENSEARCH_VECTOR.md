@@ -1,6 +1,8 @@
 # TRITON RAG: EmbedPutOpenSearchVector (Azure / OpenAI)
 
-Stock **PutOpenSearchVector** only supports **api.openai.com** for embeddings. Use **EmbedPutOpenSearchVector** for **Azure OpenAI** or public **OpenAI**, then bulk-index into Cloudera Semantic Search.
+Comparison with Apache NiFi stock **PutOpenSearchVector** ([NIFI-12831](https://github.com/apache/nifi/commit/b608e5a2f0), [nifi-python-extensions](https://github.com/apache/nifi-python-extensions)): [**STOCK_VS_EMBEDPUT.md**](./STOCK_VS_EMBEDPUT.md).
+
+Stock **PutOpenSearchVector** only supports **api.openai.com** (or Hugging Face) for embeddings and **basic auth** to OpenSearch. Use **EmbedPutOpenSearchVector** for **Azure OpenAI** or public **OpenAI**, then bulk-index into Cloudera Semantic Search with **Kerberos** or Knox.
 
 | Processor | Embeddings | OpenSearch auth | Index dim |
 |-----------|------------|-----------------|-----------|
