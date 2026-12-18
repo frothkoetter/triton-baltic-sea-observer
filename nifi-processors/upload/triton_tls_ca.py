@@ -9,6 +9,7 @@ CA_PEM_BASENAME = "cm-auto-global_cacerts.pem"
 
 # Common fixed paths (CDP Data Hub / classic agent layout).
 NIFI_NODE_CA_CANDIDATES: tuple[str, ...] = (
+    "/opt/nifi/nifi-current/python/extensions/cm-auto-global_cacerts.pem",
     "/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem",
     "/etc/cloudera/autotls/cm-auto-global_cacerts.pem",
     "/var/lib/cloudera-scm-agent/certs/cm-auto-global_cacerts.pem",
@@ -88,6 +89,33 @@ def jvm_has_truststore(jvm: Any) -> bool:
         return False
 
 
+def upload_extensions_dir() -> Path:
+    """Directory where NiFi syncs python extension modules (this repo's upload/)."""
+    return Path(__file__).resolve().parent
+
+
+def resolve_upload_relative_ca(configured: str | None) -> str:
+    """
+    Resolve Certificate Path for LangChain / stock-style processors.
+    Relative names (e.g. cm-auto-global_cacerts.pem) resolve next to bundled upload/*.py.
+    """
+    return _bundled_ca_path(configured) or (configured or "").strip() or CA_PEM_BASENAME
+
+
+def _bundled_ca_path(configured: str | None) -> str:
+    name = (configured or "").strip() or CA_PEM_BASENAME
+    path = Path(name)
+    if path.is_absolute() and _usable_pem(str(path)):
+        return str(path)
+    beside = upload_extensions_dir() / path.name
+    if _usable_pem(str(beside)):
+        return str(beside)
+    default_beside = upload_extensions_dir() / CA_PEM_BASENAME
+    if _usable_pem(str(default_beside)):
+        return str(default_beside)
+    return ""
+
+
 def resolve_ca_certificate_path(configured: str | None, jvm: Any = None) -> str:
     """
     Explicit Certificate Path if set and present; else env; else discover on disk.
@@ -96,6 +124,10 @@ def resolve_ca_certificate_path(configured: str | None, jvm: Any = None) -> str:
     explicit = (configured or "").strip()
     if explicit and _usable_pem(explicit):
         return explicit
+    if explicit:
+        bundled = _bundled_ca_path(explicit)
+        if bundled:
+            return bundled
     for env_key in ("CA_CERTIFICATE_PATH", "TRITON_CA_CERTIFICATE_PATH"):
         env_val = (os.environ.get(env_key) or "").strip()
         if env_val and _usable_pem(env_val):
@@ -103,6 +135,9 @@ def resolve_ca_certificate_path(configured: str | None, jvm: Any = None) -> str:
     found = discover_ca_certificate_path()
     if found:
         return found
+    bundled = _bundled_ca_path(explicit or None)
+    if bundled:
+        return bundled
     return explicit
 
 

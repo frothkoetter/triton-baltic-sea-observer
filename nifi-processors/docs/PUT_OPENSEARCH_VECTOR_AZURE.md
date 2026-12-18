@@ -23,7 +23,7 @@ Processor version **1.0.0** pulls the same pip stack as stock: `langchain==0.1.1
 | Azure API Version | `2024-02-01` |
 | HTTP Host | Same as stock (Knox `cdp-proxy-api` or your working URL) |
 | Username / Password | Same as stock |
-| Certificate Path | Same as stock (or empty if stock works empty) |
+| Certificate Path | Default **`cm-auto-global_cacerts.pem`** (bundled in `upload/`; see [`CERTIFICATE_BUNDLE.md`](../upload/CERTIFICATE_BUNDLE.md)) |
 | Index / Text / Vector fields | Same as stock; use **Lucene** + **cosinesimil** custom mapping for CSS if you create indices here |
 
 Replace the **PutOpenSearchVector** processor in the canvas with **PutOpenSearchVectorAzure**; keep upstream connections and chunk format (json-lines `text` + `metadata`).
