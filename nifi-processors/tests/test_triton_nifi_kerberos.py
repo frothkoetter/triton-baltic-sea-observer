@@ -327,6 +327,16 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         prop.getValue.return_value = "raw"
         self.assertEqual(resolved_property_value(prop), "evaluated")
 
+    def test_resolved_property_value_for_flowfile_passes_flowfile(self) -> None:
+        from triton_nifi_kerberos import resolved_property_value_for_flowfile
+
+        prop = MagicMock()
+        ff = object()
+        prop.evaluateAttributeExpressions.return_value.getValue.return_value = "from-ff"
+        prop.getValue.return_value = "raw"
+        self.assertEqual(resolved_property_value_for_flowfile(prop, ff), "from-ff")
+        prop.evaluateAttributeExpressions.assert_called_with(ff)
+
     def test_as_controller_service_falls_back_to_java_property_value(self) -> None:
         from triton_nifi_kerberos import as_controller_service
 

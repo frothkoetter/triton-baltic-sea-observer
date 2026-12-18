@@ -29,10 +29,11 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.9"
+        version = "1.1.0"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
-            "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest."
+            "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest "
+            "(matrix runs per FlowFile in transform for PG parameter resolution)."
         )
         tags = ["triton", "rag", "kerberos", "diagnostics"]
 
@@ -112,31 +113,61 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         return list(self.property_descriptors)
 
     def onScheduled(self, context):
+        self._matrix_json = "{}"
+        self._matrix_ok = False
+
+    def _run_kerberos_matrix(self, context, flowfile) -> None:
         from triton_kerberos_live_matrix import (
             format_matrix_report,
             run_embedput_kerberos_live_matrix,
         )
         from triton_nifi_kerberos import (
             resolve_kerberos_controller_service,
-            resolved_property_value,
+            resolved_property_value_for_flowfile,
         )
         from triton_tls_ca import resolve_ca_certificate_path
-        self._matrix_json = "{}"
-        self._matrix_ok = False
-        principal = resolved_property_value(
-            context.getProperty(self.KERBEROS_PRINCIPAL)
+
+        principal = resolved_property_value_for_flowfile(
+            context.getProperty(self.KERBEROS_PRINCIPAL),
+            flowfile,
         ).strip()
-        password = resolved_property_value(context.getProperty(self.KERBEROS_PASSWORD))
-        host = context.getProperty(self.HTTP_HOST).getValue() or ""
-        index = context.getProperty(self.INDEX_NAME).getValue() or "triton-rag-3072"
+        password = resolved_property_value_for_flowfile(
+            context.getProperty(self.KERBEROS_PASSWORD),
+            flowfile,
+        )
+        host = (
+            resolved_property_value_for_flowfile(
+                context.getProperty(self.HTTP_HOST),
+                flowfile,
+            )
+            or ""
+        )
+        index = (
+            resolved_property_value_for_flowfile(
+                context.getProperty(self.INDEX_NAME),
+                flowfile,
+            )
+            or "triton-rag-3072"
+        )
         ca = resolve_ca_certificate_path(
-            context.getProperty(self.CERTIFICATE_PATH).getValue() or "",
+            resolved_property_value_for_flowfile(
+                context.getProperty(self.CERTIFICATE_PATH),
+                flowfile,
+            ),
             jvm=JvmHolder.jvm,
         )
         insecure = (
-            (context.getProperty(self.INSECURE_TLS).getValue() or "false").lower() == "true"
+            resolved_property_value_for_flowfile(
+                context.getProperty(self.INSECURE_TLS),
+                flowfile,
+            )
+            or "false"
+        ).lower() == "true"
+        dim_raw = resolved_property_value_for_flowfile(
+            context.getProperty(self.VECTOR_DIM),
+            flowfile,
         )
-        dim = int((context.getProperty(self.VECTOR_DIM).getValue() or "3072") or "3072")
+        dim = int(dim_raw or "3072")
         service = resolve_kerberos_controller_service(
             context,
             krb_descriptor=self.KERBEROS_USER_SERVICE,
@@ -171,7 +202,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
                 {
                     "ok": False,
                     "error": str(exc)[:2000],
-                    "blockers": ["onScheduled_exception"],
+                    "blockers": ["matrix_exception"],
                 },
                 indent=2,
             )
@@ -237,6 +268,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
             flowfile.getContentsAsBytes()
         except Exception:
             pass
+        self._run_kerberos_matrix(context, flowfile)
         rel = "success" if self._matrix_ok else "failure"
         body = self._matrix_json or '{"ok":false,"error":"empty matrix output"}'
         body_bytes = body.encode("utf-8")
