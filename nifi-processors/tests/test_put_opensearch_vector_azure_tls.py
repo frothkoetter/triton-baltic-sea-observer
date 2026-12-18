@@ -65,6 +65,23 @@ class TestPutOpenSearchVectorAzureTls(unittest.TestCase):
         finally:
             os.unlink(pem)
 
+    def test_keytool_export_writes_pem(self) -> None:
+        fake_out = "Keystore type: JKS\n-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----\n"
+        with tempfile.NamedTemporaryFile(delete=False) as jks:
+            jks_path = jks.name
+        try:
+            with unittest.mock.patch.object(az.shutil, "which", return_value="/usr/bin/keytool"), unittest.mock.patch.object(
+                az.subprocess,
+                "run",
+                return_value=unittest.mock.Mock(returncode=0, stdout=fake_out, stderr=""),
+            ):
+                got = az._export_truststore_keytool(jks_path, "secret")
+            self.assertTrue(got and az._usable_pem(got))
+            if got:
+                os.unlink(got)
+        finally:
+            os.unlink(jks_path)
+
     def test_discover_prefers_cloudera_autotls_when_default(self) -> None:
         root = tempfile.mkdtemp()
         try:

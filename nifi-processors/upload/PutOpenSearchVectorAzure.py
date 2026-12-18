@@ -18,6 +18,8 @@ import base64
 import json
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -90,6 +92,27 @@ def _discover_ca_certificate_path() -> str:
 
 
 _JVM_TRUSTSTORE_PEM_CACHE: str = ""
+_LAST_JVM_TRUST_EXPORT_ERROR: str = ""
+
+
+def _java_new(jvm: Any, class_name: str, arg: str) -> Any:
+    """CDF Py4J: jvm.java.io.File(path) is often a non-callable JavaPackage."""
+    try:
+        cls = jvm
+        for part in class_name.split("."):
+            cls = getattr(cls, part)
+        return cls(arg)
+    except TypeError as exc:
+        if "not callable" not in str(exc) and "JavaPackage" not in str(exc):
+            raise
+    jclass = jvm.java.lang.Class.forName(class_name)
+    string_cls = jvm.java.lang.Class.forName("java.lang.String")
+    ctor = jclass.getConstructor(string_cls)
+    return ctor.newInstance([arg])
+
+
+def _java_file(jvm: Any, path: str) -> Any:
+    return _java_new(jvm, "java.io.File", path)
 
 
 def _java_byte_array_to_bytes(jvm: Any, arr: Any) -> bytes:
@@ -120,51 +143,135 @@ def _jvm_char_array(jvm: Any, text: str) -> Any:
     return arr
 
 
+def _keystore_aliases_to_pem(jvm: Any, ks: Any) -> str:
+    aliases = ks.aliases()
+    pem_chunks: list[str] = []
+    while aliases.hasMoreElements():
+        alias = str(aliases.nextElement())
+        if not (ks.isCertificateEntry(alias) or ks.isKeyEntry(alias)):
+            continue
+        cert = ks.getCertificate(alias)
+        if cert is None:
+            continue
+        der = _java_byte_array_to_bytes(jvm, cert.getEncoded())
+        if not der:
+            continue
+        b64 = base64.encodebytes(der).decode("ascii")
+        pem_chunks.append(f"-----BEGIN CERTIFICATE-----\n{b64}-----END CERTIFICATE-----\n")
+    if not pem_chunks:
+        return ""
+    fd, out_path = tempfile.mkstemp(prefix="nifi-jvm-trust-", suffix=".pem")
+    os.close(fd)
+    with open(out_path, "w", encoding="utf-8") as out:
+        out.writelines(pem_chunks)
+    return out_path
+
+
+def _load_jvm_truststore_keystore(jvm: Any, ts_path: str, ts_pass: str) -> Any | None:
+    global _LAST_JVM_TRUST_EXPORT_ERROR
+    lowered = ts_path.lower()
+    if lowered.endswith(".jks"):
+        types: list[str | None] = ["JKS", None]
+    elif lowered.endswith(".p12") or lowered.endswith(".pkcs12"):
+        types = ["PKCS12", None]
+    else:
+        types = [None]
+    seen: set[str | None] = set()
+    for kstype in types:
+        if kstype in seen:
+            continue
+        seen.add(kstype)
+        try:
+            if kstype:
+                ks = jvm.java.security.KeyStore.getInstance(kstype)
+            else:
+                ks = jvm.java.security.KeyStore.getInstance(jvm.java.security.KeyStore.getDefaultType())
+            fis = _java_new(jvm, "java.io.FileInputStream", ts_path)
+            try:
+                pwd = _jvm_char_array(jvm, ts_pass)
+                if pwd is None:
+                    ks.load(fis, None)
+                else:
+                    ks.load(fis, pwd)
+            finally:
+                fis.close()
+            return ks
+        except Exception as exc:
+            _LAST_JVM_TRUST_EXPORT_ERROR = f"KeyStore.load({kstype or 'default'}): {exc}"
+    return None
+
+
+def _export_truststore_keytool(ts_path: str, ts_pass: str) -> str:
+    global _LAST_JVM_TRUST_EXPORT_ERROR
+    keytool = shutil.which("keytool")
+    if not keytool or not os.path.isfile(ts_path):
+        return ""
+    attempts: list[list[str]] = []
+    if ts_pass:
+        attempts.append([keytool, "-list", "-rfc", "-keystore", ts_path, "-storepass", ts_pass])
+    attempts.append([keytool, "-list", "-rfc", "-keystore", ts_path, "-storepass", "changeit"])
+    if not ts_pass:
+        attempts.insert(0, [keytool, "-list", "-rfc", "-keystore", ts_path])
+    for cmd in attempts:
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            _LAST_JVM_TRUST_EXPORT_ERROR = f"keytool: {exc}"
+            continue
+        out = (proc.stdout or "") + (proc.stderr or "")
+        if proc.returncode != 0 or "-----BEGIN CERTIFICATE-----" not in out:
+            _LAST_JVM_TRUST_EXPORT_ERROR = f"keytool rc={proc.returncode}: {out[:300]}"
+            continue
+        fd, out_path = tempfile.mkstemp(prefix="nifi-keytool-trust-", suffix=".pem")
+        os.close(fd)
+        with open(out_path, "w", encoding="utf-8") as pem_out:
+            for line in out.splitlines():
+                if line.startswith("Warning:") or line.startswith("Keystore type:"):
+                    continue
+                if line.startswith("Your keystore contains") or line.startswith("Certificate fingerprint"):
+                    continue
+                pem_out.write(line + "\n")
+        if _usable_pem(out_path):
+            return out_path
+        os.unlink(out_path)
+    return ""
+
+
 def _export_jvm_truststore_to_pem(jvm: Any) -> str:
     """Materialize NiFi JVM trustStore CAs for urllib3 (CDF pods without CM PEM on disk)."""
-    global _JVM_TRUSTSTORE_PEM_CACHE
+    global _JVM_TRUSTSTORE_PEM_CACHE, _LAST_JVM_TRUST_EXPORT_ERROR
     if _JVM_TRUSTSTORE_PEM_CACHE and _usable_pem(_JVM_TRUSTSTORE_PEM_CACHE):
         return _JVM_TRUSTSTORE_PEM_CACHE
+    _LAST_JVM_TRUST_EXPORT_ERROR = ""
     try:
         System = jvm.java.lang.System
         ts_path = str(System.getProperty("javax.net.ssl.trustStore") or "").strip()
-        if not ts_path or not jvm.java.io.File(ts_path).isFile():
+        if not ts_path or not _java_file(jvm, ts_path).isFile():
+            _LAST_JVM_TRUST_EXPORT_ERROR = f"trustStore missing or not a file: {ts_path!r}"
             return ""
         if _usable_pem(ts_path):
             _JVM_TRUSTSTORE_PEM_CACHE = ts_path
             return ts_path
         ts_pass = str(System.getProperty("javax.net.ssl.trustStorePassword") or "")
-        ks = jvm.java.security.KeyStore.getInstance(jvm.java.security.KeyStore.getDefaultType())
-        fis = jvm.java.io.FileInputStream(ts_path)
-        pwd = _jvm_char_array(jvm, ts_pass)
-        if pwd is None:
-            ks.load(fis, None)
-        else:
-            ks.load(fis, pwd)
-        fis.close()
-        aliases = ks.aliases()
-        pem_chunks: list[str] = []
-        while aliases.hasMoreElements():
-            alias = str(aliases.nextElement())
-            if not (ks.isCertificateEntry(alias) or ks.isKeyEntry(alias)):
-                continue
-            cert = ks.getCertificate(alias)
-            if cert is None:
-                continue
-            der = _java_byte_array_to_bytes(jvm, cert.getEncoded())
-            if not der:
-                continue
-            b64 = base64.encodebytes(der).decode("ascii")
-            pem_chunks.append(f"-----BEGIN CERTIFICATE-----\n{b64}-----END CERTIFICATE-----\n")
-        if not pem_chunks:
-            return ""
-        fd, out_path = tempfile.mkstemp(prefix="nifi-jvm-trust-", suffix=".pem")
-        os.close(fd)
-        with open(out_path, "w", encoding="utf-8") as out:
-            out.writelines(pem_chunks)
-        _JVM_TRUSTSTORE_PEM_CACHE = out_path
-        return out_path
-    except Exception:
+        ks = _load_jvm_truststore_keystore(jvm, ts_path, ts_pass)
+        if ks is not None:
+            out_path = _keystore_aliases_to_pem(jvm, ks)
+            if out_path:
+                _JVM_TRUSTSTORE_PEM_CACHE = out_path
+                return out_path
+        kt = _export_truststore_keytool(ts_path, ts_pass)
+        if kt:
+            _JVM_TRUSTSTORE_PEM_CACHE = kt
+            return kt
+        return ""
+    except Exception as exc:
+        _LAST_JVM_TRUST_EXPORT_ERROR = str(exc)
         return ""
 
 
@@ -220,7 +327,14 @@ def _opensearch_tls_params(
                 ts_hint = str(jvm.java.lang.System.getProperty("javax.net.ssl.trustStore") or "").strip()
             except Exception:
                 ts_hint = ""
-        extra = f" JVM trustStore={ts_hint!r} export failed." if ts_hint else " NiFi JVM trustStore was not available."
+        detail = (_LAST_JVM_TRUST_EXPORT_ERROR or "").strip()
+        if detail and len(detail) > 240:
+            detail = detail[:240] + "…"
+        extra = f" JVM trustStore={ts_hint!r} export failed."
+        if detail:
+            extra += f" ({detail})"
+        elif not ts_hint:
+            extra = " NiFi JVM trustStore was not available."
         raise RuntimeError(
             "HTTPS OpenSearch/Knox requires a CA bundle. Deploy "
             f"{_CA_PEM_BASENAME} beside PutOpenSearchVectorAzure.py on the NiFi node, set "
@@ -269,7 +383,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         super().__init__(**kwargs)
 
     class ProcessorDetails:
-        version = "1.1.5"
+        version = "1.1.6"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
