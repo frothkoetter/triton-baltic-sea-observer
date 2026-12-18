@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import tempfile
 from pathlib import Path
@@ -281,6 +282,11 @@ def _jvm_truststore_ca_path(jvm: Any | None) -> str:
     return _export_jvm_truststore_to_pem(jvm)
 
 
+def _default_ca_bundle_configured(configured: str | None) -> bool:
+    explicit = (configured or "").strip()
+    return not explicit or Path(explicit).name == _CA_PEM_BASENAME
+
+
 def _resolve_certificate_path(configured: str | None, *, jvm: Any | None = None) -> str:
     explicit = (configured or "").strip()
     if explicit and _usable_pem(explicit):
@@ -290,10 +296,14 @@ def _resolve_certificate_path(configured: str | None, *, jvm: Any | None = None)
         if env_val and _usable_pem(env_val):
             return env_val
     pem_name = Path(explicit).name if explicit else _CA_PEM_BASENAME
-    if not explicit or pem_name == _CA_PEM_BASENAME:
+    if _default_ca_bundle_configured(configured):
         found = _discover_ca_certificate_path()
         if found:
             return found
+        # Before bundled LE-staging copy beside this .py — NiFi JVM truststore matches Knox on CDP.
+        jvm_ca = _jvm_truststore_ca_path(jvm)
+        if jvm_ca:
+            return jvm_ca
     beside = _EXT_DIR / pem_name
     if _usable_pem(str(beside)):
         return str(beside)
@@ -303,7 +313,7 @@ def _resolve_certificate_path(configured: str | None, *, jvm: Any | None = None)
     jvm_ca = _jvm_truststore_ca_path(jvm)
     if jvm_ca:
         return jvm_ca
-    if not explicit or pem_name == _CA_PEM_BASENAME:
+    if _default_ca_bundle_configured(configured):
         return ""
     return _discover_ca_certificate_path()
 
@@ -344,7 +354,12 @@ def _opensearch_tls_params(
         )
     if not ca:
         return {}
-    return {"ca_certs": ca, "verify_certs": True, "ssl_show_warn": False}
+    params: dict = {"ca_certs": ca, "verify_certs": True, "ssl_show_warn": False}
+    try:
+        params["ssl_context"] = ssl.create_default_context(cafile=ca)
+    except ssl.SSLError:
+        pass
+    return params
 
 
 def _normalize_azure_openai_config(
@@ -383,7 +398,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         super().__init__(**kwargs)
 
     class ProcessorDetails:
-        version = "1.1.6"
+        version = "1.1.7"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
