@@ -91,7 +91,7 @@ class TestPutOpenSearchVectorAzureTls(unittest.TestCase):
         with open(jvm_pem, "w", encoding="utf-8") as f:
             f.write("-----BEGIN CERTIFICATE-----\nJVMTRUST\n-----END CERTIFICATE-----\n")
         try:
-            az._MERGED_CA_PEM_CACHE = ""
+            az._MERGED_CA_PEM_CACHE = ("", "")
             with unittest.mock.patch.object(az, "_EXT_DIR", Path(ext)), unittest.mock.patch.object(
                 az, "_discover_ca_certificate_path", return_value=""
             ), unittest.mock.patch.object(az, "_jvm_truststore_ca_path", return_value=jvm_pem):
@@ -127,7 +127,7 @@ class TestPutOpenSearchVectorAzureTls(unittest.TestCase):
                 with unittest.mock.patch.object(az, "_EXT_DIR", Path(ext)), unittest.mock.patch.object(
                     az, "_jvm_truststore_ca_path", return_value=""
                 ):
-                    az._MERGED_CA_PEM_CACHE = ""
+                    az._MERGED_CA_PEM_CACHE = ("", "")
                     got = az._resolve_certificate_path(az._CA_PEM_BASENAME, jvm=None)
                 if got == cluster_pem:
                     self.assertEqual(got, cluster_pem)
