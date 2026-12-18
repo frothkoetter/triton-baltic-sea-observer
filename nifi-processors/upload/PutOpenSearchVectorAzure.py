@@ -5,28 +5,46 @@ Drop-in replacement for org PutOpenSearchVector when you use Azure deployment em
 and the same HTTP Host / Username / Password / Certificate Path as ReadyFlow.
 No Kerberos — same OpenSearch auth as upstream:
 https://github.com/apache/nifi-python-extensions/blob/main/src/extensions/vectorstores/PutOpenSearchVector.py
+
+Deploy beside this file on the NiFi node (python/extensions):
+  triton_put_opensearch_langchain_utils.py, triton_tls_ca.py, cm-auto-global_cacerts.pem
+(or redeploy the full nifi-processors/upload/ directory).
 """
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+_EXT_DIR = Path(__file__).resolve().parent
+if str(_EXT_DIR) not in sys.path:
+    sys.path.insert(0, str(_EXT_DIR))
 
 from langchain.vectorstores import OpenSearchVectorSearch
 from nifiapi.flowfiletransform import FlowFileTransform, FlowFileTransformResult
 from nifiapi.properties import ExpressionLanguageScope, PropertyDependency, PropertyDescriptor, StandardValidators
 
-from triton_put_opensearch_langchain_utils import (
-    CERTIFICATE_PATH,
-    COSINESIMIL,
-    HTTP_HOST,
-    INDEX_NAME,
-    L1,
-    L2,
-    LINF,
-    PASSWORD,
-    TEXT_FIELD,
-    USERNAME,
-    VECTOR_FIELD,
-    create_authentication_params,
-    parse_documents,
-)
+try:
+    from triton_put_opensearch_langchain_utils import (
+        CERTIFICATE_PATH,
+        COSINESIMIL,
+        HTTP_HOST,
+        INDEX_NAME,
+        L1,
+        L2,
+        LINF,
+        PASSWORD,
+        TEXT_FIELD,
+        USERNAME,
+        VECTOR_FIELD,
+        create_authentication_params,
+        parse_documents,
+    )
+except ModuleNotFoundError as exc:
+    raise ModuleNotFoundError(
+        "Missing triton_put_opensearch_langchain_utils.py (and usually triton_tls_ca.py) "
+        "in the NiFi Python extensions directory next to PutOpenSearchVectorAzure.py. "
+        "Copy the full nifi-processors/upload/ folder or at least those helpers."
+    ) from exc
 
 
 class PutOpenSearchVectorAzure(FlowFileTransform):
@@ -34,7 +52,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.1"
+        version = "1.0.2"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
