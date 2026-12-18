@@ -140,6 +140,7 @@ class TestNiFi2CdfUploadGate(unittest.TestCase):
         self.assertIn("/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem", src)
         self.assertIn("_discover_ca_certificate_path", src)
         self.assertIn("verify_certs", src)
+        self.assertIn("_export_jvm_truststore_to_pem", src)
 
     def test_put_opensearch_vector_azure_pip_deps_match_upstream_vectorstores(self) -> None:
         """Regression: missing tiktoken broke embed_documents at runtime (langchain OpenAI)."""
