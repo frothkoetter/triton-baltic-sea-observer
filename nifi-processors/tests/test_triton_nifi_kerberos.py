@@ -42,11 +42,12 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertEqual(d["rag.kerberos.principal.has_at"], "true")
         self.assertNotIn("secret", str(d.values()))
 
-    def test_normalize_kerberos_password_strips_trailing_newline(self) -> None:
+    def test_normalize_kerberos_password_strips_trailing_whitespace(self) -> None:
         from triton_nifi_kerberos import normalize_kerberos_password
 
         self.assertEqual(normalize_kerberos_password("abc\n"), "abc")
-        self.assertEqual(normalize_kerberos_password("a b "), "a b ")
+        self.assertEqual(normalize_kerberos_password("a b "), "a b")
+        self.assertEqual(normalize_kerberos_password("  x\t"), "x")
 
     def test_principal_password_empty_password_raises(self) -> None:
         from triton_nifi_kerberos import login_kerberos_principal_password
@@ -69,17 +70,27 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         self.assertIn("kinit-cache:", msg)
         self.assertNotIn("jaas-callback:", msg)
 
-    def test_password_char_array_falls_back_to_list(self) -> None:
+    def test_password_char_array_uses_java_reflect_array(self) -> None:
         from triton_nifi_kerberos import _password_char_array
 
         jvm = MagicMock()
-        jvm_load = unittest.mock.patch(
+
+        class _CharArray:
+            def __init__(self, n: int) -> None:
+                self.data = [0] * n
+
+            def __setitem__(self, i: int, v: int) -> None:
+                self.data[i] = v
+
+        jvm.java.lang.reflect.Array.newInstance.side_effect = lambda _t, n: _CharArray(n)
+        with unittest.mock.patch(
             "triton_nifi_kerberos.jvm_load_class",
             side_effect=RuntimeError("no java String"),
-        )
-        with jvm_load:
+        ):
+            jvm.java.lang.String.side_effect = TypeError("stub str")
             got = _password_char_array(jvm, "ab")
-        self.assertEqual(got, ["a", "b"])
+        self.assertEqual(got.data, [97, 98])
+        self.assertEqual(jvm.java.lang.reflect.Array.newInstance.call_count, 1)
 
     def test_jaas_login_prefers_kinit_ticket_cache(self) -> None:
         jvm = MagicMock()
@@ -292,6 +303,36 @@ class TestTritonNiFiKerberos(unittest.TestCase):
         wrapper.getJavaProcessContext.return_value = inner_ctx
         got = controller_service_lookup(wrapper, MagicMock())
         self.assertIs(got, lookup)
+
+    def test_controller_service_lookup_via_get_java_process_context(self) -> None:
+        from triton_nifi_kerberos import controller_service_lookup
+
+        lookup = MagicMock()
+        inner_ctx = MagicMock()
+        inner_ctx.getControllerServiceLookup.return_value = lookup
+        context = MagicMock()
+        context.getJavaProcessContext.return_value = inner_ctx
+        got = controller_service_lookup(context, MagicMock())
+        self.assertIs(got, lookup)
+
+    def test_resolved_property_value_prefers_evaluate_attribute_expressions(self) -> None:
+        from triton_nifi_kerberos import resolved_property_value
+
+        prop = MagicMock()
+        prop.evaluateAttributeExpressions.return_value.getValue.return_value = "evaluated"
+        prop.getValue.return_value = "raw"
+        self.assertEqual(resolved_property_value(prop), "evaluated")
+
+    def test_as_controller_service_falls_back_to_java_property_value(self) -> None:
+        from triton_nifi_kerberos import as_controller_service
+
+        svc = object()
+        prop = MagicMock()
+        prop.asControllerService.return_value = None
+        inner = MagicMock()
+        inner.asControllerService.return_value = svc
+        prop.getJavaPropertyValue.return_value = inner
+        self.assertIs(as_controller_service(prop), svc)
 
 
 if __name__ == "__main__":
