@@ -13,6 +13,13 @@ LIVE_TEST = (
 
 
 class TestEmbedPutKerberosLiveTestManifest(unittest.TestCase):
+    def test_defines_get_property_descriptors(self) -> None:
+        root = ast.parse(LIVE_TEST.read_text(encoding="utf-8"))
+        cls = find_processor_class(root, "EmbedPutKerberosLiveTest")
+        self.assertIsNotNone(cls)
+        names = [n.name for n in cls.body if isinstance(n, ast.FunctionDef)]
+        self.assertIn("getPropertyDescriptors", names)
+
     def test_init_accepts_jvm_kwarg_for_nifi_controller(self) -> None:
         root = ast.parse(LIVE_TEST.read_text(encoding="utf-8"))
         cls = find_processor_class(root, "EmbedPutKerberosLiveTest")
