@@ -127,6 +127,13 @@ class TestNiFi2CdfUploadGate(unittest.TestCase):
         ):
             self.assertIn(attr, listed, f"{attr} must be in property_descriptors for NiFi UI")
 
+    def test_put_opensearch_vector_azure_uses_azure_openai_embeddings_class(self) -> None:
+        """Regression: OpenAIEmbeddings+openai_api_type=azure ignored model → ada-002 404."""
+        path = UPLOAD / "PutOpenSearchVectorAzure.py"
+        src = path.read_text(encoding="utf-8")
+        self.assertIn("AzureOpenAIEmbeddings", src)
+        self.assertNotIn('openai_api_type="azure"', src)
+
     def test_put_opensearch_vector_azure_pip_deps_match_upstream_vectorstores(self) -> None:
         """Regression: missing tiktoken broke embed_documents at runtime (langchain OpenAI)."""
         path = UPLOAD / "PutOpenSearchVectorAzure.py"
