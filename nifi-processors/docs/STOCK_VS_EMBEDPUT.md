@@ -43,6 +43,7 @@ OpenSearch auth is still **`http_auth` + optional `ca_certs`** — no Kerberos U
 
 ## When to use which
 
+- **Azure embeddings + same OpenSearch auth as stock** (HTTP Host + Username/Password): **`PutOpenSearchVectorAzure`** ([`PUT_OPENSEARCH_VECTOR_AZURE.md`](./PUT_OPENSEARCH_VECTOR_AZURE.md)) — not EmbedPut.
 - **Cloudera Semantic Search in VPC** (`triton-css-master0:9200`, Kerberos, Azure embeddings): **EmbedPutOpenSearchVector** only.
 - **Lab / internet OpenSearch** with API key + basic auth and Hugging Face or OpenAI.com: stock **PutOpenSearchVector** from NiFi extensions is fine.
 - **Knox JWT from outside VPC**: use [`python-client-knox-jwt`](../../nifi-flow/example-clients/python-client-knox-jwt/) or HTTP Host on Knox + Username/Password — not the same as master Kerberos bulk.
