@@ -6,18 +6,22 @@ Upstream stock [`PutOpenSearchVector`](https://github.com/apache/nifi-python-ext
 
 ## Deploy
 
-Copy these into `/opt/nifi/nifi-current/python/extensions/` (or sync the whole `nifi-processors/upload/` tree):
+**CDF Python Auto-Loader** usually syncs only **`PutOpenSearchVectorAzure.py`** from the flow — **1.1.0+** is self-contained (no helper `.py` imports). You still need:
 
 | File | Required |
 |------|----------|
-| `PutOpenSearchVectorAzure.py` | yes |
-| `triton_put_opensearch_langchain_utils.py` | yes — omitting it causes `ModuleNotFoundError` and *Processor is invalid because Failed to parse or load Processor code* |
-| `triton_tls_ca.py` | yes — imported for **Certificate Path** resolution |
+| `PutOpenSearchVectorAzure.py` | yes (use **1.1.0+**) |
 | `cm-auto-global_cacerts.pem` | yes if you use the default **Certificate Path** |
 
-Processor version **1.0.2+** pulls the same pip stack as stock: `langchain==0.1.11`, `opensearch-py==2.5.0`, `openai>=1.9.0`.
+Optional: sync the whole `nifi-processors/upload/` tree (EmbedPut, chunk processors, etc.).
 
-After upload, stop/restart the processor (or restart NiFi) so initialization reloads Python modules.
+Processor version **1.1.0+** pulls the same pip stack as stock: `langchain==0.1.11`, `opensearch-py==2.5.0`, `openai>=1.9.0`.
+
+**First start:** validation may show *In the process of loading Processor code* for **30–60 seconds** while pip fills the processor venv — wait until `nifi-app.log` shows `Successfully loaded Python Processor … PutOpenSearchVectorAzure`.
+
+After code changes, stop/start the processor or restart NiFi.
+
+**CI gate:** `cd nifi-processors && PYTHONPATH=tests:upload python3 -m unittest tests.test_nifi2_cdf_upload_gate -q`
 
 ## Configure (mirror stock PutOpenSearchVector)
 

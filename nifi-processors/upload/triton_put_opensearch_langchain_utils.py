@@ -1,4 +1,8 @@
-"""Shared helpers aligned with apache/nifi-python-extensions OpenSearchVectorUtils."""
+"""Shared helpers aligned with apache/nifi-python-extensions OpenSearchVectorUtils.
+
+PutOpenSearchVectorAzure inlines the same stock props for CDF Auto-Loader (single-file sync).
+Keep this module for full nifi-processors/upload/ tree deploys and tests.
+"""
 from __future__ import annotations
 
 from nifiapi.properties import ExpressionLanguageScope, PropertyDescriptor, StandardValidators
