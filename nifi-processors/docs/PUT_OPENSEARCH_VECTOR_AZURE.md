@@ -15,7 +15,11 @@ Upstream stock [`PutOpenSearchVector`](https://github.com/apache/nifi-python-ext
 
 Optional: sync the whole `nifi-processors/upload/` tree (EmbedPut, chunk processors, etc.).
 
-Processor version **1.1.0+** pulls the same pip stack as stock: `langchain==0.1.11`, `opensearch-py==2.5.0`, `openai>=1.9.0`.
+Processor version **1.1.2+** pulls the same pip stack as stock vectorstores: `langchain==0.1.11`, `langchain-community`, `opensearch-py==2.5.0`, `openai>=1.9.0`, **`tiktoken`** (required for `embed_documents`).
+
+After a dependency bump, stop the processor and delete its venv  
+`/var/opt/nifi/python/work/extensions/PutOpenSearchVectorAzure/<old-version>/`  
+so NiFi recreates the environment on next start.
 
 **First start:** validation may show *In the process of loading Processor code* for **30–60 seconds** while pip fills the processor venv — wait until `nifi-app.log` shows `Successfully loaded Python Processor … PutOpenSearchVectorAzure`.
 
