@@ -29,7 +29,7 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.1.0"
+        version = "1.1.2"
         description = (
             "Live matrix: JVM classloader probes, Kerberos login (EmbedPut path), "
             "3072-d _bulk to OpenSearch :9200. Run once before EmbedPut ingest "
@@ -241,6 +241,13 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
             attrs["rag.kerberos.matrix.host_kinit"] = str(
                 host_kinit.get("ok", False)
             ).lower()
+        cs = steps.get("controller_services") or {}
+        if cs.get("enabled_kerberos_password_services") is not None:
+            attrs["rag.kerberos.matrix.cs.enabled"] = str(
+                cs.get("enabled_kerberos_password_services")
+            )
+        if cs.get("sole_enabled_id"):
+            attrs["rag.kerberos.matrix.cs.auto_id"] = str(cs.get("sole_enabled_id"))[:64]
         bulk = steps.get("bulk_3072") or {}
         if bulk:
             if bulk.get("http_status") is not None:
@@ -248,6 +255,14 @@ class EmbedPutKerberosLiveTest(FlowFileTransform):
             if bulk.get("ok") is not None:
                 attrs["rag.kerberos.matrix.bulk.ok"] = str(bulk.get("ok")).lower()
         cred = report.get("credential") or {}
+        for src, dest in (
+            ("rag.kerberos.principal.len", "rag.kerberos.matrix.principal.len"),
+            ("rag.kerberos.principal.has_at", "rag.kerberos.matrix.principal.has_at"),
+            ("rag.kerberos.principal.has_slash", "rag.kerberos.matrix.principal.has_slash"),
+            ("rag.kerberos.principal.realm", "rag.kerberos.matrix.principal.realm"),
+        ):
+            if cred.get(src) is not None and str(cred.get(src)).strip():
+                attrs[dest] = str(cred.get(src))[:256]
         pw_len = cred.get("rag.kerberos.password.len") or cred.get("password_len")
         if pw_len is not None:
             attrs["rag.kerberos.matrix.password.len"] = str(pw_len)
