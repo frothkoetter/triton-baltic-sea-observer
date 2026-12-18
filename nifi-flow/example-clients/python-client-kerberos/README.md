@@ -1,5 +1,7 @@
 # Python Kerberos client (Cloudera Semantic Search PbC)
 
+Equivalent upstream folder: **payert/OpenSearch** `example-clients/python-client-tls-kerberos` (`cdpd-master`). Mapping: [`../UPSTREAM_MAPPING.md`](../UPSTREAM_MAPPING.md).
+
 Based on *Client-side examples* — **opensearch-py** + **requests_kerberos**. Must run in the **same VPC** as the cluster (CDSW, Data Hub edge node, SSH on `*-master0`).
 
 ## TRITON sandbox
