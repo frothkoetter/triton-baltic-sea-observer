@@ -15,3 +15,5 @@ scp dfx-nifi-0:/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem \
 ```
 
 Redeploy the full `upload/` directory to NiFi Python extensions. Relative path `cm-auto-global_cacerts.pem` resolves next to `*.py` on the node (`/opt/nifi/nifi-current/python/extensions/`).
+
+**PutOpenSearchVectorAzure 1.1.4+** also searches `/opt/cloudera/AutoTLS/` (and other CDP paths) when the default Certificate Path is used, so Knox HTTPS works even if only the `.py` was synced from the flow registry.

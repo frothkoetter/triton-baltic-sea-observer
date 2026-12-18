@@ -11,7 +11,7 @@ Upstream stock [`PutOpenSearchVector`](https://github.com/apache/nifi-python-ext
 | File | Required |
 |------|----------|
 | `PutOpenSearchVectorAzure.py` | yes (use **1.1.0+**) |
-| `cm-auto-global_cacerts.pem` | yes if you use the default **Certificate Path** |
+| `cm-auto-global_cacerts.pem` | optional on CDP NiFi: **1.1.4+** auto-discovers `/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem` when the default **Certificate Path** is unset or relative |
 
 Optional: sync the whole `nifi-processors/upload/` tree (EmbedPut, chunk processors, etc.).
 
@@ -41,7 +41,7 @@ Copy **all** OpenSearch properties from stock **PutOpenSearchVector** when swapp
 | Index Name | `#{nato.rag.opensearch.index}` |
 | Username / Password | `#{nato.rag.opensearch.username}` / `#{nato.rag.opensearch.password}` |
 | Text / Vector Field Name | `#{nato.rag.opensearch.text.field}` / `#{nato.rag.opensearch.vector.field}` |
-| Certificate Path | Default **`cm-auto-global_cacerts.pem`** (see [`CERTIFICATE_BUNDLE.md`](../upload/CERTIFICATE_BUNDLE.md)) |
+| Certificate Path | Default **`cm-auto-global_cacerts.pem`** (see [`CERTIFICATE_BUNDLE.md`](../upload/CERTIFICATE_BUNDLE.md)). For Knox **`https://…`**, use the cluster CM bundle — not Python’s public CA store — or you get `CERTIFICATE_VERIFY_FAILED` / *self-signed certificate in chain*. **1.1.4+** prefers **`/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem`** on the node when present. |
 | New Index Strategy | **Custom index mapping** + **Engine** Lucene + **Lucene Space Type** cosinesimil (CSS) |
 
 Flow builder helper: `nifi-flow/build_proj_triton_nato_rag_flow.py` → `_put_opensearch_vector_azure_properties()`.

@@ -26,6 +26,26 @@ from nifiapi.properties import ExpressionLanguageScope, PropertyDependency, Prop
 _EXT_DIR = Path(__file__).resolve().parent
 _CA_PEM_BASENAME = "cm-auto-global_cacerts.pem"
 
+# CDP NiFi / Knox: CM AutoTLS bundle (same paths as triton_tls_ca.py; inlined for CDF single-file sync).
+_NODE_CA_CANDIDATES: tuple[str, ...] = (
+    "/opt/nifi/nifi-current/python/extensions/cm-auto-global_cacerts.pem",
+    "/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem",
+    "/etc/cloudera/autotls/cm-auto-global_cacerts.pem",
+    "/var/lib/cloudera-scm-agent/certs/cm-auto-global_cacerts.pem",
+    "/var/lib/cloudera-scm-agent/agent-cert/cm-auto-global_cacerts.pem",
+    "/home/cdsw/cm-auto-global_cacerts.pem",
+    "/etc/nifi/certs/cm-auto-global_cacerts.pem",
+    "/opt/nifi/nifi-current/conf/cm-auto-global_cacerts.pem",
+)
+_CA_SEARCH_ROOTS: tuple[str, ...] = (
+    "/opt/cloudera",
+    "/etc/cloudera",
+    "/etc/nifi",
+    "/var/lib/nifi",
+    "/var/lib/cloudera-scm-agent",
+    "/opt/nifi",
+)
+
 L2 = ("L2 (Euclidean distance)", "l2")
 L1 = ("L1 (Manhattan distance)", "l1")
 LINF = ("L-infinity (chessboard) distance", "linf")
@@ -40,22 +60,68 @@ def _usable_pem(path: str) -> bool:
         return False
 
 
+def _discover_ca_certificate_path() -> str:
+    for candidate in _NODE_CA_CANDIDATES:
+        if _usable_pem(candidate):
+            return candidate
+    for root in _CA_SEARCH_ROOTS:
+        if not os.path.isdir(root):
+            continue
+        for dirpath, dirnames, filenames in os.walk(root):
+            depth = dirpath[len(root) :].count(os.sep) if dirpath.startswith(root) else 0
+            if depth > 6:
+                dirnames.clear()
+                continue
+            if _CA_PEM_BASENAME in filenames:
+                found = os.path.join(dirpath, _CA_PEM_BASENAME)
+                if _usable_pem(found):
+                    return found
+    return ""
+
+
 def _resolve_certificate_path(configured: str | None) -> str:
-    name = (configured or "").strip() or _CA_PEM_BASENAME
-    path = Path(name)
-    if path.is_absolute() and _usable_pem(str(path)):
-        return str(path)
-    beside = _EXT_DIR / path.name
-    if _usable_pem(str(beside)):
-        return str(beside)
-    default_beside = _EXT_DIR / _CA_PEM_BASENAME
-    if _usable_pem(str(default_beside)):
-        return str(default_beside)
+    explicit = (configured or "").strip()
+    if explicit and _usable_pem(explicit):
+        return explicit
     for env_key in ("CA_CERTIFICATE_PATH", "TRITON_CA_CERTIFICATE_PATH"):
         env_val = (os.environ.get(env_key) or "").strip()
         if env_val and _usable_pem(env_val):
             return env_val
-    return ""
+    # Default / bundled basename: prefer CM AutoTLS on the NiFi node over repo LE-staging copy.
+    pem_name = Path(explicit).name if explicit else _CA_PEM_BASENAME
+    if not explicit or pem_name == _CA_PEM_BASENAME:
+        found = _discover_ca_certificate_path()
+        if found:
+            return found
+    beside = _EXT_DIR / pem_name
+    if _usable_pem(str(beside)):
+        return str(beside)
+    default_beside = _EXT_DIR / _CA_PEM_BASENAME
+    if pem_name != _CA_PEM_BASENAME and _usable_pem(str(default_beside)):
+        return str(default_beside)
+    if not explicit or pem_name == _CA_PEM_BASENAME:
+        return ""
+    return _discover_ca_certificate_path()
+
+
+def _https_opensearch_url(opensearch_url: str) -> bool:
+    return (opensearch_url or "").strip().lower().startswith("https://")
+
+
+def _opensearch_tls_params(opensearch_url: str, configured_cert: str | None) -> dict:
+    """urllib3/opensearch-py TLS kwargs for Knox HTTPS (trust CM AutoTLS, not only certifi)."""
+    ca = _resolve_certificate_path(configured_cert)
+    if not ca and _https_opensearch_url(opensearch_url):
+        raise RuntimeError(
+            "HTTPS OpenSearch/Knox requires a CA bundle. Deploy "
+            f"{_CA_PEM_BASENAME} beside PutOpenSearchVectorAzure.py on the NiFi node, set "
+            "Certificate Path to /opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem, or set "
+            "CA_CERTIFICATE_PATH to that PEM. Without it Python uses public roots and Knox TLS fails "
+            "(CERTIFICATE_VERIFY_FAILED / self-signed certificate in chain)."
+        )
+    if not ca:
+        return {}
+    return {"ca_certs": ca, "verify_certs": True, "ssl_show_warn": False}
 
 
 def _normalize_azure_openai_config(
@@ -88,7 +154,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.1.3"
+        version = "1.1.4"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
@@ -163,8 +229,8 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     CERTIFICATE_PATH = PropertyDescriptor(
         name="Certificate Path",
         description=(
-            "CA PEM for TLS. Default cm-auto-global_cacerts.pem beside this processor on the NiFi node. "
-            "Replace with CM AutoTLS export for CSS master:9200."
+            "CA PEM for Knox/OpenSearch HTTPS. Relative name resolves beside this .py; if missing, "
+            "auto-discovers cm-auto-global_cacerts.pem under /opt/cloudera/AutoTLS on CDP NiFi nodes."
         ),
         default_value="cm-auto-global_cacerts.pem",
         required=False,
@@ -336,16 +402,14 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         )
 
     @staticmethod
-    def create_authentication_params(context) -> dict:
+    def create_authentication_params(context, *, opensearch_url: str = "") -> dict:
         username = context.getProperty(PutOpenSearchVectorAzure.USERNAME).getValue()
         password = context.getProperty(PutOpenSearchVectorAzure.PASSWORD).getValue()
         certificate_path = context.getProperty(PutOpenSearchVectorAzure.CERTIFICATE_PATH).getValue()
         params: dict = {}
         if username is not None and password is not None:
             params["http_auth"] = (username, password)
-        ca = _resolve_certificate_path(certificate_path)
-        if ca:
-            params["ca_certs"] = ca
+        params.update(_opensearch_tls_params(opensearch_url, certificate_path))
         return params
 
     @staticmethod
@@ -383,7 +447,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         new_index_strategy = context.getProperty(self.NEW_INDEX_STRATEGY).evaluateAttributeExpressions().getValue()
 
         params = {"vector_field": vector_field, "text_field": text_field}
-        params.update(self.create_authentication_params(context))
+        params.update(self.create_authentication_params(context, opensearch_url=http_host))
 
         if new_index_strategy == self.CUSTOM_INDEX_MAPPING:
             engine = context.getProperty(self.ENGINE).evaluateAttributeExpressions().getValue()

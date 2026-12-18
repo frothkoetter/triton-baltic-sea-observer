@@ -134,6 +134,13 @@ class TestNiFi2CdfUploadGate(unittest.TestCase):
         self.assertIn("AzureOpenAIEmbeddings", src)
         self.assertNotIn('openai_api_type="azure"', src)
 
+    def test_put_opensearch_vector_azure_discovers_cm_autotls_for_https(self) -> None:
+        path = UPLOAD / "PutOpenSearchVectorAzure.py"
+        src = path.read_text(encoding="utf-8")
+        self.assertIn("/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem", src)
+        self.assertIn("_discover_ca_certificate_path", src)
+        self.assertIn("verify_certs", src)
+
     def test_put_opensearch_vector_azure_pip_deps_match_upstream_vectorstores(self) -> None:
         """Regression: missing tiktoken broke embed_documents at runtime (langchain OpenAI)."""
         path = UPLOAD / "PutOpenSearchVectorAzure.py"
