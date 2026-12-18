@@ -39,8 +39,19 @@ class TestPutOpenSearchVectorAzureTls(unittest.TestCase):
     def test_https_requires_ca(self) -> None:
         with unittest.mock.patch.object(az, "_resolve_certificate_path", return_value=""):
             with self.assertRaises(RuntimeError) as ctx:
-                az._opensearch_tls_params("https://knox.example/cdp-proxy-api", None)
+                az._opensearch_tls_params("https://knox.example/cdp-proxy-api", None, jvm=None)
             self.assertIn("CA_CERTIFICATE_PATH", str(ctx.exception))
+
+    def test_https_uses_jvm_truststore_when_pem_missing(self) -> None:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".pem", delete=False) as f:
+            f.write("-----BEGIN CERTIFICATE-----\nJVM\n-----END CERTIFICATE-----\n")
+            pem = f.name
+        try:
+            with unittest.mock.patch.object(az, "_resolve_certificate_path", return_value=pem):
+                params = az._opensearch_tls_params("https://knox.example/", None, jvm=object())
+            self.assertEqual(params["ca_certs"], pem)
+        finally:
+            os.unlink(pem)
 
     def test_https_with_ca_sets_verify(self) -> None:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".pem", delete=False) as f:

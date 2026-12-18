@@ -11,7 +11,7 @@ Upstream stock [`PutOpenSearchVector`](https://github.com/apache/nifi-python-ext
 | File | Required |
 |------|----------|
 | `PutOpenSearchVectorAzure.py` | yes (use **1.1.0+**) |
-| `cm-auto-global_cacerts.pem` | optional on CDP NiFi: **1.1.4+** auto-discovers `/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem` when the default **Certificate Path** is unset or relative |
+| `cm-auto-global_cacerts.pem` | optional on CDP NiFi: **1.1.4+** auto-discovers CM AutoTLS; **1.1.5+** exports the **NiFi JVM trustStore** when no PEM is on disk (typical CDF flow sync of `.py` only) |
 
 Optional: sync the whole `nifi-processors/upload/` tree (EmbedPut, chunk processors, etc.).
 

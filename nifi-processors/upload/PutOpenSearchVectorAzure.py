@@ -14,14 +14,24 @@ pip installs langchain/opensearch-py into the processor venv — that is normal.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
+from typing import Any
 
 from langchain.vectorstores import OpenSearchVectorSearch
 from nifiapi.flowfiletransform import FlowFileTransform, FlowFileTransformResult
 from nifiapi.properties import ExpressionLanguageScope, PropertyDependency, PropertyDescriptor, StandardValidators
+
+try:
+    from nifiapi.__jvm__ import JvmHolder
+except ImportError:
+
+    class JvmHolder:  # type: ignore[no-redef]
+        jvm = None
 
 _EXT_DIR = Path(__file__).resolve().parent
 _CA_PEM_BASENAME = "cm-auto-global_cacerts.pem"
@@ -79,7 +89,92 @@ def _discover_ca_certificate_path() -> str:
     return ""
 
 
-def _resolve_certificate_path(configured: str | None) -> str:
+_JVM_TRUSTSTORE_PEM_CACHE: str = ""
+
+
+def _java_byte_array_to_bytes(jvm: Any, arr: Any) -> bytes:
+    if arr is None:
+        return b""
+    try:
+        return bytes(arr)
+    except TypeError:
+        pass
+    reflect = jvm.java.lang.reflect.Array
+    length = int(reflect.getLength(arr))
+    return bytes(int(reflect.getByte(arr, i)) & 0xFF for i in range(length))
+
+
+def _jvm_char_array(jvm: Any, text: str) -> Any:
+    pwd = text or ""
+    if not pwd:
+        return None
+    try:
+        return jvm.java.lang.String(pwd).toCharArray()
+    except (AttributeError, TypeError):
+        pass
+    char_type = jvm.java.lang.Character.TYPE
+    arr = jvm.java.lang.reflect.Array.newInstance(char_type, len(pwd))
+    reflect = jvm.java.lang.reflect.Array
+    for i, ch in enumerate(pwd):
+        reflect.set(arr, i, ch)
+    return arr
+
+
+def _export_jvm_truststore_to_pem(jvm: Any) -> str:
+    """Materialize NiFi JVM trustStore CAs for urllib3 (CDF pods without CM PEM on disk)."""
+    global _JVM_TRUSTSTORE_PEM_CACHE
+    if _JVM_TRUSTSTORE_PEM_CACHE and _usable_pem(_JVM_TRUSTSTORE_PEM_CACHE):
+        return _JVM_TRUSTSTORE_PEM_CACHE
+    try:
+        System = jvm.java.lang.System
+        ts_path = str(System.getProperty("javax.net.ssl.trustStore") or "").strip()
+        if not ts_path or not jvm.java.io.File(ts_path).isFile():
+            return ""
+        if _usable_pem(ts_path):
+            _JVM_TRUSTSTORE_PEM_CACHE = ts_path
+            return ts_path
+        ts_pass = str(System.getProperty("javax.net.ssl.trustStorePassword") or "")
+        ks = jvm.java.security.KeyStore.getInstance(jvm.java.security.KeyStore.getDefaultType())
+        fis = jvm.java.io.FileInputStream(ts_path)
+        pwd = _jvm_char_array(jvm, ts_pass)
+        if pwd is None:
+            ks.load(fis, None)
+        else:
+            ks.load(fis, pwd)
+        fis.close()
+        aliases = ks.aliases()
+        pem_chunks: list[str] = []
+        while aliases.hasMoreElements():
+            alias = str(aliases.nextElement())
+            if not (ks.isCertificateEntry(alias) or ks.isKeyEntry(alias)):
+                continue
+            cert = ks.getCertificate(alias)
+            if cert is None:
+                continue
+            der = _java_byte_array_to_bytes(jvm, cert.getEncoded())
+            if not der:
+                continue
+            b64 = base64.encodebytes(der).decode("ascii")
+            pem_chunks.append(f"-----BEGIN CERTIFICATE-----\n{b64}-----END CERTIFICATE-----\n")
+        if not pem_chunks:
+            return ""
+        fd, out_path = tempfile.mkstemp(prefix="nifi-jvm-trust-", suffix=".pem")
+        os.close(fd)
+        with open(out_path, "w", encoding="utf-8") as out:
+            out.writelines(pem_chunks)
+        _JVM_TRUSTSTORE_PEM_CACHE = out_path
+        return out_path
+    except Exception:
+        return ""
+
+
+def _jvm_truststore_ca_path(jvm: Any | None) -> str:
+    if jvm is None:
+        return ""
+    return _export_jvm_truststore_to_pem(jvm)
+
+
+def _resolve_certificate_path(configured: str | None, *, jvm: Any | None = None) -> str:
     explicit = (configured or "").strip()
     if explicit and _usable_pem(explicit):
         return explicit
@@ -87,7 +182,6 @@ def _resolve_certificate_path(configured: str | None) -> str:
         env_val = (os.environ.get(env_key) or "").strip()
         if env_val and _usable_pem(env_val):
             return env_val
-    # Default / bundled basename: prefer CM AutoTLS on the NiFi node over repo LE-staging copy.
     pem_name = Path(explicit).name if explicit else _CA_PEM_BASENAME
     if not explicit or pem_name == _CA_PEM_BASENAME:
         found = _discover_ca_certificate_path()
@@ -99,6 +193,9 @@ def _resolve_certificate_path(configured: str | None) -> str:
     default_beside = _EXT_DIR / _CA_PEM_BASENAME
     if pem_name != _CA_PEM_BASENAME and _usable_pem(str(default_beside)):
         return str(default_beside)
+    jvm_ca = _jvm_truststore_ca_path(jvm)
+    if jvm_ca:
+        return jvm_ca
     if not explicit or pem_name == _CA_PEM_BASENAME:
         return ""
     return _discover_ca_certificate_path()
@@ -108,15 +205,27 @@ def _https_opensearch_url(opensearch_url: str) -> bool:
     return (opensearch_url or "").strip().lower().startswith("https://")
 
 
-def _opensearch_tls_params(opensearch_url: str, configured_cert: str | None) -> dict:
+def _opensearch_tls_params(
+    opensearch_url: str,
+    configured_cert: str | None,
+    *,
+    jvm: Any | None = None,
+) -> dict:
     """urllib3/opensearch-py TLS kwargs for Knox HTTPS (trust CM AutoTLS, not only certifi)."""
-    ca = _resolve_certificate_path(configured_cert)
+    ca = _resolve_certificate_path(configured_cert, jvm=jvm)
     if not ca and _https_opensearch_url(opensearch_url):
+        ts_hint = ""
+        if jvm is not None:
+            try:
+                ts_hint = str(jvm.java.lang.System.getProperty("javax.net.ssl.trustStore") or "").strip()
+            except Exception:
+                ts_hint = ""
+        extra = f" JVM trustStore={ts_hint!r} export failed." if ts_hint else " NiFi JVM trustStore was not available."
         raise RuntimeError(
             "HTTPS OpenSearch/Knox requires a CA bundle. Deploy "
             f"{_CA_PEM_BASENAME} beside PutOpenSearchVectorAzure.py on the NiFi node, set "
             "Certificate Path to /opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem, or set "
-            "CA_CERTIFICATE_PATH to that PEM. Without it Python uses public roots and Knox TLS fails "
+            f"CA_CERTIFICATE_PATH.{extra} Without a CA Python uses public roots and Knox TLS fails "
             "(CERTIFICATE_VERIFY_FAILED / self-signed certificate in chain)."
         )
     if not ca:
@@ -153,8 +262,14 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
     class Java:
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
+    def __init__(self, jvm=None, **kwargs):
+        if jvm is not None:
+            JvmHolder.jvm = jvm
+        kwargs.pop("jvm", None)
+        super().__init__(**kwargs)
+
     class ProcessorDetails:
-        version = "1.1.4"
+        version = "1.1.5"
         description = (
             "Like NiFi PutOpenSearchVector (LangChain OpenSearchVectorSearch) but embeddings "
             "from Azure OpenAI (deployment). OpenSearch: Username/Password + optional CA — "
@@ -230,7 +345,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         name="Certificate Path",
         description=(
             "CA PEM for Knox/OpenSearch HTTPS. Relative name resolves beside this .py; if missing, "
-            "auto-discovers cm-auto-global_cacerts.pem under /opt/cloudera/AutoTLS on CDP NiFi nodes."
+            "auto-discovers CM AutoTLS on the node or exports the NiFi JVM trustStore for Python TLS."
         ),
         default_value="cm-auto-global_cacerts.pem",
         required=False,
@@ -409,7 +524,7 @@ class PutOpenSearchVectorAzure(FlowFileTransform):
         params: dict = {}
         if username is not None and password is not None:
             params["http_auth"] = (username, password)
-        params.update(_opensearch_tls_params(opensearch_url, certificate_path))
+        params.update(_opensearch_tls_params(opensearch_url, certificate_path, jvm=JvmHolder.jvm))
         return params
 
     @staticmethod
