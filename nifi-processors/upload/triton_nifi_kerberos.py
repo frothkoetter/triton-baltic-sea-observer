@@ -828,15 +828,33 @@ def login_kerberos_principal_password(jvm, principal: str, password: str) -> Any
 
 
 def _password_char_array(jvm: Any, password: str) -> Any:
-    """JDK char[] for PasswordCallback (Py4J may return Python str from java.lang.String)."""
+    """JDK char[] for PasswordCallback (Py4J cannot pass Python list to setPassword)."""
+    pwd = password or ""
+    if not pwd:
+        try:
+            char_type = jvm.java.lang.Character.TYPE
+        except AttributeError:
+            char_type = jvm.java.lang.Class.forName("char")
+        return jvm.java.lang.reflect.Array.newInstance(char_type, 0)
     try:
         string_cls = jvm_load_class(jvm, "java.lang.String")
-        jstr = string_cls(password)
+        jstr = string_cls(pwd)
         if hasattr(jstr, "toCharArray"):
             return jstr.toCharArray()
     except Exception:
         pass
-    return list(password)
+    try:
+        return jvm.java.lang.String(pwd).toCharArray()
+    except (AttributeError, TypeError):
+        pass
+    try:
+        char_type = jvm.java.lang.Character.TYPE
+    except AttributeError:
+        char_type = jvm.java.lang.Class.forName("char")
+    arr = jvm.java.lang.reflect.Array.newInstance(char_type, len(pwd))
+    for i, ch in enumerate(pwd):
+        arr[i] = ord(ch)
+    return arr
 
 
 class _JaasPasswordCallbackHandler:
@@ -868,7 +886,4 @@ class _JaasPasswordCallbackHandler:
                 if name is None or str(name).strip() == "":
                     cb.setName(self._principal)
             elif cls_name.endswith("PasswordCallback"):
-                try:
-                    cb.setPassword(pwd_chars)
-                except TypeError:
-                    cb.setPassword(list(self._password))
+                cb.setPassword(pwd_chars)
