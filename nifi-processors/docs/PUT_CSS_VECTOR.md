@@ -4,6 +4,8 @@
 
 It embeds JSONL (`text` + `metadata`) with OpenAI or Azure OpenAI and writes the vectors with LangChain `OpenSearchVectorSearch`, the same HTTP host, index, username, and password path as stock `PutOpenSearchVector`. Knox uses **Knox Token** and the `cdp-proxy-token` URL.
 
+**1.2.8** also accepts a ChunkData record or JSON array when `text` is absent. The text is taken from `page_content`, `partition_value`, `chunk`, or `content`. Other scalar fields are stored as metadata, so a Jolt step is not required before this processor.
+
 ## Why startup failed with `No module named 'azure'`
 
 `_azure_client` imports `AzureKeyCredential` from `azure.core`. That package is **azure-core**. Upstream keeps the pins in `PutCssVector/requirements.txt` next to the processor:

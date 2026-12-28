@@ -241,16 +241,78 @@ def create_authentication_params(context):
     return params
 
 
-def parse_documents(json_lines, id_field_name, file_name):
-    """Parse JSONL documents the same way PutOpenSearchVector does.
+_TEXT_KEYS = ("text", "page_content", "partition_value", "chunk", "content")
 
-    Each non-empty line is a JSON object with a string ``text`` field and a
-    ``metadata`` object. Blank lines are ignored. Null metadata values are
-    dropped so they are not sent to the embedding or index request.
+
+def _coerce_text(doc):
+    """Text from PutOpenSearchVector JSONL or ChunkData / LangChain records."""
+    text = doc.get("text")
+    if isinstance(text, str):
+        return text
+    for key in _TEXT_KEYS[1:]:
+        value = doc.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
+def _coerce_metadata(doc):
+    """Use metadata when present. Otherwise keep sibling ids and labels."""
+    raw = doc.get("metadata")
+    metadata = dict(raw) if isinstance(raw, dict) else {}
+    for key, value in doc.items():
+        if key in _TEXT_KEYS or key == "metadata" or key in metadata or value is None:
+            continue
+        if isinstance(value, (str, int, float, bool)):
+            metadata[key] = value
+        elif isinstance(value, list) and all(isinstance(item, str) for item in value):
+            metadata[key] = value
+    return metadata
+
+
+def _append_document(texts, metadatas, ids, doc, line_no, id_field_name, file_name):
+    if not isinstance(doc, dict):
+        raise ValueError(f"parse line {line_no}: must be a JSON object")
+    text = _coerce_text(doc)
+    if text is None:
+        keys = ", ".join(sorted(str(key) for key in doc)) or "none"
+        raise ValueError(f"parse line {line_no}: missing a string 'text' field (keys: {keys})")
+    metadata = _coerce_metadata(doc)
+    texts.append(text)
+    filtered_metadata = {key: value for key, value in metadata.items() if value is not None}
+    metadatas.append(filtered_metadata)
+    doc_id = None
+    if id_field_name:
+        doc_id = metadata.get(id_field_name)
+        if doc_id is None:
+            doc_id = doc.get(id_field_name)
+    if doc_id is None:
+        doc_id = file_name + "-" + str(line_no)
+    ids.append(str(doc_id))
+
+
+def parse_documents(json_lines, id_field_name, file_name):
+    """Parse JSONL for PutOpenSearchVector, or one ChunkData JSON array.
+
+    Each record needs text. ``page_content``, ``partition_value``, ``chunk``,
+    and ``content`` are accepted when ``text`` is absent (ChunkData and
+    LangChain). A missing ``metadata`` object is filled from the other fields.
+    Blank lines are ignored. Null metadata values are dropped.
     """
     texts = []
     metadatas = []
     ids = []
+    payload = json_lines.strip()
+    if payload.startswith("["):
+        try:
+            docs = json.loads(payload)
+        except Exception:
+            docs = None
+        if isinstance(docs, list):
+            for index, doc in enumerate(docs, start=1):
+                _append_document(texts, metadatas, ids, doc, index, id_field_name, file_name)
+            return {"texts": texts, "metadatas": metadatas, "ids": ids}
+
     for i, line in enumerate(json_lines.split("\n"), start=1):
         if not line.strip():
             continue
@@ -258,27 +320,11 @@ def parse_documents(json_lines, id_field_name, file_name):
             doc = json.loads(line)
         except Exception as exc:
             raise ValueError(f"parse line {i}: could not parse JSON") from exc
-
-        if not isinstance(doc, dict):
-            raise ValueError(f"parse line {i}: must be a JSON object")
-
-        text = doc.get("text")
-        metadata = doc.get("metadata")
-        if not isinstance(text, str):
-            raise ValueError(f"parse line {i}: missing a string 'text' field")
-        if not isinstance(metadata, dict):
-            raise ValueError(f"parse line {i}: missing a 'metadata' object")
-
-        texts.append(text)
-        filtered_metadata = {key: value for key, value in metadata.items() if value is not None}
-        metadatas.append(filtered_metadata)
-
-        doc_id = None
-        if id_field_name is not None:
-            doc_id = metadata.get(id_field_name)
-        if doc_id is None:
-            doc_id = file_name + "-" + str(i)
-        ids.append(doc_id)
+        if isinstance(doc, list):
+            for offset, item in enumerate(doc):
+                _append_document(texts, metadatas, ids, item, i, id_field_name, file_name + "-" + str(offset))
+            continue
+        _append_document(texts, metadatas, ids, doc, i, id_field_name, file_name)
 
     return {"texts": texts, "metadatas": metadatas, "ids": ids}
 
@@ -304,7 +350,7 @@ class PutCssVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.7"
+        version = "1.2.8"
         description = (
             "Creates embeddings with OpenAI or Azure OpenAI and publishes the JSONL "
             "documents to OpenSearch. Use the HTTP Host of Cloudera Semantic Search. "

@@ -148,7 +148,25 @@ class TestPutCssVectorHelpers(unittest.TestCase):
         self.assertEqual(parsed["ids"], ["c1", "c2"])
 
     def test_version_is_upload_build(self) -> None:
-        self.assertEqual(self.mod.PutCssVector.ProcessorDetails.version, "1.2.7")
+        self.assertEqual(self.mod.PutCssVector.ProcessorDetails.version, "1.2.8")
+
+    def test_chunkdata_partition_value_without_metadata(self) -> None:
+        payload = '{"partition_value":"anchor strike","partition_id":"p1","partition_sectionID":"s1"}\n'
+        parsed = self.mod.parse_documents(payload, "partition_id", "chunk.json")
+        self.assertEqual(parsed["texts"], ["anchor strike"])
+        self.assertEqual(parsed["ids"], ["p1"])
+        self.assertEqual(parsed["metadatas"][0]["partition_sectionID"], "s1")
+
+    def test_chunkdata_json_array(self) -> None:
+        payload = '[{"page_content":"alpha","metadata":{"id":"a"}},{"partition_value":"beta"}]'
+        parsed = self.mod.parse_documents(payload, "id", "chunks.json")
+        self.assertEqual(parsed["texts"], ["alpha", "beta"])
+        self.assertEqual(parsed["ids"], ["a", "chunks.json-2"])
+
+    def test_missing_text_names_the_keys(self) -> None:
+        with self.assertRaises(ValueError) as caught:
+            self.mod.parse_documents('{"filename":"note.pdf","page":1}', None, "x")
+        self.assertIn("keys: filename, page", str(caught.exception))
 
 
 if __name__ == "__main__":
