@@ -4,6 +4,8 @@
 
 It embeds JSONL (`text` + `metadata`) with OpenAI or Azure OpenAI and writes the vectors with LangChain `OpenSearchVectorSearch`, the same HTTP host, index, username, and password path as stock `PutOpenSearchVector`. Knox uses **Knox Token** and the `cdp-proxy-token` URL.
 
+**1.2.9** also accepts records that have no `text` field. The embedded string is taken from `tweet` (MessengerSimulator / SOCMINT), then `page_content`, `partition_value`, `chunk`, or `content`. Other scalar fields (`scenario_id`, `latitude`, `trust_tag`, and so on) are stored as metadata. Nulls are dropped. A JSON array of those records is accepted too.
+
 ## Why startup failed with `No module named 'azure'`
 
 `_azure_client` imports `AzureKeyCredential` from `azure.core`. That package is **azure-core**. Upstream keeps the pins in `PutCssVector/requirements.txt` next to the processor:
