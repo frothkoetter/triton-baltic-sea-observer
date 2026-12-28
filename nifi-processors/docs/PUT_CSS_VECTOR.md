@@ -4,7 +4,7 @@
 
 It embeds JSONL (`text` + `metadata`) with OpenAI or Azure OpenAI and writes the vectors with LangChain `OpenSearchVectorSearch`, the same HTTP host, index, username, and password path as stock `PutOpenSearchVector`. Knox uses **Knox Token** and the `cdp-proxy-token` URL.
 
-**1.2.8** also accepts a ChunkData record or JSON array when `text` is absent. The text is taken from `page_content`, `partition_value`, `chunk`, or `content`. Other scalar fields are stored as metadata, so a Jolt step is not required before this processor.
+**1.2.9** also accepts records that have no `text` field. The embedded string is taken from `tweet` (MessengerSimulator / SOCMINT), then `page_content`, `partition_value`, `chunk`, or `content`. Other scalar fields (`scenario_id`, `latitude`, `trust_tag`, and so on) are stored as metadata. Nulls are dropped. A JSON array of those records is accepted too.
 
 ## Why startup failed with `No module named 'azure'`
 

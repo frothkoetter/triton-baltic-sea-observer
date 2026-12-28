@@ -241,7 +241,7 @@ def create_authentication_params(context):
     return params
 
 
-_TEXT_KEYS = ("text", "page_content", "partition_value", "chunk", "content")
+_TEXT_KEYS = ("text", "tweet", "page_content", "partition_value", "chunk", "content")
 
 
 def _coerce_text(doc):
@@ -294,9 +294,9 @@ def _append_document(texts, metadatas, ids, doc, line_no, id_field_name, file_na
 def parse_documents(json_lines, id_field_name, file_name):
     """Parse JSONL for PutOpenSearchVector, or one ChunkData JSON array.
 
-    Each record needs text. ``page_content``, ``partition_value``, ``chunk``,
-    and ``content`` are accepted when ``text`` is absent (ChunkData and
-    LangChain). A missing ``metadata`` object is filled from the other fields.
+    Each record needs text. ``tweet`` (SOCMINT), ``page_content``,
+    ``partition_value``, ``chunk``, and ``content`` are accepted when ``text``
+    is absent. A missing ``metadata`` object is filled from the other fields.
     Blank lines are ignored. Null metadata values are dropped.
     """
     texts = []
@@ -350,7 +350,7 @@ class PutCssVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.8"
+        version = "1.2.9"
         description = (
             "Creates embeddings with OpenAI or Azure OpenAI and publishes the JSONL "
             "documents to OpenSearch. Use the HTTP Host of Cloudera Semantic Search. "
