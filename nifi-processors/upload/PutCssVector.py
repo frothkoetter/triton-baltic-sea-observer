@@ -24,7 +24,9 @@ so the embedding and OpenSearch helpers live here instead of local modules.
 """
 
 import json
-from urllib.parse import urlsplit, urlunsplit
+import urllib.error
+import urllib.request
+from urllib.parse import quote, urlsplit, urlunsplit
 
 from nifiapi.documentation import use_case
 from nifiapi.flowfiletransform import FlowFileTransform, FlowFileTransformResult
@@ -222,6 +224,119 @@ def _send_bulk_ndjson(client):
     client.bulk = bulk
 
 
+def bulk_action_bytes(index_name, doc_id, text_field, vector_field, text, vector, metadata):
+    """One OpenSearch bulk action as NDJSON bytes, including the trailing newline."""
+    meta = {"index": {"_index": index_name, "_id": str(doc_id)}}
+    source = {text_field: text, vector_field: vector, "metadata": metadata}
+    payload = (
+        json.dumps(meta, ensure_ascii=False, separators=(",", ":"))
+        + "\n"
+        + json.dumps(source, ensure_ascii=False, separators=(",", ":"))
+        + "\n"
+    ).encode("utf-8")
+    return payload
+
+
+def _service_url(http_host, suffix):
+    base = (http_host or "").strip()
+    if not base.endswith("/"):
+        base += "/"
+    return base + suffix.lstrip("/")
+
+
+def knn_index_body(dimension, vector_field, engine, space_type, ef_search, ef_construction, m):
+    return {
+        "settings": {"index": {"knn": True, "knn.algo_param.ef_search": ef_search}},
+        "mappings": {
+            "properties": {
+                vector_field: {
+                    "type": "knn_vector",
+                    "dimension": dimension,
+                    "method": {
+                        "name": "hnsw",
+                        "space_type": space_type,
+                        "engine": engine,
+                        "parameters": {"ef_construction": ef_construction, "m": m},
+                    },
+                }
+            }
+        },
+    }
+
+
+def knox_http(url, token, payload, method, opener=None, timeout=120):
+    """POST or GET through Knox with a repeatable body.
+
+    urllib sends Content-Length and Connection: close. Knox can then retry the
+    backend call. A chunked keep-alive body becomes a one-shot stream, and Knox
+    answers 500 NonRepeatableRequestException.
+    """
+    headers = {
+        "Authorization": "Bearer " + token,
+        "Connection": "close",
+    }
+    data = None
+    if payload is not None:
+        data = payload
+        headers["Content-Type"] = "application/x-ndjson" if method == "POST" else "application/json"
+        headers["Content-Length"] = str(len(data))
+    request = urllib.request.Request(url, data=data, headers=headers, method=method)
+    open_url = opener or urllib.request.urlopen
+    try:
+        with open_url(request, timeout=timeout) as response:
+            status = getattr(response, "status", None) or response.getcode()
+            return status, response.read()
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "replace")
+        title = ""
+        start = body.find("<title>")
+        end = body.find("</title>")
+        if start >= 0 and end > start:
+            title = body[start + len("<title>"):end].strip()
+        detail = title or body[:300]
+        raise RuntimeError(f"http {exc.code} {urlsplit(url).path}: {detail}") from None
+
+
+def write_knox_bulk(
+    http_host,
+    token,
+    index_name,
+    text_field,
+    vector_field,
+    texts,
+    vectors,
+    metadatas,
+    ids,
+    mapping,
+    opener=None,
+):
+    """Write one document per POST, the same shape as the working Knox ingest script."""
+    if not (len(texts) == len(vectors) == len(metadatas) == len(ids)):
+        raise RuntimeError("embedding count does not match the documents")
+    index_url = _service_url(http_host, quote(index_name, safe=""))
+    try:
+        knox_http(index_url, token, None, "GET", opener=opener)
+    except RuntimeError as exc:
+        if not str(exc).startswith("http 404 "):
+            raise
+        knox_http(
+            index_url,
+            token,
+            json.dumps(mapping).encode("utf-8"),
+            "PUT",
+            opener=opener,
+        )
+    bulk_url = _service_url(http_host, "_bulk")
+    for text, vector, metadata, doc_id in zip(texts, vectors, metadatas, ids):
+        payload = bulk_action_bytes(
+            index_name, doc_id, text_field, vector_field, text, vector, metadata
+        )
+        status, raw = knox_http(bulk_url, token, payload, "POST", opener=opener)
+        parsed = json.loads(raw.decode("utf-8"))
+        if status != 200 or parsed.get("errors"):
+            raise RuntimeError(f"bulk index {index_name}: {json.dumps(parsed)[:400]}")
+
+
 def create_authentication_params(context):
     """Build the OpenSearch client auth kwargs used by PutOpenSearchVector."""
     params = {"verify_certs": "true"}
@@ -350,7 +465,7 @@ class PutCssVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.9"
+        version = "1.2.10"
         description = (
             "Creates embeddings with OpenAI or Azure OpenAI and publishes the JSONL "
             "documents to OpenSearch. Use the HTTP Host of Cloudera Semantic Search. "
@@ -698,9 +813,43 @@ class PutCssVector(FlowFileTransform):
             return FlowFileTransformResult(relationship="success")
 
         try:
-            self.embeddings.embed_documents(parsed_documents["texts"])
+            vectors = self.embeddings.embed_documents(parsed_documents["texts"])
         except Exception as exc:
             raise RuntimeError(_redact(str(exc), secrets)) from None
+
+        knox_token = context.getProperty(self.KNOX_TOKEN).getValue()
+        if isinstance(knox_token, str):
+            knox_token = knox_token.strip()
+        if knox_token:
+            try:
+                write_knox_bulk(
+                    http_host,
+                    knox_token,
+                    index_name,
+                    text_field,
+                    vector_field,
+                    parsed_documents["texts"],
+                    vectors,
+                    parsed_documents["metadatas"],
+                    parsed_documents["ids"],
+                    knn_index_body(
+                        len(vectors[0]) if vectors else _embedding_size(context),
+                        vector_field,
+                        params.get("engine") or "nmslib",
+                        params.get("space_type") or "l2",
+                        params.get("ef_search") or 512,
+                        params.get("ef_construction") or 512,
+                        params.get("m") or 16,
+                    ),
+                )
+            except Exception as exc:
+                detail = _redact(_failure_text(exc), secrets)
+                raise RuntimeError(
+                    f"opensearch {_public_url(http_host)} index {index_name}: {detail}"
+                ) from None
+            finally:
+                self.embeddings.clear_cache()
+            return FlowFileTransformResult(relationship="success")
 
         from langchain.vectorstores import OpenSearchVectorSearch
 

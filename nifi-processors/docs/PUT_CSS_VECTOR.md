@@ -6,6 +6,10 @@ It embeds JSONL (`text` + `metadata`) with OpenAI or Azure OpenAI and writes the
 
 **1.2.9** also accepts records that have no `text` field. The embedded string is taken from `tweet` (MessengerSimulator / SOCMINT), then `page_content`, `partition_value`, `chunk`, or `content`. Other scalar fields (`scenario_id`, `latitude`, `trust_tag`, and so on) are stored as metadata. Nulls are dropped. A JSON array of those records is accepted too.
 
+**Text Field Name** is the field written into OpenSearch. It does not choose the input key. SOCMINT input is read from `tweet` even when Text Field Name stays `text`.
+
+**1.2.10** writes Knox batches as one document per POST: raw bytes, `Content-Length`, and `Connection: close`. A chunked bulk body makes the `cdp-proxy-token` servlet return HTTP 500 `NonRepeatableRequestException` on `/_bulk`.
+
 ## Why startup failed with `No module named 'azure'`
 
 `_azure_client` imports `AzureKeyCredential` from `azure.core`. That package is **azure-core**. Upstream keeps the pins in `PutCssVector/requirements.txt` next to the processor:

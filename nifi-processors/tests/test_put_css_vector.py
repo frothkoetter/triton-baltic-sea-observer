@@ -148,7 +148,7 @@ class TestPutCssVectorHelpers(unittest.TestCase):
         self.assertEqual(parsed["ids"], ["c1", "c2"])
 
     def test_version_is_upload_build(self) -> None:
-        self.assertEqual(self.mod.PutCssVector.ProcessorDetails.version, "1.2.9")
+        self.assertEqual(self.mod.PutCssVector.ProcessorDetails.version, "1.2.10")
 
     def test_socmint_tweet_line(self) -> None:
         payload = (
@@ -176,6 +176,54 @@ class TestPutCssVectorHelpers(unittest.TestCase):
         parsed = self.mod.parse_documents(payload, "id", "chunks.json")
         self.assertEqual(parsed["texts"], ["alpha", "beta"])
         self.assertEqual(parsed["ids"], ["a", "chunks.json-2"])
+
+    def test_knox_bulk_is_one_repeatable_post_per_document(self) -> None:
+        calls = []
+
+        class _Response:
+            def __init__(self, body: bytes) -> None:
+                self.status = 200
+                self._body = body
+
+            def read(self) -> bytes:
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args) -> bool:
+                return False
+
+        def opener(request, timeout=None):
+            calls.append(request)
+            if request.method == "GET":
+                return _Response(b"{}")
+            return _Response(b'{"errors":false,"items":[{}]}')
+
+        self.mod.write_knox_bulk(
+            "https://css.example/triton-css/cdp-proxy-token/opensearch",
+            "jwt-token",
+            "socialmedia-embeddings",
+            "tweet",
+            "vector_field",
+            ["alpha", "beta"],
+            [[0.1, 0.2], [0.3, 0.4]],
+            [{"scenario_id": "a"}, {"scenario_id": "b"}],
+            ["id-1", "id-2"],
+            {"settings": {}},
+            opener=opener,
+        )
+        posts = [call for call in calls if call.method == "POST"]
+        self.assertEqual(len(posts), 2)
+        self.assertTrue(posts[0].full_url.endswith("/_bulk"))
+        body = posts[0].data
+        self.assertIsInstance(body, bytes)
+        self.assertTrue(body.endswith(b"\n"))
+        self.assertIn(b'"tweet":"alpha"', body)
+        headers = {name.lower(): value for name, value in posts[0].header_items()}
+        self.assertEqual(headers["content-length"], str(len(body)))
+        self.assertEqual(headers["connection"], "close")
+        self.assertNotIn("transfer-encoding", headers)
 
     def test_missing_text_names_the_keys(self) -> None:
         with self.assertRaises(ValueError) as caught:
