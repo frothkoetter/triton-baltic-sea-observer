@@ -6,6 +6,11 @@ class ExpressionLanguageScope:
     NONE = "NONE"
 
 
+class PropertyDependency:
+    def __init__(self, *args, **kwargs):
+        pass
+
+
 class StandardValidators:
     ALWAYS_VALID = object()
 

@@ -54,6 +54,8 @@ Writes to **`dev/samples/`**. Open in CloudCompare; color by **Classification**.
 
 On NiFi, shared **`upload/requirements.txt`** must stay **empty** (NiFi runs it for every processor). Each processor adds what it needs via **`ProcessorDetails.dependencies`** (`numpy`, `pyproj`, `laspy`, …).
 
+**PutCssVector** (`upload/PutCssVector.py`, **1.2.7**) — the [nifi-css-embeddings](https://github.com/frothkoetter/nifi-css-embeddings) processor. `ModuleNotFoundError: No module named 'azure'` means **azure-core** was not installed (`openai==1.58.1`, `azure-core==1.32.0`, `langchain==0.1.11`, `opensearch-py==2.4.2` on `ProcessorDetails.dependencies`). After deploy, delete `/var/opt/nifi/python/work/extensions/PutCssVector/` and start the processor so pip runs. Details: [`docs/PUT_CSS_VECTOR.md`](docs/PUT_CSS_VECTOR.md).
+
 **TwitterMessageGenerator not loading:** Check `nifi-app.log` for `Failed to load code for Python Processor ... (TwitterMessageGenerator)`.
 
 - **`ModuleNotFoundError: No module named 'socmint_catalog'`** — deploy **`socmint_catalog.py`** next to **`MessengerSimulator.py`** under `python/extensions/` (full `upload/` sync). `MessengerSimulator` adds `python/extensions` to `sys.path` like `STANAGSimulator`; without both files the processor stays invalid.
