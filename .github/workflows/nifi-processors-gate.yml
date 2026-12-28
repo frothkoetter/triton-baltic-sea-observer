@@ -23,6 +23,7 @@ jobs:
           PYTHONPATH=tests:upload python3 -m unittest \
             tests.test_nifi2_cdf_upload_gate \
             tests.test_put_opensearch_vector_azure_manifest \
+            tests.test_put_css_vector \
             -q
       - name: TLS CA + kerberos unit tests
         run: |
