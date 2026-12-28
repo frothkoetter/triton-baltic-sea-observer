@@ -1,44 +1,38 @@
-# PutCssVector — PDF or JSONL into Cloudera Semantic Search
+# PutCssVector — Cloudera Semantic Search embeddings
 
-`upload/PutCssVector.py` embeds a FlowFile with **Azure OpenAI** and indexes the vectors with **opensearch-py** (Lucene HNSW, cosinesimil). Use it when the input is still a **PDF** or plain text. JSONL from **NatoRagChunkExtract** (`opensearch_jsonl`) is indexed as-is and is not chunked again.
+`upload/PutCssVector.py` is the processor from [frothkoetter/nifi-css-embeddings](https://github.com/frothkoetter/nifi-css-embeddings) (`PutCssVector/PutCssVector.py`, upstream **1.2.6**). This copy is **1.2.7** only so NiFi rebuilds the venv and installs dependencies. Behavior matches upstream.
 
-Kerberos to CSS `master:9200` stays on **EmbedPutOpenSearchVector**. PutCssVector uses **Username / Password** (Knox basic) plus the CA PEM.
+It embeds JSONL (`text` + `metadata`) with OpenAI or Azure OpenAI and writes the vectors with LangChain `OpenSearchVectorSearch`, the same HTTP host, index, username, and password path as stock `PutOpenSearchVector`. Knox uses **Knox Token** and the `cdp-proxy-token` URL.
 
 ## Why startup failed with `No module named 'azure'`
 
-`onScheduled` builds the embedding client with `AzureKeyCredential` (`azure.core`). That module is **azure-core**. It is not installed by `pymupdf`, `openai`, or `opensearch-py`.
-
-NiFi installs dependencies from `ProcessorDetails.dependencies` into **this** processor's venv:
+`_azure_client` imports `AzureKeyCredential` from `azure.core`. That package is **azure-core**. Upstream keeps the pins in `PutCssVector/requirements.txt` next to the processor:
 
 | Package | Pin |
 |---------|-----|
-| pymupdf | `2.2.0` (PyPI release `2.2`; needs **Python 3.11+**) |
-| openai | `3.74.1` |
-| opensearch-py | `3.2.0` |
-| azure-core | `1.41.0` |
+| openai | `1.58.1` |
+| azure-core | `1.32.0` |
+| langchain | `0.1.11` |
+| opensearch-py | `2.4.2` |
 
-`pymupdf` 2.2 also installs **onnxruntime**. Those pins stay on the processor, not in `upload/requirements.txt`. NiFi applies that file to **every** Python processor; putting PyMuPDF there has filled `/var/opt/nifi/python/work/extensions/` before.
+A flat sync of `upload/` into `python/extensions/` does not create that subdirectory, and the shared `upload/requirements.txt` must stay empty (NiFi installs it for every processor). **1.2.7** lists the same pins on `ProcessorDetails.dependencies`, so NiFi pip-installs them into this processor's venv only.
 
-After you sync `upload/PutCssVector.py`, stop the processor and remove the old venv so pip runs again:
+`pymupdf` is not part of this processor.
 
-`/var/opt/nifi/python/work/extensions/PutCssVector/`
-
-The first start can sit on *loading Processor code* while pip downloads PyMuPDF and ONNX. Wait until `nifi-app.log` reports the processor loaded.
+After sync, stop the processor and delete `/var/opt/nifi/python/work/extensions/PutCssVector/` so pip runs again. The first start waits on that install.
 
 ## Properties
 
-| Property | Typical value |
-|----------|----------------|
-| Azure OpenAI API Key | `#{nato.rag.azure.openai.api.key}` |
-| Azure OpenAI Endpoint | `#{nato.rag.azure.openai.endpoint}` (resource base only) |
-| Azure Deployment Name | `#{nato.rag.azure.openai.deployment}` |
-| Azure API Version | `2024-02-01` |
-| HTTP Host | `#{nato.rag.opensearch.host}` |
-| Index Name | `#{nato.rag.opensearch.index}` |
-| Username / Password | Knox basic auth |
-| Vector / Text Field | `vector_embedding` / `text` |
-| Vector Dimension | `3072` (or `0` to skip the check) |
-| Create Index | `true` creates Lucene cosinesimil mapping when the index is missing |
-| Certificate Path | `cm-auto-global_cacerts.pem` (ships in `upload/`) |
+See the upstream README. Typical TRITON values:
 
-PDF and plain text use **Chunk Max Tokens** (default 600). A `%PDF` header, `.pdf` filename, or PDF mime type selects PyMuPDF.
+| Property | Value |
+|----------|--------|
+| Embeddings Provider | `azureopenai` |
+| API Key | `#{nato.rag.azure.openai.api.key}` |
+| Azure OpenAI Endpoint | `#{nato.rag.azure.openai.endpoint}` |
+| Deployment | `#{nato.rag.azure.openai.deployment}` |
+| API Version | `2024-12-01-preview` |
+| HTTP Host | Knox `cdp-proxy-token` OpenSearch URL |
+| Knox Token | Knox JWT (basic auth is not sent when this is set) |
+| Index Name | `#{nato.rag.opensearch.index}` |
+| Embedding Size | `768` |

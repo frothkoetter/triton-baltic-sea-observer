@@ -1,678 +1,722 @@
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# (the "License"); you may not use this file except in compliance with
+# the License.  You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""NiFi processor that embeds text and writes it to Cloudera Semantic Search.
+
+The OpenSearch write path follows Apache NiFi PutOpenSearchVector and
+OpenSearchVectorUtils at commit 7f29dc5b608b1b4f19866f4a63387d30878742d2:
+https://github.com/apache/nifi/blob/7f29dc5b608b1b4f19866f4a63387d30878742d2/nifi-python-extensions/nifi-text-embeddings-module/src/main/python/vectorstores/PutOpenSearchVector.py
+
+This file is self-contained. Cloudera DataFlow loads only PutCssVector.py,
+so the embedding and OpenSearch helpers live here instead of local modules.
 """
-PutCssVector — embed text or a PDF and index it in Cloudera Semantic Search.
-
-Accepts JSONL (`{"text", "metadata"}`, same shape as NatoRagChunkExtract
-opensearch_jsonl) or a PDF (PyMuPDF). Embeddings come from Azure OpenAI
-(`openai` Azure client). The index write uses opensearch-py (Username/Password
-+ CA), Lucene HNSW, cosinesimil — the CSS knn mapping used by the TRITON clients.
-
-NiFi pip-installs ProcessorDetails.dependencies into this processor's venv only.
-Do not copy them into upload/requirements.txt: that file is installed for every
-Python processor, and pymupdf 2.2 also installs onnxruntime.
-
-azure-core is required. onScheduled builds the client with AzureKeyCredential;
-without azure-core, NiFi logs ModuleNotFoundError: No module named 'azure'.
-openai, pymupdf, and opensearch-py do not provide that package.
-"""
-from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlsplit, urlunsplit
 
+from nifiapi.documentation import use_case
 from nifiapi.flowfiletransform import FlowFileTransform, FlowFileTransformResult
-from nifiapi.properties import ExpressionLanguageScope, PropertyDescriptor, StandardValidators
-
-_EXT_DIR = Path(__file__).resolve().parent
-_CA_PEM_BASENAME = "cm-auto-global_cacerts.pem"
-_CA_CANDIDATES: tuple[str, ...] = (
-    "/opt/nifi/nifi-current/python/extensions/cm-auto-global_cacerts.pem",
-    "/opt/cloudera/AutoTLS/cm-auto-global_cacerts.pem",
-    "/etc/cloudera/autotls/cm-auto-global_cacerts.pem",
-    "/var/lib/cloudera-scm-agent/certs/cm-auto-global_cacerts.pem",
-    "/etc/nifi/certs/cm-auto-global_cacerts.pem",
+from nifiapi.properties import (
+    ExpressionLanguageScope,
+    PropertyDependency,
+    PropertyDescriptor,
+    StandardValidators,
 )
 
+OPENAI = "openai"
+AZURE_OPENAI = "azureopenai"
 
-def normalize_azure_openai_config(
-    endpoint: str,
-    deployment: str,
-    api_version: str,
-) -> tuple[str, str, str]:
-    """Strip a pasted deployment URL down to resource base, deployment, api version."""
-    import re
+# Space types. Display value, OpenSearch space_type.
+L2 = ("L2 (Euclidean distance)", "l2")
+L1 = ("L1 (Manhattan distance)", "l1")
+LINF = ("L-infinity (chessboard) distance", "linf")
+COSINESIMIL = ("Cosine similarity", "cosinesimil")
 
-    ep = (endpoint or "").strip()
-    dep = (deployment or "").strip()
-    ver = (api_version or "2024-02-01").strip()
-    if "/openai/deployments/" in ep:
-        root = re.match(r"(https?://[^/?#]+)", ep, re.IGNORECASE)
-        if root:
-            ep = root.group(1)
-        found = re.search(r"/openai/deployments/([^/?#]+)", endpoint, re.IGNORECASE)
-        if found and (not dep or "CHANGEME" in dep.upper()):
-            dep = found.group(1)
-        found_ver = re.search(r"[?&]api-version=([^&]+)", endpoint, re.IGNORECASE)
-        if found_ver:
-            ver = found_ver.group(1)
-    ep = ep.rstrip("/")
-    if ep.lower().endswith("/openai"):
-        ep = ep[: -len("/openai")]
-    return ep, dep, ver
+# Stay under the embeddings request size limit.
+EMBEDDING_BATCH_SIZE = 128
 
 
-def chunk_plain_text(text: str, max_tokens: int, overlap_ratio: float) -> list[str]:
-    """Word-window chunks. max_tokens <= 0 returns the whole text as one chunk."""
-    words = [w for w in (text or "").split() if w]
-    if not words:
-        return []
-    if max_tokens <= 0 or len(words) <= max_tokens:
-        return [" ".join(words)]
-    overlap = max(0, int(max_tokens * overlap_ratio))
-    if overlap >= max_tokens:
-        overlap = max(0, max_tokens - 1)
-    step = max(1, max_tokens - overlap)
-    chunks: list[str] = []
-    index = 0
-    while index < len(words):
-        chunks.append(" ".join(words[index : index + max_tokens]))
-        if index + max_tokens >= len(words):
-            break
-        index += step
-    return chunks
+class ProviderEmbeddings:
+    """LangChain-compatible embeddings object (embed_documents / embed_query)."""
+
+    def __init__(self, provider, client, model, api_key, embedding_size, endpoint_host):
+        self.provider = provider
+        self._client = client
+        self.model = model
+        self._api_key = api_key
+        self.embedding_size = embedding_size
+        self.endpoint_host = endpoint_host
+        self._cached_documents = None
+        self._cached_vectors = None
+
+    def __repr__(self):
+        return f"ProviderEmbeddings(provider={self.provider!r}, model={self.model!r})"
+
+    def clear_cache(self):
+        self._cached_documents = None
+        self._cached_vectors = None
+
+    def embed_documents(self, texts):
+        documents = list(texts)
+        if self._cached_documents == documents and self._cached_vectors is not None:
+            return list(self._cached_vectors)
+        vectors = []
+        try:
+            for start in range(0, len(documents), EMBEDDING_BATCH_SIZE):
+                chunk = documents[start:start + EMBEDDING_BATCH_SIZE]
+                if not chunk:
+                    continue
+                # dimensions is ignored by Azure api-version 2023-05-15.
+                # 2024-02-01 still supports dimensions. The default API version is 2024-12-01-preview.
+                response = self._client.embeddings.create(
+                    model=self.model,
+                    input=chunk,
+                    dimensions=self.embedding_size,
+                )
+                ordered = sorted(response.data, key=lambda item: item.index)
+                vectors.extend(item.embedding for item in ordered)
+        except Exception as exc:
+            detail = _failure_text(exc)
+            raise RuntimeError(
+                f"embeddings {self.provider} {self.endpoint_host}: {_redact(detail, self._api_key)}"
+            ) from None
+        self._cached_documents = documents
+        self._cached_vectors = vectors
+        return vectors
+
+    def embed_query(self, text):
+        return self.embed_documents([text])[0]
 
 
-def is_pdf_payload(data: bytes, filename: str = "", mime: str = "") -> bool:
-    if data.startswith(b"%PDF"):
-        return True
-    if (filename or "").lower().endswith(".pdf"):
-        return True
-    return "pdf" in (mime or "").lower()
+def create_embedding_service(context):
+    """Build the embeddings client selected by Embeddings Provider."""
+    provider = context.getProperty(PutCssVector.EMBEDDINGS_PROVIDER).getValue()
+    api_key = context.getProperty(PutCssVector.API_KEY).getValue()
+    if not api_key:
+        raise ValueError("API Key is required")
+    embedding_size = _embedding_size(context)
+
+    if provider == OPENAI:
+        model = context.getProperty(PutCssVector.MODEL).getValue()
+        if not model:
+            raise ValueError("Model is required when Embeddings Provider is openai")
+        return ProviderEmbeddings(
+            OPENAI, _openai_client(api_key), model, api_key, embedding_size, "api.openai.com"
+        )
+
+    if provider == AZURE_OPENAI:
+        endpoint = context.getProperty(PutCssVector.AZURE_OPENAI_ENDPOINT).getValue()
+        deployment = context.getProperty(PutCssVector.DEPLOYMENT).getValue()
+        api_version = context.getProperty(PutCssVector.API_VERSION).getValue()
+        if not endpoint:
+            raise ValueError("Azure OpenAI Endpoint is required when Embeddings Provider is azureopenai")
+        if not deployment:
+            raise ValueError("Deployment is required when Embeddings Provider is azureopenai")
+        if not api_version:
+            raise ValueError("API Version is required when Embeddings Provider is azureopenai")
+        client = _azure_client(api_key, endpoint, api_version)
+        return ProviderEmbeddings(
+            AZURE_OPENAI, client, deployment, api_key, embedding_size, _endpoint_host(endpoint)
+        )
+
+    raise ValueError(f"Unsupported Embeddings Provider: {provider}")
 
 
-def looks_like_jsonl(data: bytes) -> bool:
-    for line in data.splitlines():
-        stripped = line.strip()
-        if stripped:
-            return stripped.startswith(b"{")
-    return False
+def _embedding_size(context):
+    """knn_vector dimension OpenSearchVectorSearch writes when it creates an index.
+
+    That mapping sets dimension from the embedding length, so the provider is
+    asked for this many dimensions.
+    """
+    raw = context.getProperty(PutCssVector.EMBEDDING_SIZE).getValue()
+    if raw is None or raw == "":
+        return 768
+    size = int(raw)
+    if size < 1:
+        raise ValueError("Embedding Size must be a positive integer")
+    return size
 
 
-def parse_jsonl_documents(data: bytes, id_field_name: str | None, file_name: str) -> list[dict[str, Any]]:
-    """JSONL rows with text + optional metadata. Blank lines are skipped."""
-    rows: list[dict[str, Any]] = []
-    text = data.decode("utf-8")
-    for line_no, line in enumerate(text.splitlines(), start=1):
+def _openai_client(api_key):
+    from openai import OpenAI
+
+    return OpenAI(api_key=api_key)
+
+
+def _azure_client(api_key, azure_endpoint, api_version):
+    from azure.core.credentials import AzureKeyCredential
+    from openai import AzureOpenAI
+
+    credential = AzureKeyCredential(api_key)
+    return AzureOpenAI(
+        azure_endpoint=azure_endpoint.rstrip("/"),
+        api_key=credential.key,
+        api_version=api_version,
+    )
+
+
+def _bearer_auth(token):
+    """OpenSearch urllib3 calls this as http_auth(method, url, body) and sends the returned headers."""
+
+    def auth(method, url, body):
+        return {"Authorization": "Bearer " + token}
+
+    return auth
+
+
+def ensure_bulk_newline(body):
+    """Return bulk NDJSON as bytes ending in a newline.
+
+    bytes are a repeatable request entity. A file or generator is one-shot, and Knox
+    cannot retry that POST.
+    """
+    if hasattr(body, "read"):
+        body = body.read()
+    if isinstance(body, str):
+        payload = body.encode("utf-8")
+    elif isinstance(body, bytes):
+        payload = body
+    elif isinstance(body, bytearray):
+        payload = bytes(body)
+    else:
+        payload = json.dumps(body).encode("utf-8")
+    if payload.endswith(b"\n"):
+        return payload
+    return payload + b"\n"
+
+
+def _send_bulk_ndjson(client):
+    """Send bulk as bytes with Content-Length so Knox can retry the POST."""
+    original = client.bulk
+
+    def bulk(body, *args, **kwargs):
+        payload = ensure_bulk_newline(body)
+        headers = dict(kwargs.pop("headers", None) or {})
+        headers["content-type"] = "application/x-ndjson"
+        headers["content-length"] = str(len(payload))
+        transport = getattr(client, "transport", None)
+        if transport is not None and hasattr(transport, "perform_request"):
+            # opensearch-py bulk() iterates a non-string body. Give it text, with the
+            # byte length already set so the HTTP client does not switch to chunked encoding.
+            return transport.perform_request(
+                "POST",
+                "/_bulk",
+                params=kwargs.pop("params", None),
+                body=payload.decode("utf-8"),
+                headers=headers,
+            )
+        return original(payload, *args, headers=headers, **kwargs)
+
+    client.bulk = bulk
+
+
+def create_authentication_params(context):
+    """Build the OpenSearch client auth kwargs used by PutOpenSearchVector."""
+    params = {"verify_certs": "true"}
+    knox_token = context.getProperty(PutCssVector.KNOX_TOKEN).getValue()
+    if isinstance(knox_token, str):
+        knox_token = knox_token.strip()
+    if knox_token:
+        params["http_auth"] = _bearer_auth(knox_token)
+        return params
+
+    username = context.getProperty(PutCssVector.USERNAME).getValue()
+    password = context.getProperty(PutCssVector.PASSWORD).getValue()
+
+    if username is not None and password is not None:
+        params["http_auth"] = (username, password)
+
+    return params
+
+
+def parse_documents(json_lines, id_field_name, file_name):
+    """Parse JSONL documents the same way PutOpenSearchVector does.
+
+    Each non-empty line is a JSON object with a string ``text`` field and a
+    ``metadata`` object. Blank lines are ignored. Null metadata values are
+    dropped so they are not sent to the embedding or index request.
+    """
+    texts = []
+    metadatas = []
+    ids = []
+    for i, line in enumerate(json_lines.split("\n"), start=1):
         if not line.strip():
             continue
         try:
             doc = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"Could not parse line {line_no} as JSON") from exc
+        except Exception as exc:
+            raise ValueError(f"parse line {i}: could not parse JSON") from exc
+
         if not isinstance(doc, dict):
-            raise ValueError(f"Line {line_no} is not a JSON object")
-        body = doc.get("text")
-        if not isinstance(body, str) or not body.strip():
-            raise ValueError(f"Line {line_no} is missing a non-empty text field")
-        metadata = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
+            raise ValueError(f"parse line {i}: must be a JSON object")
+
+        text = doc.get("text")
+        metadata = doc.get("metadata")
+        if not isinstance(text, str):
+            raise ValueError(f"parse line {i}: missing a string 'text' field")
+        if not isinstance(metadata, dict):
+            raise ValueError(f"parse line {i}: missing a 'metadata' object")
+
+        texts.append(text)
+        filtered_metadata = {key: value for key, value in metadata.items() if value is not None}
+        metadatas.append(filtered_metadata)
+
         doc_id = None
-        if id_field_name:
+        if id_field_name is not None:
             doc_id = metadata.get(id_field_name)
         if doc_id is None:
-            doc_id = f"{file_name}-{line_no}"
-        rows.append({"text": body, "metadata": metadata, "id": str(doc_id)})
-    if not rows:
-        raise ValueError("JSONL payload contained no documents")
-    return rows
+            doc_id = file_name + "-" + str(i)
+        ids.append(doc_id)
+
+    return {"texts": texts, "metadatas": metadatas, "ids": ids}
 
 
-def pdf_page_texts(data: bytes, max_pages: int) -> list[str]:
-    import pymupdf
-
-    doc = pymupdf.open(stream=data, filetype="pdf")
-    try:
-        limit = doc.page_count if max_pages <= 0 else min(doc.page_count, max_pages)
-        return [(doc[i].get_text() or "") for i in range(limit)]
-    finally:
-        doc.close()
-
-
-def documents_from_pdf(
-    data: bytes,
-    *,
-    file_name: str,
-    source_id: str,
-    max_pages: int,
-    max_tokens: int,
-    overlap_ratio: float,
-    max_chunks: int,
-) -> list[dict[str, Any]]:
-    pages = pdf_page_texts(data, max_pages)
-    rows: list[dict[str, Any]] = []
-    for page_no, page_text in enumerate(pages, start=1):
-        for seq, chunk in enumerate(chunk_plain_text(page_text, max_tokens, overlap_ratio)):
-            rows.append(
-                {
-                    "text": chunk,
-                    "metadata": {
-                        "source_id": source_id,
-                        "filename": file_name,
-                        "page_start": page_no,
-                        "page_end": page_no,
-                        "chunk_id": f"{source_id}:page:{page_no}:seq:{seq}",
-                    },
-                    "id": f"{file_name}-p{page_no}-{seq}",
-                }
-            )
-            if max_chunks and len(rows) >= max_chunks:
-                return rows
-    if not rows:
-        raise ValueError("PDF contained no extractable text")
-    return rows
-
-
-def documents_from_plain_text(
-    data: bytes,
-    *,
-    file_name: str,
-    source_id: str,
-    max_tokens: int,
-    overlap_ratio: float,
-    max_chunks: int,
-) -> list[dict[str, Any]]:
-    text = data.decode("utf-8", errors="replace")
-    rows: list[dict[str, Any]] = []
-    for seq, chunk in enumerate(chunk_plain_text(text, max_tokens, overlap_ratio)):
-        rows.append(
-            {
-                "text": chunk,
-                "metadata": {
-                    "source_id": source_id,
-                    "filename": file_name,
-                    "chunk_id": f"{source_id}:seq:{seq}",
-                },
-                "id": f"{file_name}-{seq}",
-            }
-        )
-        if max_chunks and len(rows) >= max_chunks:
-            break
-    if not rows:
-        raise ValueError("FlowFile contained no text")
-    return rows
-
-
-def resolve_ca_path(configured: str | None) -> str:
-    raw = (configured or "").strip()
-    names: list[str] = []
-    if raw:
-        names.append(raw)
-        names.append(str(_EXT_DIR / Path(raw).name))
-    else:
-        names.append(str(_EXT_DIR / _CA_PEM_BASENAME))
-    names.extend(_CA_CANDIDATES)
-    seen: set[str] = set()
-    for candidate in names:
-        if not candidate or candidate in seen:
-            continue
-        seen.add(candidate)
-        if Path(candidate).is_file():
-            return candidate
-    return raw
-
-
-def _json_safe(value: Any) -> Any:
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    if isinstance(value, list):
-        return [_json_safe(item) for item in value]
-    if isinstance(value, dict):
-        return {str(key): _json_safe(item) for key, item in value.items()}
-    return str(value)
-
-
-def _source_document(
-    row: dict[str, Any],
-    vector: list[float],
-    *,
-    text_field: str,
-    vector_field: str,
-) -> dict[str, Any]:
-    source: dict[str, Any] = {
-        text_field: row["text"],
-        vector_field: vector,
-    }
-    metadata = row.get("metadata") or {}
-    if isinstance(metadata, dict):
-        for key, value in metadata.items():
-            if value is None or key in source:
-                continue
-            source[str(key)] = _json_safe(value)
-    return source
-
-
-def css_index_body(dimension: int, text_field: str, vector_field: str) -> dict[str, Any]:
-    """Lucene HNSW + cosinesimil, matching the TRITON CSS k-NN client."""
-    return {
-        "settings": {"index": {"knn": True}},
-        "mappings": {
-            "properties": {
-                text_field: {"type": "text"},
-                vector_field: {
-                    "type": "knn_vector",
-                    "dimension": dimension,
-                    "space_type": "cosinesimil",
-                    "method": {
-                        "name": "hnsw",
-                        "engine": "lucene",
-                        "parameters": {"ef_construction": 128, "m": 16},
-                    },
-                },
-            }
-        },
-    }
-
-
-def _azure_client(api_key: str, endpoint: str, api_version: str):
-    from azure.core.credentials import AzureKeyCredential
-    from openai import AzureOpenAI
-
-    key = (api_key or "").strip()
-    if not key:
-        raise ValueError("Azure OpenAI API Key required")
-    if "CHANGEME" in key.upper():
-        raise ValueError(
-            "Azure API key is still a placeholder — set nato.rag.azure.openai.api.key"
-        )
-    endpoint = (endpoint or "").strip().rstrip("/")
-    if not endpoint:
-        raise ValueError("Azure OpenAI Endpoint required")
-    credential = AzureKeyCredential(key)
-    return AzureOpenAI(
-        api_key=credential.key,
-        azure_endpoint=f"{endpoint}/",
-        api_version=(api_version or "2024-02-01").strip(),
-    )
-
-
-class _AzureEmbeddingService:
-    def __init__(self, client: Any, deployment: str, expected_dim: int) -> None:
-        self.client = client
-        self.deployment = deployment
-        self.expected_dim = expected_dim
-
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        vectors: list[list[float]] = []
-        batch_size = 16
-        for start in range(0, len(texts), batch_size):
-            batch = texts[start : start + batch_size]
-            response = self.client.embeddings.create(model=self.deployment, input=batch)
-            rows = sorted(response.data, key=lambda row: row.index)
-            if len(rows) != len(batch):
-                raise RuntimeError(
-                    f"Azure embeddings returned {len(rows)} vectors for {len(batch)} inputs"
-                )
-            for row in rows:
-                vector = [float(v) for v in row.embedding]
-                if self.expected_dim and len(vector) != self.expected_dim:
-                    raise ValueError(
-                        f"embedding dim {len(vector)} != expected {self.expected_dim}"
-                    )
-                vectors.append(vector)
-        return vectors
-
-
-def create_embedding_service(context) -> _AzureEmbeddingService:
-    api_key = context.getProperty(PutCssVector.AZURE_OPENAI_API_KEY).getValue()
-    endpoint = context.getProperty(PutCssVector.AZURE_ENDPOINT).getValue()
-    deployment = context.getProperty(PutCssVector.AZURE_DEPLOYMENT).getValue()
-    api_version = context.getProperty(PutCssVector.AZURE_API_VERSION).getValue() or "2024-02-01"
-    dim_raw = context.getProperty(PutCssVector.VECTOR_DIMENSION).getValue() or "0"
-    base, dep, ver = normalize_azure_openai_config(endpoint or "", deployment or "", api_version)
-    if not dep or "CHANGEME" in dep.upper() or "CHANGEME" in base.upper():
-        raise RuntimeError(
-            "Azure Endpoint and Deployment Name must be the Portal resource and deployment id"
-        )
-    client = _azure_client(api_key or "", base, ver)
-    try:
-        expected_dim = int(dim_raw)
-    except (TypeError, ValueError) as exc:
-        raise RuntimeError(f"Vector Dimension is not an integer: {dim_raw!r}") from exc
-    return _AzureEmbeddingService(client, dep, expected_dim)
-
-
-def _as_bool(value: str | None) -> bool:
-    return (value or "").strip().lower() in {"true", "1", "yes"}
-
-
-def build_opensearch_client(http_host: str, username: str, password: str, ca_path: str, insecure: bool):
-    from opensearchpy import OpenSearch
-
-    parsed = urlparse((http_host or "").strip())
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError(f"HTTP Host must be an http(s) URL, got {http_host!r}")
-    use_ssl = parsed.scheme == "https"
-    port = parsed.port or (443 if use_ssl else 80)
-    prefix = (parsed.path or "").rstrip("/")
-    kwargs: dict[str, Any] = {
-        "hosts": [{"host": parsed.hostname, "port": port}],
-        "use_ssl": use_ssl,
-        "timeout": 120,
-    }
-    if prefix:
-        kwargs["url_prefix"] = prefix
-    if username and password:
-        kwargs["http_auth"] = (username, password)
-    if use_ssl:
-        if insecure:
-            kwargs["verify_certs"] = False
-            kwargs["ssl_show_warn"] = False
-        else:
-            if not ca_path or not Path(ca_path).is_file():
-                raise RuntimeError(
-                    "HTTPS OpenSearch needs a CA PEM (Certificate Path or "
-                    "cm-auto-global_cacerts.pem beside this processor). "
-                    "Insecure TLS=true is dev-only."
-                )
-            kwargs["verify_certs"] = True
-            kwargs["ca_certs"] = ca_path
-    return OpenSearch(**kwargs)
-
-
-def ensure_index(client: Any, index_name: str, dimension: int, text_field: str, vector_field: str) -> None:
-    exists = client.indices.exists(index=index_name)
-    if hasattr(exists, "body"):
-        exists = bool(exists.body)
-    if exists:
-        return
-    client.indices.create(
-        index=index_name,
-        body=css_index_body(dimension, text_field, vector_field),
-    )
-
-
-def bulk_index(client: Any, actions: list[dict[str, Any]]) -> int:
-    from opensearchpy import helpers
-
-    success, errors = helpers.bulk(client, actions, raise_on_error=False, stats_only=False)
-    if errors:
-        sample = errors[0] if isinstance(errors, list) else errors
-        raise RuntimeError(f"OpenSearch bulk failed: {json.dumps(sample, default=str)[:1500]}")
-    return int(success)
-
-
+@use_case(
+    description="Create embeddings for JSONL text and store them in Cloudera Semantic Search (OpenSearch).",
+    notes="Each line is a JSON object with a string 'text' field and a 'metadata' object. "
+          "Set HTTP Host to the CSS OpenSearch URL. Choose Embeddings Provider openai or azureopenai.",
+    keywords=["css", "cloudera", "semantic search", "opensearch", "embedding", "vector", "azure", "openai"],
+    configuration="""
+                Set 'Embeddings Provider' to 'azureopenai' or 'openai'.
+                Set 'API Key' to the key for that provider. The property is sensitive.
+                For azureopenai, set 'Azure OpenAI Endpoint' (for example https://cemea-demo.openai.azure.com/),
+                'Deployment', and 'API Version'.
+                For openai, set 'Model'.
+                Set 'HTTP Host' to the Cloudera Semantic Search OpenSearch URL.
+                For Knox, set 'HTTP Host' to the cdp-proxy-token URL and set 'Knox Token'.
+                Username and Password are for basic auth and are not sent when Knox Token is set.
+                """,
+)
 class PutCssVector(FlowFileTransform):
     class Java:
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.0.0"
+        version = "1.2.7"
         description = (
-            "Embed a PDF (PyMuPDF) or JSONL text with Azure OpenAI and index vectors in "
-            "Cloudera Semantic Search (opensearch-py, Lucene cosinesimil). "
-            "Deps install into this processor venv only: pymupdf==2.2.0, openai==3.74.1, "
-            "opensearch-py==3.2.0, azure-core (AzureKeyCredential)."
+            "Creates embeddings with OpenAI or Azure OpenAI and publishes the JSONL "
+            "documents to OpenSearch. Use the HTTP Host of Cloudera Semantic Search. "
+            "Each line needs a string 'text' field and a 'metadata' object. "
+            "Source: https://github.com/frothkoetter/nifi-css-embeddings (1.2.6) "
+            "with ProcessorDetails.dependencies so a flat python/extensions sync installs them."
         )
+        # Same pins as PutCssVector/requirements.txt in nifi-css-embeddings.
+        # azure-core provides azure.core.credentials.AzureKeyCredential.
         dependencies = [
-            "pymupdf==2.2.0",
-            "openai==3.74.1",
-            "opensearch-py==3.2.0",
-            "azure-core==1.41.0",
+            "openai==1.58.1",
+            "azure-core==1.32.0",
+            "langchain==0.1.11",
+            "opensearch-py==2.4.2",
         ]
-        tags = ["triton", "css", "opensearch", "vector", "azure", "embeddings", "pdf"]
+        tags = [
+            "css",
+            "cloudera",
+            "semantic search",
+            "opensearch",
+            "vector",
+            "vectordb",
+            "embeddings",
+            "azure",
+            "openai",
+            "text",
+        ]
 
-    def __init__(self, **kwargs):
-        kwargs.pop("jvm", None)
-        super().__init__(**kwargs)
-        self.embeddings: _AzureEmbeddingService | None = None
+    # Engine types. Display value, OpenSearch engine name.
+    NMSLIB = ("nmslib (Non-Metric Space Library)", "nmslib")
+    FAISS = ("faiss (Facebook AI Similarity Search)", "faiss")
+    LUCENE = ("lucene", "lucene")
 
-    AZURE_OPENAI_API_KEY = PropertyDescriptor(
-        name="Azure OpenAI API Key",
-        description="Azure key (#{nato.rag.azure.openai.api.key}).",
+    ENGINE_VALUES = dict([NMSLIB, FAISS, LUCENE])
+
+    INNERPRODUCT = ("Inner product", "innerproduct")
+
+    NMSLIB_SPACE_TYPE_VALUES = dict([L2, L1, LINF, COSINESIMIL, INNERPRODUCT])
+    FAISS_SPACE_TYPE_VALUES = dict([L2, INNERPRODUCT])
+    LUCENE_SPACE_TYPE_VALUES = dict([L2, COSINESIMIL])
+
+    DEFAULT_INDEX_MAPPING = "Default index mapping"
+    CUSTOM_INDEX_MAPPING = "Custom index mapping"
+
+    EMBEDDINGS_PROVIDER = PropertyDescriptor(
+        name="Embeddings Provider",
+        description="Which service creates embeddings. 'openai' uses the public OpenAI API. 'azureopenai' uses Azure OpenAI.",
+        allowable_values=["openai", "azureopenai"],
+        default_value="azureopenai",
+        required=True,
+    )
+    API_KEY = PropertyDescriptor(
+        name="API Key",
+        description="API key for the selected embeddings provider. Sensitive. It is never hardcoded or written to logs by this processor.",
         required=True,
         sensitive=True,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
     )
-    AZURE_ENDPOINT = PropertyDescriptor(
+    MODEL = PropertyDescriptor(
+        name="Model",
+        description="OpenAI embeddings model. Used when Embeddings Provider is openai.",
+        default_value="text-embedding-3-large",
+        required=True,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        dependencies=[PropertyDependency(EMBEDDINGS_PROVIDER, "openai")],
+    )
+    AZURE_OPENAI_ENDPOINT = PropertyDescriptor(
         name="Azure OpenAI Endpoint",
-        description="Resource base URL, e.g. https://myresource.openai.azure.com/ (not the embeddings path).",
+        description="Azure OpenAI resource endpoint, for example https://cemea-demo.openai.azure.com/",
         required=True,
-        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        validators=[StandardValidators.URL_VALIDATOR],
+        dependencies=[PropertyDependency(EMBEDDINGS_PROVIDER, "azureopenai")],
     )
-    AZURE_DEPLOYMENT = PropertyDescriptor(
-        name="Azure Deployment Name",
-        description="Embedding deployment id (#{nato.rag.azure.openai.deployment}), not the model name.",
+    DEPLOYMENT = PropertyDescriptor(
+        name="Deployment",
+        description="Azure OpenAI embeddings deployment name. Sent as the embeddings model when Embeddings Provider is azureopenai.",
+        default_value="cemea-hol-text-embedding-3-large",
         required=True,
         validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        dependencies=[PropertyDependency(EMBEDDINGS_PROVIDER, "azureopenai")],
     )
-    AZURE_API_VERSION = PropertyDescriptor(
-        name="Azure API Version",
-        description="Azure OpenAI API version.",
-        default_value="2024-02-01",
+    API_VERSION = PropertyDescriptor(
+        name="API Version",
+        description="Azure OpenAI api_version query parameter. Embedding Size is sent as dimensions. API version 2023-05-15 ignores dimensions. 2024-02-01 still supports dimensions. The default is 2024-12-01-preview.",
+        default_value="2024-12-01-preview",
         required=True,
         validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        dependencies=[PropertyDependency(EMBEDDINGS_PROVIDER, "azureopenai")],
     )
     HTTP_HOST = PropertyDescriptor(
         name="HTTP Host",
-        description="CSS/OpenSearch URL (#{nato.rag.opensearch.host}). Knox paths are sent as url_prefix.",
+        description="URL where OpenSearch is hosted. Point this at Cloudera Semantic Search. The path is kept. For Knox token auth set this to https://triton-css-gateway.se-sandb.a465-9q4k.cloudera.site/triton-css/cdp-proxy-token/opensearch/ and set Knox Token.",
+        default_value="http://localhost:9200",
         required=True,
         validators=[StandardValidators.URL_VALIDATOR],
         expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
     )
     USERNAME = PropertyDescriptor(
         name="Username",
-        description="Basic auth user for CSS/Knox (#{nato.rag.opensearch.username}). Leave empty for no auth.",
+        description="The username to use for authenticating to OpenSearch server",
         required=False,
         validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-        expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
     )
     PASSWORD = PropertyDescriptor(
         name="Password",
-        description="Basic auth password (#{nato.rag.opensearch.password}).",
+        description="The password to use for authenticating to OpenSearch server",
         required=False,
         sensitive=True,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
     )
-    CERTIFICATE_PATH = PropertyDescriptor(
-        name="Certificate Path",
-        description=(
-            "CA PEM for HTTPS. Default cm-auto-global_cacerts.pem is resolved beside this file "
-            "or from the CM AutoTLS path on the node."
-        ),
-        default_value=_CA_PEM_BASENAME,
+    KNOX_TOKEN = PropertyDescriptor(
+        name="Knox Token",
+        description="Sensitive Knox JWT. When set, OpenSearch requests use Authorization Bearer and Username and Password are not sent. Use the HTTP Host cdp-proxy-token URL https://triton-css-gateway.se-sandb.a465-9q4k.cloudera.site/triton-css/cdp-proxy-token/opensearch/ .",
         required=False,
+        sensitive=True,
         validators=[StandardValidators.NON_EMPTY_VALIDATOR],
     )
     INDEX_NAME = PropertyDescriptor(
         name="Index Name",
-        description="Target CSS index (#{nato.rag.opensearch.index}).",
-        default_value="triton_ttyd_nato_rag",
-        required=True,
-        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-        expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
-    )
-    VECTOR_FIELD = PropertyDescriptor(
-        name="Vector Field Name",
-        description="knn_vector field (#{nato.rag.opensearch.vector.field}).",
-        default_value="vector_embedding",
-        required=True,
-        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
-        expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
-    )
-    TEXT_FIELD = PropertyDescriptor(
-        name="Text Field Name",
-        description="Text field stored next to the vector.",
-        default_value="text",
+        description="The name of the OpenSearch index.",
+        sensitive=False,
         required=True,
         validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
     )
     DOC_ID_FIELD_NAME = PropertyDescriptor(
         name="Document ID Field Name",
-        description="Metadata field used as the OpenSearch document id. Blank generates filename-N.",
+        description="Specifies the name of the field in the 'metadata' element of each document where the document's ID can be found. "
+                    "If not specified, an ID will be generated based on the FlowFile's filename and a one-up number.",
         required=False,
         validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
     )
-    VECTOR_DIMENSION = PropertyDescriptor(
-        name="Vector Dimension",
-        description="Expected embedding length (3072 for text-embedding-3-large). 0 skips the check.",
-        default_value="3072",
+    VECTOR_FIELD = PropertyDescriptor(
+        name="Vector Field Name",
+        description="The name of field in the document where the embeddings are stored. This field need to be a 'knn_vector' typed field.",
+        default_value="vector_field",
         required=True,
-        validators=[StandardValidators.NON_NEGATIVE_INTEGER_VALIDATOR],
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
     )
-    CHUNK_MAX_TOKENS = PropertyDescriptor(
-        name="Chunk Max Tokens",
-        description="Word-window size when the FlowFile is a PDF or plain text. JSONL is not re-chunked.",
-        default_value="600",
+    EMBEDDING_SIZE = PropertyDescriptor(
+        name="Embedding Size",
+        description="Dimension of the knn_vector field when OpenSearchVectorSearch creates an index. "
+                    "The embeddings request uses this size, and the index mapping sets knn_vector.dimension to that length.",
+        default_value="768",
         required=True,
         validators=[StandardValidators.POSITIVE_INTEGER_VALIDATOR],
     )
-    CHUNK_OVERLAP_RATIO = PropertyDescriptor(
-        name="Chunk Overlap Ratio",
-        description="Fraction of Chunk Max Tokens repeated at each boundary (0–0.5).",
-        default_value="0.12",
+    TEXT_FIELD = PropertyDescriptor(
+        name="Text Field Name",
+        description="The name of field in the document where the text is stored.",
+        default_value="text",
         required=True,
+        validators=[StandardValidators.NON_EMPTY_VALIDATOR],
+        expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,
     )
-    PDF_MAX_PAGES = PropertyDescriptor(
-        name="PDF Max Pages",
-        description="Maximum PDF pages to read. 0 means all pages.",
-        default_value="0",
-        required=True,
+    NEW_INDEX_STRATEGY = PropertyDescriptor(
+        name="New Index Strategy",
+        description="Specifies the Mapping strategy to use for new index creation. The default template values are the following: "
+                    "{engine: nmslib, space_type: l2, ef_search: 512, ef_construction: 512, m: 16}. "
+                    "Cloudera Semantic Search often requires the lucene engine; choose Custom index mapping and Engine lucene when creating an index.",
+        allowable_values=["Default index mapping", "Custom index mapping"],
+        default_value="Default index mapping",
+        required=False,
+    )
+    ENGINE = PropertyDescriptor(
+        name="Engine",
+        description="The approximate k-NN library to use for indexing and search.",
+        allowable_values=[
+            "nmslib (Non-Metric Space Library)",
+            "faiss (Facebook AI Similarity Search)",
+            "lucene",
+        ],
+        default_value="nmslib (Non-Metric Space Library)",
+        required=False,
+        dependencies=[PropertyDependency(NEW_INDEX_STRATEGY, "Custom index mapping")],
+    )
+    NMSLIB_SPACE_TYPE = PropertyDescriptor(
+        name="NMSLIB Space Type",
+        description="The vector space used to calculate the distance between vectors.",
+        allowable_values=[
+            "L2 (Euclidean distance)",
+            "L1 (Manhattan distance)",
+            "L-infinity (chessboard) distance",
+            "Cosine similarity",
+            "Inner product",
+        ],
+        default_value="L2 (Euclidean distance)",
+        required=False,
+        dependencies=[
+            PropertyDependency(NEW_INDEX_STRATEGY, "Custom index mapping"),
+            PropertyDependency(ENGINE, "nmslib (Non-Metric Space Library)"),
+        ],
+    )
+    FAISS_SPACE_TYPE = PropertyDescriptor(
+        name="FAISS Space Type",
+        description="The vector space used to calculate the distance between vectors.",
+        allowable_values=[
+            "L2 (Euclidean distance)",
+            "Inner product",
+        ],
+        default_value="L2 (Euclidean distance)",
+        required=False,
+        dependencies=[
+            PropertyDependency(NEW_INDEX_STRATEGY, "Custom index mapping"),
+            PropertyDependency(ENGINE, "faiss (Facebook AI Similarity Search)"),
+        ],
+    )
+    LUCENE_SPACE_TYPE = PropertyDescriptor(
+        name="Lucene Space Type",
+        description="The vector space used to calculate the distance between vectors.",
+        allowable_values=[
+            "L2 (Euclidean distance)",
+            "Cosine similarity",
+        ],
+        default_value="L2 (Euclidean distance)",
+        required=False,
+        dependencies=[
+            PropertyDependency(NEW_INDEX_STRATEGY, "Custom index mapping"),
+            PropertyDependency(ENGINE, "lucene"),
+        ],
+    )
+    EF_SEARCH = PropertyDescriptor(
+        name="EF Search",
+        description="The size of the dynamic list used during k-NN searches. Higher values lead to more accurate but slower searches.",
+        default_value="512",
+        required=False,
         validators=[StandardValidators.NON_NEGATIVE_INTEGER_VALIDATOR],
+        dependencies=[PropertyDependency(NEW_INDEX_STRATEGY, "Custom index mapping")],
     )
-    MAX_CHUNKS = PropertyDescriptor(
-        name="Max Chunks",
-        description="Cap chunks indexed from one PDF or plain-text FlowFile. 0 means no cap.",
-        default_value="200",
-        required=True,
+    EF_CONSTRUCTION = PropertyDescriptor(
+        name="EF Construction",
+        description="The size of the dynamic list used during k-NN graph creation. Higher values lead to a more accurate graph but slower indexing speed.",
+        default_value="512",
+        required=False,
         validators=[StandardValidators.NON_NEGATIVE_INTEGER_VALIDATOR],
+        dependencies=[PropertyDependency(NEW_INDEX_STRATEGY, "Custom index mapping")],
     )
-    CREATE_INDEX = PropertyDescriptor(
-        name="Create Index",
-        description="Create the index with Lucene HNSW cosinesimil mapping when it does not exist.",
-        allowable_values=["true", "false"],
-        default_value="true",
-        required=True,
-    )
-    INSECURE_TLS = PropertyDescriptor(
-        name="Insecure TLS",
-        description="Skip TLS verification for HTTPS OpenSearch. Dev only.",
-        allowable_values=["true", "false"],
-        default_value="false",
-        required=True,
+    M = PropertyDescriptor(
+        name="M",
+        description="The number of bidirectional links that the plugin creates for each new element. Increasing and "
+                    "decreasing this value can have a large impact on memory consumption. Keep this value between 2 and 100.",
+        default_value="16",
+        required=False,
+        validators=[StandardValidators.POSITIVE_INTEGER_VALIDATOR],
+        dependencies=[PropertyDependency(NEW_INDEX_STRATEGY, "Custom index mapping")],
     )
 
-    property_descriptors = [
-        AZURE_OPENAI_API_KEY,
-        AZURE_ENDPOINT,
-        AZURE_DEPLOYMENT,
-        AZURE_API_VERSION,
+    properties = [
+        EMBEDDINGS_PROVIDER,
+        API_KEY,
+        MODEL,
+        AZURE_OPENAI_ENDPOINT,
+        DEPLOYMENT,
+        API_VERSION,
         HTTP_HOST,
         USERNAME,
         PASSWORD,
-        CERTIFICATE_PATH,
+        KNOX_TOKEN,
         INDEX_NAME,
         DOC_ID_FIELD_NAME,
         VECTOR_FIELD,
+        EMBEDDING_SIZE,
         TEXT_FIELD,
-        VECTOR_DIMENSION,
-        CHUNK_MAX_TOKENS,
-        CHUNK_OVERLAP_RATIO,
-        PDF_MAX_PAGES,
-        MAX_CHUNKS,
-        CREATE_INDEX,
-        INSECURE_TLS,
+        NEW_INDEX_STRATEGY,
+        ENGINE,
+        NMSLIB_SPACE_TYPE,
+        FAISS_SPACE_TYPE,
+        LUCENE_SPACE_TYPE,
+        EF_SEARCH,
+        EF_CONSTRUCTION,
+        M,
     ]
 
+    embeddings = None
+
+    def __init__(self, **kwargs):
+        pass
+
     def getPropertyDescriptors(self):
-        return self.property_descriptors
+        return self.properties
 
     def onScheduled(self, context):
         self.embeddings = create_embedding_service(context)
 
-    def _rows(self, context, flowfile) -> list[dict[str, Any]]:
-        data = flowfile.getContentsAsBytes() or b""
-        filename = flowfile.getAttribute("filename") or "flowfile"
-        mime = flowfile.getAttribute("mime.type") or ""
-        source_id = flowfile.getAttribute("rag.source_id") or filename
-        max_tokens = int(context.getProperty(self.CHUNK_MAX_TOKENS).getValue() or "600")
-        overlap = float(context.getProperty(self.CHUNK_OVERLAP_RATIO).getValue() or "0.12")
-        max_pages = int(context.getProperty(self.PDF_MAX_PAGES).getValue() or "0")
-        max_chunks = int(context.getProperty(self.MAX_CHUNKS).getValue() or "0")
-        id_field = context.getProperty(self.DOC_ID_FIELD_NAME).evaluateAttributeExpressions(flowfile).getValue()
-        if is_pdf_payload(data, filename, mime):
-            return documents_from_pdf(
-                data,
-                file_name=filename,
-                source_id=source_id,
-                max_pages=max_pages,
-                max_tokens=max_tokens,
-                overlap_ratio=overlap,
-                max_chunks=max_chunks,
-            )
-        if looks_like_jsonl(data):
-            return parse_jsonl_documents(data, id_field, filename)
-        return documents_from_plain_text(
-            data,
-            file_name=filename,
-            source_id=source_id,
-            max_tokens=max_tokens,
-            overlap_ratio=overlap,
-            max_chunks=max_chunks,
-        )
-
     def transform(self, context, flowfile):
-        attrs = dict(flowfile.getAttributes() or {})
-        try:
-            if self.embeddings is None:
-                self.embeddings = create_embedding_service(context)
-            rows = self._rows(context, flowfile)
-            vectors = self.embeddings.embed_documents([row["text"] for row in rows])
-            if len(vectors) != len(rows):
-                raise RuntimeError(f"embedded {len(vectors)} texts for {len(rows)} documents")
-            http_host = context.getProperty(self.HTTP_HOST).evaluateAttributeExpressions(flowfile).getValue()
-            index_name = context.getProperty(self.INDEX_NAME).evaluateAttributeExpressions(flowfile).getValue()
-            text_field = context.getProperty(self.TEXT_FIELD).evaluateAttributeExpressions(flowfile).getValue() or "text"
-            vector_field = (
-                context.getProperty(self.VECTOR_FIELD).evaluateAttributeExpressions(flowfile).getValue()
-                or "vector_embedding"
-            )
-            username = context.getProperty(self.USERNAME).evaluateAttributeExpressions(flowfile).getValue() or ""
-            password = context.getProperty(self.PASSWORD).getValue() or ""
-            insecure = _as_bool(context.getProperty(self.INSECURE_TLS).getValue())
-            ca_path = ""
-            if (http_host or "").strip().lower().startswith("https://") and not insecure:
-                ca_path = resolve_ca_path(context.getProperty(self.CERTIFICATE_PATH).getValue())
-            client = build_opensearch_client(http_host or "", username, password, ca_path, insecure)
-            if _as_bool(context.getProperty(self.CREATE_INDEX).getValue()):
-                ensure_index(client, index_name, len(vectors[0]), text_field, vector_field)
-            actions = [
-                {
-                    "_op_type": "index",
-                    "_index": index_name,
-                    "_id": row["id"],
-                    "_source": _source_document(
-                        row,
-                        vector,
-                        text_field=text_field,
-                        vector_field=vector_field,
-                    ),
-                }
-                for row, vector in zip(rows, vectors)
-            ]
-            indexed = bulk_index(client, actions)
-        except Exception as exc:
-            attrs["css.error"] = str(exc)[:2000]
-            attrs["css.processor.version"] = self.ProcessorDetails.version
-            return FlowFileTransformResult(
-                relationship="failure",
-                attributes=attrs,
-                contents=flowfile.getContentsAsBytes(),
-            )
-        attrs["css.chunk.count"] = str(indexed)
-        attrs["css.index"] = index_name
-        attrs["css.processor.version"] = self.ProcessorDetails.version
-        return FlowFileTransformResult(
-            relationship="success",
-            attributes=attrs,
-            contents=flowfile.getContentsAsBytes(),
+        secrets = (
+            context.getProperty(self.API_KEY).getValue(),
+            context.getProperty(self.PASSWORD).getValue(),
+            context.getProperty(self.KNOX_TOKEN).getValue(),
         )
+        try:
+            return self._transform(context, flowfile)
+        except Exception as exc:
+            raise RuntimeError(_redact(str(exc), secrets)) from None
+
+    def _transform(self, context, flowfile):
+        secrets = (
+            context.getProperty(self.API_KEY).getValue(),
+            context.getProperty(self.PASSWORD).getValue(),
+            context.getProperty(self.KNOX_TOKEN).getValue(),
+        )
+        if self.embeddings is None:
+            raise RuntimeError("Processor is not scheduled")
+
+        file_name = flowfile.getAttribute("filename")
+        http_host = context.getProperty(self.HTTP_HOST).evaluateAttributeExpressions(flowfile).getValue()
+        index_name = context.getProperty(self.INDEX_NAME).evaluateAttributeExpressions(flowfile).getValue()
+        id_field_name = context.getProperty(self.DOC_ID_FIELD_NAME).evaluateAttributeExpressions(flowfile).getValue()
+        vector_field = context.getProperty(self.VECTOR_FIELD).evaluateAttributeExpressions(flowfile).getValue()
+        text_field = context.getProperty(self.TEXT_FIELD).evaluateAttributeExpressions(flowfile).getValue()
+        new_index_strategy = context.getProperty(self.NEW_INDEX_STRATEGY).evaluateAttributeExpressions().getValue()
+
+        params = {"vector_field": vector_field, "text_field": text_field}
+        params.update(create_authentication_params(context))
+
+        if new_index_strategy == self.CUSTOM_INDEX_MAPPING:
+            engine = context.getProperty(self.ENGINE).evaluateAttributeExpressions().getValue()
+            params["engine"] = self.ENGINE_VALUES.get(engine)
+
+            if engine == self.NMSLIB[0]:
+                space_type = context.getProperty(self.NMSLIB_SPACE_TYPE).evaluateAttributeExpressions().getValue()
+                params["space_type"] = self.NMSLIB_SPACE_TYPE_VALUES.get(space_type)
+            if engine == self.FAISS[0]:
+                space_type = context.getProperty(self.FAISS_SPACE_TYPE).evaluateAttributeExpressions().getValue()
+                params["space_type"] = self.FAISS_SPACE_TYPE_VALUES.get(space_type)
+            if engine == self.LUCENE[0]:
+                space_type = context.getProperty(self.LUCENE_SPACE_TYPE).evaluateAttributeExpressions().getValue()
+                params["space_type"] = self.LUCENE_SPACE_TYPE_VALUES.get(space_type)
+
+            params["ef_search"] = context.getProperty(self.EF_SEARCH).evaluateAttributeExpressions().asInteger()
+            params["ef_construction"] = context.getProperty(self.EF_CONSTRUCTION).evaluateAttributeExpressions().asInteger()
+            m = context.getProperty(self.M).evaluateAttributeExpressions().asInteger()
+            if m < 2 or m > 100:
+                raise ValueError("M must be an integer from 2 to 100")
+            params["m"] = m
+
+        json_lines = flowfile.getContentsAsBytes().decode()
+        try:
+            parsed_documents = parse_documents(json_lines, id_field_name, file_name)
+        except ValueError as exc:
+            raise RuntimeError(_redact(str(exc), secrets)) from None
+        if not parsed_documents["texts"]:
+            return FlowFileTransformResult(relationship="success")
+
+        try:
+            self.embeddings.embed_documents(parsed_documents["texts"])
+        except Exception as exc:
+            raise RuntimeError(_redact(str(exc), secrets)) from None
+
+        from langchain.vectorstores import OpenSearchVectorSearch
+
+        try:
+            vectorstore = OpenSearchVectorSearch(
+                opensearch_url=http_host,
+                index_name=index_name,
+                embedding_function=self.embeddings,
+                **params,
+            )
+            bulk_client = getattr(vectorstore, "client", None)
+            if bulk_client is not None and hasattr(bulk_client, "bulk"):
+                _send_bulk_ndjson(bulk_client)
+            vectorstore.add_texts(
+                texts=parsed_documents["texts"],
+                metadatas=parsed_documents["metadatas"],
+                ids=parsed_documents["ids"],
+                bulk_size=len(parsed_documents["texts"]),
+                **params,
+            )
+        except Exception as exc:
+            message = str(exc)
+            if message.startswith("embeddings "):
+                raise RuntimeError(_redact(message, secrets)) from None
+            detail = _redact(_failure_text(exc), secrets)
+            raise RuntimeError(
+                f"opensearch {_public_url(http_host)} index {index_name}: {detail}"
+            ) from None
+        finally:
+            self.embeddings.clear_cache()
+        return FlowFileTransformResult(relationship="success")
+
+
+def _redact(message, secrets):
+    if isinstance(secrets, str):
+        secrets = (secrets,)
+    for secret in secrets or ():
+        if secret:
+            message = message.replace(secret, "***")
+    return message
+
+
+def _failure_text(exc):
+    detail = str(exc).strip()
+    if detail:
+        return f"{type(exc).__name__}: {detail}"
+    return type(exc).__name__
+
+
+def _endpoint_host(endpoint):
+    parts = urlsplit(endpoint or "")
+    return parts.hostname or endpoint
+
+
+def _public_url(url):
+    """HTTP Host without userinfo or query, so credentials are not copied into the bulletin."""
+    if not url:
+        return ""
+    parts = urlsplit(url)
+    if not parts.hostname:
+        return url
+    host = parts.hostname
+    if parts.port:
+        host = f"{host}:{parts.port}"
+    return urlunsplit((parts.scheme, host, parts.path, "", ""))

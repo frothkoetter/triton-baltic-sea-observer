@@ -35,12 +35,12 @@ Sync **this entire directory** to Cloudera Data Flow / NiFi `python/extensions/`
 | `baltic_ship_sim_state.py` | Route reset helpers + AIS / RUS fleet state paths |
 | `marine_fleet_registry.py` | Marine / STANAG fleet registry |
 | `lidar_vessel_geometry.py` | LiDAR vessel meshes |
-| `PutCssVector.py` | PDF or JSONL → Azure OpenAI embeddings → CSS/OpenSearch (**1.0.0**) |
+| `PutCssVector.py` | JSONL → OpenAI/Azure embeddings → CSS (**1.2.7**, from nifi-css-embeddings) |
 | `requirements.txt` | Empty on purpose; per-processor deps in `ProcessorDetails.dependencies` |
 
 Per-processor extras (`pyproj`, `laspy`, `faker`, …) come from each file’s `ProcessorDetails.dependencies`.
 
-**PutCssVector** **1.0.0** embeds a PDF (PyMuPDF) or JSONL chunk file with Azure OpenAI and writes Lucene cosinesimil vectors through opensearch-py. Its venv pins are `pymupdf==2.2.0`, `openai==3.74.1`, `opensearch-py==3.2.0`, and `azure-core==1.41.0` (`AzureKeyCredential`). Leave those off this directory’s `requirements.txt`. See [`../docs/PUT_CSS_VECTOR.md`](../docs/PUT_CSS_VECTOR.md).
+**PutCssVector** **1.2.7** is [nifi-css-embeddings](https://github.com/frothkoetter/nifi-css-embeddings) `PutCssVector.py` (upstream 1.2.6). JSONL in, Azure OpenAI or OpenAI embeddings, LangChain write to CSS. Venv pins: `openai==1.58.1`, `azure-core==1.32.0`, `langchain==0.1.11`, `opensearch-py==2.4.2`. Leave those off this directory’s `requirements.txt`. See [`../docs/PUT_CSS_VECTOR.md`](../docs/PUT_CSS_VECTOR.md).
 
 ## DAS cable acoustic (EMODnet corridors)
 

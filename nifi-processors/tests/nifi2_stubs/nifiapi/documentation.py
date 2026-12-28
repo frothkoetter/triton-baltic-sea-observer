@@ -51,3 +51,10 @@ class UseCaseDetails:
 
 class MultiProcessorUseCaseDetails:
     pass
+
+
+def use_case(**kwargs):
+    def decorator(target):
+        return target
+
+    return decorator

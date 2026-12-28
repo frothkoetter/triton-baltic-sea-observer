@@ -6,10 +6,10 @@
 # not pull numpy here). Heavier deps belong only on processors that need them
 # (numpy, pyproj, laspy, … in ProcessorDetails.dependencies).
 #
-# PutCssVector pins (do not add them here — pymupdf 2.2 also installs onnxruntime):
-#   pymupdf==2.2.0 openai==3.74.1 opensearch-py==3.2.0 azure-core==1.41.0
-# azure-core is what provides `azure.core` / AzureKeyCredential. The other three
-# packages do not. NiFi installs the pins from PutCssVector.ProcessorDetails.dependencies.
+# PutCssVector pins (nifi-css-embeddings PutCssVector/requirements.txt) stay on
+# that processor's ProcessorDetails.dependencies, not in this shared file:
+#   openai==1.58.1 azure-core==1.32.0 langchain==0.1.11 opensearch-py==2.4.2
+# azure-core provides azure.core.credentials.AzureKeyCredential.
 #
 # If install fails with [Errno 28] No space left on device under
 # /var/opt/nifi/python/work/extensions/, prune old extension venvs and enlarge
