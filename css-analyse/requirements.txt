@@ -1,4 +1,4 @@
-# CML / css_analyse — OpenSearch ops-text ingest (SOCMINT + STANAG)
+# CML / css-analyse — OpenSearch ops-text ingest (SOCMINT + STANAG)
 # Does not install pymupdf (use requirements-siterep.txt for css_siterep_ingest.py).
 #
 # Local embeddings (default): 768-dim sentence-transformers (PutCssVector default size).

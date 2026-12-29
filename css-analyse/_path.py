@@ -1,4 +1,4 @@
-"""Ensure css_analyse/ is on sys.path when scripts run from repo root."""
+"""Ensure css-analyse/ is on sys.path when scripts run from repo root."""
 from __future__ import annotations
 
 import sys

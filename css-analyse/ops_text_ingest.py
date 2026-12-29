@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         msg = (
             f"ERROR: {len(docs) - unique} rows share an OpenSearch id — "
             f"only {unique} would remain live after bulk. "
-            f"Upgrade css_analyse or pass --allow-duplicate-ids to override."
+            f"Upgrade css-analyse or pass --allow-duplicate-ids to override."
         )
         print(msg, file=sys.stderr)
         if not args.allow_duplicate_ids:
