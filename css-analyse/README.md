@@ -37,6 +37,8 @@ Doctrine PDFs stay in **`triton_ttyd_nato_rag`**; this index is live/sim message
 | `OPENSEARCH_HOST`, `OPENSEARCH_PORT`, `OPENSEARCH_AUTH=kerberos` | CSS master :9200 |
 | `OPENSEARCH_URL`, `OPENSEARCH_USER`, `OPENSEARCH_PASSWORD` | Knox `cdp-proxy-api` alternative |
 | `OPENSEARCH_KNOX_*` | Aliased automatically to `OPENSEARCH_*` (same as triton-ui Application env) |
+| `KERBEROS_PRINCIPAL`, `KERBEROS_PASSWORD` | CML `cml_job.py` runs `kinit -E` before ingest when `OPENSEARCH_AUTH=kerberos` |
+| triton-ui only | `OPENSEARCH_KNOX_*` on **Application** env — not required on project for ingest |
 | `OPENSEARCH_INDEX` | default `triton_ops_text` |
 | `EMBED_BATCH_SIZE` | default `32` |
 
