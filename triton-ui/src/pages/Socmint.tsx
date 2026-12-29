@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchJson } from "../api";
 import { DataTable } from "../components/DataTable";
 import { SocmintMap } from "../components/SocmintMap";
@@ -80,10 +80,14 @@ export function SocmintPage() {
   const [osGateway, setOsGateway] = useState("");
   const [osTotal, setOsTotal] = useState<number | null>(null);
   const [osQuery, setOsQuery] = useState("");
+  /** Debounced / Enter-applied query sent to Knox (avoids a stale slow response overwriting a newer search). */
+  const [osSearchQ, setOsSearchQ] = useState("");
   const [osBusy, setOsBusy] = useState(false);
   const [osError, setOsError] = useState("");
   const [osMessages, setOsMessages] = useState<SocmintMessage[]>([]);
   const [useOpenSearch, setUseOpenSearch] = useState(false);
+  const osSearchGen = useRef(0);
+  const osDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -128,19 +132,31 @@ export function SocmintPage() {
   }, []);
 
   useEffect(() => {
+    if (!useOpenSearch) return;
+    const trimmed = osQuery.trim();
+    if (osDebounceTimer.current) window.clearTimeout(osDebounceTimer.current);
+    osDebounceTimer.current = window.setTimeout(() => setOsSearchQ(trimmed), 400);
+    return () => {
+      if (osDebounceTimer.current) window.clearTimeout(osDebounceTimer.current);
+    };
+  }, [osQuery, useOpenSearch]);
+
+  useEffect(() => {
     if (!osConfigured || !useOpenSearch) return;
+    const gen = ++osSearchGen.current;
     void (async () => {
       setOsBusy(true);
       setOsError("");
       try {
         const params = new URLSearchParams();
-        if (osQuery.trim()) params.set("q", osQuery.trim());
+        if (osSearchQ) params.set("q", osSearchQ);
         params.set("size", "100");
         if (trustFilter !== "all") params.set("trust", trustFilter);
         if (platformFilter) params.set("platform", platformFilter);
         const res = await fetchJson<OsSearchPayload>(
           `/api/socmint/opensearch/search?${params.toString()}`
         );
+        if (gen !== osSearchGen.current) return;
         if (!res.ok) {
           setOsError(res.error ?? "OpenSearch search failed");
           setOsMessages([]);
@@ -153,13 +169,19 @@ export function SocmintPage() {
         );
         if (typeof res.total === "number") setOsTotal(res.total);
       } catch (e) {
+        if (gen !== osSearchGen.current) return;
         setOsError(String(e));
         setOsMessages([]);
       } finally {
-        setOsBusy(false);
+        if (gen === osSearchGen.current) setOsBusy(false);
       }
     })();
-  }, [osConfigured, useOpenSearch, osQuery, trustFilter, platformFilter]);
+  }, [osConfigured, useOpenSearch, osSearchQ, trustFilter, platformFilter]);
+
+  const applyOsSearchNow = () => {
+    if (osDebounceTimer.current) window.clearTimeout(osDebounceTimer.current);
+    setOsSearchQ(osQuery.trim());
+  };
 
   const platforms = useMemo(() => {
     const base = useOpenSearch ? osMessages : messages;
@@ -230,6 +252,7 @@ export function SocmintPage() {
             · Posts {kpis.n} · bestätigt {kpis.corroborated} · IW {kpis.disinfo} · Hot tiles{" "}
             {kpis.hotTiles}
             {layers.gpsJammer ? ` · GPS jammer ${kpis.gpsJam} (${gpsJammerSource})` : ""}
+            {useOpenSearch && osSearchQ ? ` · Volltext „${osSearchQ}"` : ""}
             {osBusy ? " · Index…" : ""}
             {osError ? ` · ${osError}` : ""}
           </p>
@@ -246,9 +269,16 @@ export function SocmintPage() {
             </label>
           ) : null}
           {useOpenSearch ? (
-            <label className="mono">
-              Volltext
+            <form
+              className="mono socmint-os-search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                applyOsSearchNow();
+              }}
+            >
+              <label htmlFor="socmint-os-q">Volltext</label>
               <input
+                id="socmint-os-q"
                 type="search"
                 value={osQuery}
                 onChange={(e) => setOsQuery(e.target.value)}
@@ -256,7 +286,10 @@ export function SocmintPage() {
                 aria-label="SOCMINT Volltextsuche"
                 style={{ marginLeft: 6, minWidth: 160 }}
               />
-            </label>
+              <button type="submit" className="linkish-btn" disabled={osBusy}>
+                Suchen
+              </button>
+            </form>
           ) : null}
           <label className="mono">
             Trust
