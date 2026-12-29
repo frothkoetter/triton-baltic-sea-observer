@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchJson } from "../api";
 import { DataTable } from "../components/DataTable";
+import { SocmintGaugeRow } from "../components/SocmintGaugeRow";
 import { SocmintMap } from "../components/SocmintMap";
 import {
   collapseGpsJammerByGeohash,
@@ -330,6 +331,13 @@ export function SocmintPage() {
           </label>
         </div>
       </header>
+
+      <SocmintGaugeRow
+        postCount={kpis.n}
+        corroborated={kpis.corroborated}
+        disinfo={kpis.disinfo}
+        indexTotal={useOpenSearch ? osTotal : null}
+      />
 
       <div className="socmint-layer-toggles mono">
         {(

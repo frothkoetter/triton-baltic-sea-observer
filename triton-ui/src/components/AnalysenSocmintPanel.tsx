@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DataTable } from "./DataTable";
 import { setAppHash } from "../lib/app-nav-hash";
+import { SocmintGaugeRow } from "./SocmintGaugeRow";
 import { trustTagColor } from "../lib/socmint";
 
 export type SocmintAnalyticsPayload = {
@@ -87,6 +88,13 @@ export function AnalysenSocmintPanel({ data }: Props) {
           Live-Karte #socmint
         </button>
       </p>
+
+      <SocmintGaugeRow
+        postCount={Number(kpi?.posts ?? 0)}
+        corroborated={Number(kpi?.corroborated ?? 0)}
+        disinfo={Number(kpi?.disinfo_posts ?? 0)}
+        indexTotal={data?.openSearchIndexTotal ?? null}
+      />
 
       <div className="kpi-row">
         <div className="kpi">

@@ -988,6 +988,57 @@ button.kpi.kpi--link:hover {
   min-height: 0;
 }
 
+.socmint-gauge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px 28px;
+  padding: 10px 14px;
+}
+
+.socmint-gauge-caption {
+  flex: 1 1 200px;
+  align-self: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  min-width: 180px;
+}
+
+.semicircle-gauge {
+  position: relative;
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.semicircle-gauge-svg {
+  display: block;
+  width: 120px;
+  height: 72px;
+}
+
+.semicircle-gauge-center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.semicircle-gauge-label {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.socmint-analytics .socmint-gauge-row {
+  margin-bottom: 4px;
+}
+
 .socmint-toolbar {
   display: flex;
   flex-wrap: wrap;
