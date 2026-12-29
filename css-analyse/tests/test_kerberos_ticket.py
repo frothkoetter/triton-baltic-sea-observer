@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from kerberos_ticket import (
+    _canonical_workload_principal,
     _principal_and_password,
     _ticket_matches_principal,
     opensearch_uses_kerberos_host,
@@ -67,6 +68,13 @@ class KerberosTicketEnvTest(unittest.TestCase):
                 "frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE",
             )
         )
+
+    def test_enterprise_principal_from_kinit_e(self):
+        realm = "SE-SANDB.A465-9Q4K.CLOUDERA.SITE"
+        desired = f"frothkoetter@{realm}"
+        ticket = f"frothkoetter\\@{realm}@{realm}"
+        self.assertEqual(_canonical_workload_principal(ticket), desired)
+        self.assertTrue(_ticket_matches_principal(ticket, desired))
 
 
 if __name__ == "__main__":

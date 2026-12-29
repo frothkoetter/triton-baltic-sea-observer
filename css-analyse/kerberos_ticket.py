@@ -29,12 +29,24 @@ def _principal_and_password() -> tuple[str, str]:
 
 
 def _normalize_workload_principal(principal: str) -> str:
-    p = principal.strip()
+    p = principal.strip().replace("\\@", "@").replace("\\", "")
     lower = p.lower()
     if lower.startswith("krbtgt/"):
         raise RuntimeError(
             "KERBEROS_PRINCIPAL must be your CDP workload user (e.g. user@REALM), not krbtgt/…"
         )
+    return _canonical_workload_principal(p)
+
+
+def _canonical_workload_principal(principal: str) -> str:
+    """Normalize kinit/klist forms (enterprise principal, escaped @) for comparison."""
+    p = principal.strip().replace("\\@", "@").replace("\\", "")
+    if not p:
+        return p
+    if p.count("@") >= 2:
+        body, realm = p.rsplit("@", 1)
+        if body.endswith("@" + realm):
+            return body
     return p
 
 
@@ -59,8 +71,11 @@ def _klist_default_principal() -> str:
 def _ticket_matches_principal(ticket_principal: str, desired: str) -> bool:
     if not ticket_principal or not desired:
         return False
-    t = ticket_principal.strip().lower()
-    d = desired.strip().lower()
+    raw_ticket = ticket_principal.strip()
+    if _CML_INSTANCE_PRINCIPAL.match(raw_ticket):
+        return False
+    t = _canonical_workload_principal(ticket_principal).lower()
+    d = _canonical_workload_principal(desired).lower()
     if t == d:
         return True
     # frothkoetter/host@REALM vs frothkoetter@REALM
