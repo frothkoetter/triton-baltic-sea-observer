@@ -91,6 +91,16 @@ python ops_text_ingest.py --recreate-index
 
 Expect long embed runtime (~50k × local model). Watch CML disk/RAM.
 
+### Incremental updates (after full backfill)
+
+Reads `max(message_timestamp)` from OpenSearch, subtracts **`OPS_TEXT_INCREMENTAL_OVERLAP_MINUTES`** (default **5**), then fetches only newer rows from Trino and **upserts** by stable `_id` (no `--recreate-index`):
+
+```bash
+python ops_text_ingest.py --incremental
+```
+
+Suitable for a CML scheduled job (e.g. hourly). If nothing is new: `Nothing to index. (incremental: already up to date)`.
+
 Optional after a large reindex on the OpenSearch master: `POST …/triton_ops_text/_forcemerge?max_num_segments=1`
 
 Tests: `python3 tests/test_security_labeling.py`
