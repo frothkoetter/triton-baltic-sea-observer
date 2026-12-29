@@ -1,6 +1,7 @@
 """OpenSearch client for Cloudera Semantic Search (Kerberos, Knox Basic, or URL)."""
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import shutil
@@ -72,6 +73,23 @@ def sync_opensearch_env_aliases() -> None:
     knox_auth = (os.environ.get("OPENSEARCH_KNOX_AUTH") or "").strip().lower()
     if knox_auth == "basic" and (os.environ.get("OPENSEARCH_USER") or "").strip():
         os.environ["OPENSEARCH_AUTH"] = "basic"
+
+
+def _http_kerberos_auth(host: str):
+    """Compatible with requests-kerberos 0.14 (CML) and newer (hostname kwarg)."""
+    from requests_kerberos import DISABLED, HTTPKerberosAuth
+
+    params = inspect.signature(HTTPKerberosAuth.__init__).parameters
+    kwargs: dict = {"mutual_authentication": DISABLED}
+    if "force_preemptive" in params:
+        kwargs["force_preemptive"] = True
+    if "hostname" in params:
+        kwargs["hostname"] = host
+    if "sanitize_mutual_error_response" in params:
+        kwargs["sanitize_mutual_error_response"] = False
+    return HTTPKerberosAuth(**kwargs)
+
+
 def build_opensearch_client() -> OpenSearch:
     sync_opensearch_env_aliases()
     url = (os.environ.get("OPENSEARCH_URL") or "").strip()
@@ -100,14 +118,7 @@ def build_opensearch_client() -> OpenSearch:
                     "OpenSearch kerberos auth requires klist -s (run css-analyse/cml_job.py which "
                     "kinit's via KERBEROS_PRINCIPAL/KERBEROS_PASSWORD, or kinit manually in the notebook)."
                 )
-            from requests_kerberos import DISABLED, HTTPKerberosAuth
-
-            http_auth = HTTPKerberosAuth(
-                mutual_authentication=DISABLED,
-                force_preemptive=True,
-                hostname=host,
-                sanitize_mutual_error_response=False,
-            )
+            http_auth = _http_kerberos_auth(host)
 
         return OpenSearch(
             hosts=[{"host": host, "port": port}],
