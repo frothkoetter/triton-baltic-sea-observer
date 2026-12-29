@@ -1,0 +1,48 @@
+# Copy to config.yaml and set secrets via env (SIM_CONTROL_TOKEN, NIFI_INGEST_TOKEN, AWS_*).
+
+control:
+  bind: "0.0.0.0:8765"
+  # token: set SIM_CONTROL_TOKEN in env
+
+nifi:
+  # Full URL to ListenHTTP path (no trailing slash on path before query)
+  ingest_url: "https://nifi-gateway.example.com/triton/ingest/sim"
+  timeout_seconds: 120
+  # token: set NIFI_INGEST_TOKEN in env
+
+s3:
+  bucket: "goes-se-sandbox"
+  prefix_lidar: "data/user/triton/sim/lidar/"
+  prefix_das: "data/user/triton/sim/das/"
+  # endpoint_url / region via AWS_ENDPOINT_URL, AWS_DEFAULT_REGION
+
+state_dir: "/var/lib/triton-sim"
+
+supervisor:
+  loop_sleep_seconds: 0.5
+
+simulators:
+  lidar:
+    enabled: true
+    interval_seconds: 60
+    output_basename: "scan"
+    target_vessel_type: "random"
+    unclassified_fraction: 0.1
+    sea_surface_budget: 8000
+    wave_amplitude_m: 0.6
+
+  das:
+    enabled: true
+    interval_seconds: 120
+    cable_asset: "BALTICCONNECTOR"
+    segment_count: 6
+    channel_count: 48
+    window_seconds: 4
+    sample_rate_hz: 2000
+    monitor_signal: "OFF"
+
+  ais:
+    enabled: false
+    interval_seconds: 30
+    num_ships: 50
+    route: "default"
