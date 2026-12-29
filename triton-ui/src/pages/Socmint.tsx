@@ -24,6 +24,7 @@ import {
   type SocmintDensityTile,
   type ThreatHotTile,
 } from "../lib/socmint";
+import { socmintAnalyticsFromMessages } from "../lib/socmintAnalyticsFromMessages";
 
 type FeedPayload = {
   ok?: boolean;
@@ -235,28 +236,19 @@ export function SocmintPage() {
     return { n, corroborated, disinfo, hotTiles, gpsJam };
   }, [filtered, threatTiles, filteredGpsJammer]);
 
+  const displayAnalytics = useMemo(() => {
+    if (useOpenSearch) {
+      return socmintAnalyticsFromMessages(filtered, {
+        openSearchIndexTotal: osTotal,
+        indexTotal: osTotal,
+        searchQuery: osSearchQ,
+      });
+    }
+    return analytics;
+  }, [useOpenSearch, filtered, osTotal, osSearchQ, analytics]);
+
   return (
     <div className="socmint-page">
-      <header className="panel-header">
-        <div>
-          <h1 className="panel-title">SOCMINT · Ostsee</h1>
-          <p className="panel-subtitle mono">
-            Quelle {postSource}
-            {osConfigured
-              ? ` · CSS ${osIndex}@${osGateway}${osTotal != null ? ` (${osTotal} socmint)` : ""}`
-              : ""}
-            · Posts {kpis.n} · bestätigt {kpis.corroborated} · IW {kpis.disinfo} · Hot tiles{" "}
-            {kpis.hotTiles}
-            {layers.gpsJammer ? ` · GPS jammer ${kpis.gpsJam} (${gpsJammerSource})` : ""}
-            {useOpenSearch && osSearchQ ? ` · Volltext „${osSearchQ}"` : ""}
-            {osBusy ? " · Index…" : ""}
-            {osError ? ` · ${osError}` : ""}
-          </p>
-        </div>
-      </header>
-
-      <SocmintAnalyticsPanel data={analytics} />
-
       <section className="socmint-live-section panel">
         <header className="panel-header socmint-live-header">
           <div>
@@ -344,6 +336,16 @@ export function SocmintPage() {
           corroborated={kpis.corroborated}
           disinfo={kpis.disinfo}
           indexTotal={useOpenSearch ? osTotal : null}
+          totalRetweets={
+            useOpenSearch
+              ? null
+              : Number(displayAnalytics?.panels?.kpi?.rows?.[0]?.total_retweets ?? 0)
+          }
+          avgEngagement={
+            useOpenSearch
+              ? null
+              : Number(displayAnalytics?.panels?.kpi?.rows?.[0]?.avg_engagement ?? 0)
+          }
         />
 
       <div className="socmint-layer-toggles mono">
@@ -432,7 +434,33 @@ export function SocmintPage() {
       </div>
       </section>
 
-      <SocmintDisinfoSpotlight data={analytics} />
+      <header className="panel-header socmint-summary-header">
+        <div>
+          <h1 className="panel-title">SOCMINT · Ostsee</h1>
+          <p className="panel-subtitle mono">
+            Quelle {postSource}
+            {osConfigured
+              ? ` · CSS ${osIndex}@${osGateway}${osTotal != null ? ` (${osTotal} socmint)` : ""}`
+              : ""}
+            · Posts {kpis.n} · bestätigt {kpis.corroborated} · IW {kpis.disinfo} · Hot tiles{" "}
+            {kpis.hotTiles}
+            {layers.gpsJammer ? ` · GPS jammer ${kpis.gpsJam} (${gpsJammerSource})` : ""}
+            {useOpenSearch && osSearchQ ? ` · Volltext „${osSearchQ}"` : ""}
+            {osBusy ? " · Index…" : ""}
+            {osError ? ` · ${osError}` : ""}
+          </p>
+        </div>
+      </header>
+
+      <SocmintAnalyticsPanel
+        data={displayAnalytics}
+        openSearchLive={useOpenSearch}
+        searchQuery={osSearchQ}
+        hitCount={filtered.length}
+        indexTotal={osTotal}
+      />
+
+      <SocmintDisinfoSpotlight data={displayAnalytics} />
     </div>
   );
 }

@@ -996,6 +996,20 @@ button.kpi.kpi--link:hover {
   padding: 10px 14px;
 }
 
+.socmint-gauge-row .socmint-gauge-kpis {
+  flex: 1 1 280px;
+  margin: 0;
+  align-items: flex-end;
+}
+
+.socmint-gauge-row .socmint-gauge-kpis .kpi-value {
+  font-size: 1.35rem;
+}
+
+.socmint-gauge-row .socmint-gauge-kpis .kpi-label {
+  font-size: 11px;
+}
+
 .socmint-gauge-caption {
   flex: 1 1 200px;
   align-self: center;
@@ -1039,8 +1053,12 @@ button.kpi.kpi--link:hover {
   margin-bottom: 4px;
 }
 
+.socmint-summary-header {
+  margin-top: 16px;
+}
+
 .socmint-live-section {
-  margin-top: 8px;
+  margin-top: 0;
   padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;

@@ -49,49 +49,47 @@ function hourlyBars(rows: Record<string, unknown>[] | undefined) {
   });
 }
 
-type Props = { data: SocmintAnalyticsPayload | null };
+type Props = {
+  data: SocmintAnalyticsPayload | null;
+  /** Knox Volltext hit set — different source line than Trino 72h window. */
+  openSearchLive?: boolean;
+  searchQuery?: string;
+  hitCount?: number;
+  indexTotal?: number | null;
+};
 
-/** Trino analytics (72h window) — charts above Live-Lage on #socmint (IW spotlight is below map). */
-export function SocmintAnalyticsPanel({ data }: Props) {
+/** Trino 72h or OpenSearch-derived charts (below Live-Lage on #socmint). */
+export function SocmintAnalyticsPanel({
+  data,
+  openSearchLive,
+  searchQuery,
+  hitCount,
+  indexTotal,
+}: Props) {
   const p = data?.panels;
-  const kpi = p?.kpi?.rows?.[0];
   const trust = chartRows(p?.trustMix?.rows);
 
   return (
     <div className="socmint-analytics analyses-ais" aria-label="SOCMINT Analysen">
       <p className="kpi-source-line mono" style={{ marginTop: 0 }}>
-        Baltic <code>social_media_messages</code> · window {data?.windowHours ?? 72}h · Quelle:{" "}
-        {data?.source ?? "…"}
-        {data?.openSearchIndexTotal != null ? ` · CSS index socmint≈${data.openSearchIndexTotal}` : ""}
-        {data?.fallbackReason ? ` — fallback (${data.fallbackReason})` : ""}
+        {openSearchLive ? (
+          <>
+            CSS <code>triton_ops_text</code>
+            {searchQuery ? ` · Volltext „${searchQuery}"` : " · aktuelle Treffer"}
+            {hitCount != null ? ` · ${hitCount} Posts in Ansicht` : ""}
+            {indexTotal != null ? ` · Index socmint≈${indexTotal}` : ""}
+          </>
+        ) : (
+          <>
+            Baltic <code>social_media_messages</code> · window {data?.windowHours ?? 72}h · Quelle:{" "}
+            {data?.source ?? "…"}
+            {data?.openSearchIndexTotal != null
+              ? ` · CSS index socmint≈${data.openSearchIndexTotal}`
+              : ""}
+            {data?.fallbackReason ? ` — fallback (${data.fallbackReason})` : ""}
+          </>
+        )}
       </p>
-
-      <div className="kpi-row">
-        <div className="kpi">
-          <div className="kpi-value">{Number(kpi?.posts ?? 0)}</div>
-          <div className="kpi-label">Posts</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-value" style={{ color: "#E53935" }}>
-            {Number(kpi?.disinfo_posts ?? 0)}
-          </div>
-          <div className="kpi-label">Desinformation</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-value" style={{ color: "#3DDC84" }}>
-            {Number(kpi?.corroborated ?? 0)}
-          </div>
-          <div className="kpi-label">Sensor bestätigt</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-value">{Number(kpi?.total_retweets ?? 0)}</div>
-          <div className="kpi-label">Retweets Σ</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-value">{Number(kpi?.avg_engagement ?? 0).toFixed(0)}</div>
-          <div className="kpi-label">Ø Engagement</div>
-        </div>
-      </div>
 
       <div className="analyses-grid analyses-ais-grid">
         <section className="panel socmint-panel-hourly">

@@ -81,7 +81,7 @@ export function buildSocmintAnalyticsQueries() {
       SELECT DISTINCT user_username, platform, ts, tweet, verification_notes, intel_category
       ${base}
         AND (disinformation_flag = true OR trust_tag = 'DISINFORMATION_CONFIRMED')
-      ORDER BY ${TS} DESC
+      ORDER BY ts DESC
       LIMIT 12`,
     trustMix: `
       SELECT coalesce(trust_tag, 'UNVERIFIED_SOCMINT') AS name, count(*) AS value
