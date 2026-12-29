@@ -1850,6 +1850,57 @@ body.lagebild-map-fs-active {
   min-height: 300px;
 }
 
+.linkish-btn {
+  background: none;
+  border: none;
+  color: var(--accent, #4da3ff);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.socmint-disinfo-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.socmint-disinfo-card {
+  border-left: 4px solid #e53935;
+  background: linear-gradient(135deg, rgba(229, 57, 53, 0.12), rgba(28, 38, 48, 0.6));
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.socmint-disinfo-card header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted, #8b9cab);
+  margin-bottom: 8px;
+}
+
+.socmint-disinfo-user {
+  color: #ffb4a9;
+  font-weight: 600;
+}
+
+.socmint-disinfo-tweet {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.socmint-disinfo-note {
+  margin: 0;
+  font-size: 11px;
+  color: #8b9cab;
+  border-top: 1px solid rgba(42, 53, 64, 0.9);
+  padding-top: 8px;
+}
+
 .restricted-map-panel {
   min-height: 420px;
 }

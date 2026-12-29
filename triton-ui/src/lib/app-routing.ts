@@ -20,6 +20,7 @@ export const ANALYSEN_TAB_IDS = [
   "sanctions",
   "buoys",
   "restricted",
+  "socmint",
 ] as const;
 
 export type AnalysenTabId = (typeof ANALYSEN_TAB_IDS)[number];

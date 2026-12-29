@@ -11,6 +11,7 @@ const ANALYSEN_TAB_IDS = [
   "sanctions",
   "buoys",
   "restricted",
+  "socmint",
 ];
 
 function zoneFromLocationHash(rawHash) {
