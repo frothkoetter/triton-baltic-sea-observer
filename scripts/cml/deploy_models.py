@@ -41,7 +41,6 @@ if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
 from cml_v2_common import (
-    env_for_api,
     fetch_project,
     http_json,
     project_engine_type,
@@ -282,7 +281,7 @@ def _deployment_body(spec: dict[str, Any], defaults: dict[str, Any]) -> dict[str
             body[api_snake] = val
     env = {str(k): str(v) for k, v in (spec.get("environment") or {}).items()}
     if env:
-        body["environment"] = env_for_api(env)
+        body["environment"] = env
     return body
 
 
