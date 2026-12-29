@@ -66,6 +66,16 @@ python create_opensearch_index.py          # once
 python ops_text_ingest.py --create-index   # first bulk load
 python ops_text_ingest.py --dry-run        # Trino + label + local embed, no CSS write
 python ops_text_ingest.py --recreate-index # destructive reindex
+
+### `docs.deleted` high on `triton_ops_text`
+
+OpenSearch counts **updates** to the same `_id` as *deleted* tombstones until segments merge. If **indexed N** but `_cat/indices` shows `docs.count` ≪ N and `docs.deleted` ≈ N, rows shared one id (fixed in current code: SOCMINT uses `scenario|user|ts`, not `scenario_id` alone).
+
+```bash
+python ops_text_ingest.py --recreate-index   # drop index + reload
+# optional on master after clean reindex:
+# curl -XPOST 'https://…:9200/triton_ops_text/_forcemerge?max_num_segments=1'
+```
 ```
 
 Tests: `python3 tests/test_security_labeling.py`
