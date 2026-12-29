@@ -23,6 +23,7 @@ This file is self-contained. Cloudera DataFlow loads only PutCssVector.py,
 so the embedding and OpenSearch helpers live here instead of local modules.
 """
 
+import hashlib
 import json
 import urllib.error
 import urllib.request
@@ -385,6 +386,20 @@ def _coerce_metadata(doc):
     return metadata
 
 
+def _fallback_doc_id(file_name, line_no, doc):
+    """Id for one source record when Document ID Field Name is empty.
+
+    Filename plus line number is stable across a looping FlowFile, so a
+    100-message simulator overwrites the same OpenSearch ids forever.
+    A hash of the record keeps a retry of the same bytes idempotent and
+    gives a new id when the generator emits a new message.
+    """
+    canonical = json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+    stem = file_name or "flowfile"
+    return f"{stem}-{line_no}-{digest}"
+
+
 def _append_document(texts, metadatas, ids, doc, line_no, id_field_name, file_name):
     if not isinstance(doc, dict):
         raise ValueError(f"parse line {line_no}: must be a JSON object")
@@ -402,7 +417,7 @@ def _append_document(texts, metadatas, ids, doc, line_no, id_field_name, file_na
         if doc_id is None:
             doc_id = doc.get(id_field_name)
     if doc_id is None:
-        doc_id = file_name + "-" + str(line_no)
+        doc_id = _fallback_doc_id(file_name, line_no, doc)
     ids.append(str(doc_id))
 
 
@@ -465,7 +480,7 @@ class PutCssVector(FlowFileTransform):
         implements = ["org.apache.nifi.python.processor.FlowFileTransform"]
 
     class ProcessorDetails:
-        version = "1.2.10"
+        version = "1.2.11"
         description = (
             "Creates embeddings with OpenAI or Azure OpenAI and publishes the JSONL "
             "documents to OpenSearch. Use the HTTP Host of Cloudera Semantic Search. "
@@ -593,8 +608,9 @@ class PutCssVector(FlowFileTransform):
     )
     DOC_ID_FIELD_NAME = PropertyDescriptor(
         name="Document ID Field Name",
-        description="Specifies the name of the field in the 'metadata' element of each document where the document's ID can be found. "
-                    "If not specified, an ID will be generated based on the FlowFile's filename and a one-up number.",
+        description="Name of a metadata field that is unique per document, such as a post id. "
+                    "Leave empty for the simulator: the id is filename, line number, and a hash of the record. "
+                    "scenario_id is shared by many posts and will overwrite them.",
         required=False,
         validators=[StandardValidators.NON_EMPTY_VALIDATOR],
         expression_language_scope=ExpressionLanguageScope.FLOWFILE_ATTRIBUTES,

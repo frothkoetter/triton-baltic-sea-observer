@@ -10,6 +10,8 @@ It embeds JSONL (`text` + `metadata`) with OpenAI or Azure OpenAI and writes the
 
 **1.2.10** writes Knox batches as one document per POST: raw bytes, `Content-Length`, and `Connection: close`. A chunked bulk body makes the `cdp-proxy-token` servlet return HTTP 500 `NonRepeatableRequestException` on `/_bulk`.
 
+**1.2.11** stops the simulator loop from overwriting the same ids. With **Document ID Field Name** empty, each `_id` is `filename-line-hash`. A new message gets a new id. The same bytes on a retry update the same document. Do not set that property to `scenario_id`; many posts share it.
+
 ## Why startup failed with `No module named 'azure'`
 
 `_azure_client` imports `AzureKeyCredential` from `azure.core`. That package is **azure-core**. Upstream keeps the pins in `PutCssVector/requirements.txt` next to the processor:

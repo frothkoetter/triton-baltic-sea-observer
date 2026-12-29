@@ -148,7 +148,7 @@ class TestPutCssVectorHelpers(unittest.TestCase):
         self.assertEqual(parsed["ids"], ["c1", "c2"])
 
     def test_version_is_upload_build(self) -> None:
-        self.assertEqual(self.mod.PutCssVector.ProcessorDetails.version, "1.2.10")
+        self.assertEqual(self.mod.PutCssVector.ProcessorDetails.version, "1.2.11")
 
     def test_socmint_tweet_line(self) -> None:
         payload = (
@@ -175,7 +175,9 @@ class TestPutCssVectorHelpers(unittest.TestCase):
         payload = '[{"page_content":"alpha","metadata":{"id":"a"}},{"partition_value":"beta"}]'
         parsed = self.mod.parse_documents(payload, "id", "chunks.json")
         self.assertEqual(parsed["texts"], ["alpha", "beta"])
-        self.assertEqual(parsed["ids"], ["a", "chunks.json-2"])
+        self.assertEqual(parsed["ids"][0], "a")
+        self.assertTrue(parsed["ids"][1].startswith("chunks.json-2-"))
+        self.assertEqual(len(parsed["ids"][1]), len("chunks.json-2-") + 16)
 
     def test_knox_bulk_is_one_repeatable_post_per_document(self) -> None:
         calls = []
@@ -224,6 +226,16 @@ class TestPutCssVectorHelpers(unittest.TestCase):
         self.assertEqual(headers["content-length"], str(len(body)))
         self.assertEqual(headers["connection"], "close")
         self.assertNotIn("transfer-encoding", headers)
+
+    def test_fallback_id_changes_when_the_record_changes(self) -> None:
+        first = '{"tweet":"ferry","ts":"t1","metrics_likes":1,"scenario_id":"routine_ferry_traffic"}\n'
+        second = '{"tweet":"ferry","ts":"t2","metrics_likes":2,"scenario_id":"routine_ferry_traffic"}\n'
+        id_one = self.mod.parse_documents(first, None, "socmint.ndjson")["ids"][0]
+        id_two = self.mod.parse_documents(second, None, "socmint.ndjson")["ids"][0]
+        id_retry = self.mod.parse_documents(first, None, "socmint.ndjson")["ids"][0]
+        self.assertNotEqual(id_one, id_two)
+        self.assertEqual(id_one, id_retry)
+        self.assertTrue(id_one.startswith("socmint.ndjson-1-"))
 
     def test_missing_text_names_the_keys(self) -> None:
         with self.assertRaises(ValueError) as caught:
