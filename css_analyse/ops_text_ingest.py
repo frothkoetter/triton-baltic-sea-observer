@@ -83,10 +83,18 @@ def main(argv: list[str] | None = None) -> int:
     conn.close()
 
     docs = list(iter_ops_documents(surveillance, socmint))
+    os_ids = [_stable_os_id(d["source_type"], d["document_id"]) for d in docs]
+    unique = len(set(os_ids))
     print(
         f"Trino: {len(surveillance)} surveillance, {len(socmint)} socmint → "
-        f"{len(docs)} documents to index"
+        f"{len(docs)} documents to index ({unique} unique OpenSearch ids)"
     )
+    if unique < len(docs):
+        print(
+            f"WARNING: {len(docs) - unique} rows share an id — "
+            f"only {unique} live docs after bulk (fix document_id or use --recreate-index after upgrade)",
+            file=sys.stderr,
+        )
     if not docs:
         print("Nothing to index.")
         return 0

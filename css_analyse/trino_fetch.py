@@ -118,10 +118,17 @@ def iter_ops_documents(
         text = f"{subject}\n{body}".strip() if subject else body
         if not text:
             continue
-        mid = (row.get("message_id") or "").strip() or f"surv-{hash(text) & 0xFFFFFFFF:x}"
+        mid = (row.get("message_id") or "").strip()
+        dtg = (row.get("message_dtg") or "").strip()
+        if mid and dtg:
+            doc_id = f"{mid}|{dtg}"
+        elif mid:
+            doc_id = mid
+        else:
+            doc_id = f"surv-{hash(text) & 0xFFFFFFFF:x}"
         yield {
             "source_type": "surveillance",
-            "document_id": mid,
+            "document_id": doc_id,
             "text": text,
             "message_timestamp": row.get("message_timestamp"),
             "latitude": row.get("message_latitude"),
@@ -140,7 +147,10 @@ def iter_ops_documents(
         user = (row.get("user_username") or row.get("user_name") or "unknown").strip()
         ts = (row.get("ts") or "").strip()
         scenario = (row.get("scenario_id") or "").strip()
-        doc_id = scenario or f"socmint-{user}-{ts}"[:200]
+        # scenario_id is a *template* in NiFi sim — many posts share it; id must be per event.
+        doc_id = "|".join(
+            p for p in (scenario, user, ts) if p
+        ) or f"socmint-{hash(text) & 0xFFFFFFFF:x}"
         yield {
             "source_type": "socmint",
             "document_id": doc_id,
