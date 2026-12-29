@@ -62,18 +62,6 @@ export function SocmintAnalyticsPanel({ data }: Props) {
   const p = data?.panels;
   const kpi = p?.kpi?.rows?.[0];
   const trust = chartRows(p?.trustMix?.rows);
-  const topEng =
-    p?.topPosts?.rows?.map((r) => ({
-      name: `@${r.user_username}`,
-      value: Number(r.engagement ?? 0),
-      full: String(r.tweet ?? ""),
-    })) ?? [];
-  const topRt =
-    p?.topReposts?.rows?.map((r) => ({
-      name: `@${r.user_username}`,
-      value: Number(r.retweets ?? 0),
-      full: String(r.tweet ?? ""),
-    })) ?? [];
 
   return (
     <div className="socmint-analytics analyses-ais" aria-label="SOCMINT Analysen">
@@ -146,43 +134,6 @@ export function SocmintAnalyticsPanel({ data }: Props) {
               </PieChart>
             </ResponsiveContainer>
           </div>
-        </section>
-
-        <section className="panel">
-          <h2 className="panel-title">Top Engagement</h2>
-          <p className="panel-subtitle">3× RT + Likes + Replies</p>
-          <div style={{ height: 260 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={topEng} margin={{ left: 8, right: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2A3540" />
-                <XAxis type="number" tick={{ fill: "#8B9CAB", fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={72} tick={{ fill: "#8B9CAB", fontSize: 10 }} />
-                <Tooltip {...TOOLTIP} formatter={(v, _n, p) => [v, shortTweet((p as { payload?: { full?: string } }).payload?.full, 120)]} />
-                <Bar dataKey="value" fill="#FFB020" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-
-        <section className="panel">
-          <h2 className="panel-title">Top Reposts</h2>
-          <p className="panel-subtitle">metrics_retweets</p>
-          <div style={{ height: 260 }}>
-            <ResponsiveContainer width="100%" height="100%" minHeight={220}>
-              <BarChart layout="vertical" data={topRt} margin={{ left: 8, right: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2A3540" />
-                <XAxis type="number" tick={{ fill: "#8B9CAB", fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={72} tick={{ fill: "#8B9CAB", fontSize: 10 }} />
-                <Tooltip {...TOOLTIP} />
-                <Bar dataKey="value" fill="#B388FF" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-
-        <section className="panel">
-          <h2 className="panel-title">Plattformen</h2>
-          <ChartBarsSimple rows={p?.platformMix?.rows} />
         </section>
 
         <section className="panel">
