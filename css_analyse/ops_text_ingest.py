@@ -25,6 +25,7 @@ from typing import Any
 from embeddings import build_embedding_backend
 from opensearch_client import bulk_index, build_opensearch_client, ensure_index
 from security_labeling import label_document
+from doc_ids import DOC_ID_SCHEMA_VERSION
 from trino_fetch import fetch_socmint_rows, fetch_surveillance_rows, iter_ops_documents, trino_connect
 
 
@@ -81,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    print(f"document_id schema version: {DOC_ID_SCHEMA_VERSION}")
+
     t0 = time.perf_counter()
     conn = trino_connect()
     surveillance = fetch_surveillance_rows(conn)
@@ -95,11 +98,14 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(docs)} documents to index ({unique} unique OpenSearch ids)"
     )
     if unique < len(docs):
-        print(
-            f"WARNING: {len(docs) - unique} rows share an id — "
-            f"only {unique} live docs after bulk (fix document_id or use --recreate-index after upgrade)",
-            file=sys.stderr,
+        msg = (
+            f"ERROR: {len(docs) - unique} rows share an OpenSearch id — "
+            f"only {unique} would remain live after bulk. "
+            f"Upgrade css_analyse or pass --allow-duplicate-ids to override."
         )
+        print(msg, file=sys.stderr)
+        if not args.allow_duplicate_ids:
+            return 1
     if not docs:
         print("Nothing to index.")
         return 0
