@@ -336,6 +336,16 @@ export function SocmintPage() {
           corroborated={kpis.corroborated}
           disinfo={kpis.disinfo}
           indexTotal={useOpenSearch ? osTotal : null}
+          totalRetweets={
+            useOpenSearch
+              ? null
+              : Number(displayAnalytics?.panels?.kpi?.rows?.[0]?.total_retweets ?? 0)
+          }
+          avgEngagement={
+            useOpenSearch
+              ? null
+              : Number(displayAnalytics?.panels?.kpi?.rows?.[0]?.avg_engagement ?? 0)
+          }
         />
 
       <div className="socmint-layer-toggles mono">

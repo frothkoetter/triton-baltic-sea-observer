@@ -67,7 +67,6 @@ export function SocmintAnalyticsPanel({
   indexTotal,
 }: Props) {
   const p = data?.panels;
-  const kpi = p?.kpi?.rows?.[0];
   const trust = chartRows(p?.trustMix?.rows);
 
   return (
@@ -91,33 +90,6 @@ export function SocmintAnalyticsPanel({
           </>
         )}
       </p>
-
-      <div className="kpi-row">
-        <div className="kpi">
-          <div className="kpi-value">{Number(kpi?.posts ?? 0)}</div>
-          <div className="kpi-label">Posts</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-value" style={{ color: "#E53935" }}>
-            {Number(kpi?.disinfo_posts ?? 0)}
-          </div>
-          <div className="kpi-label">Desinformation</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-value" style={{ color: "#3DDC84" }}>
-            {Number(kpi?.corroborated ?? 0)}
-          </div>
-          <div className="kpi-label">Sensor bestätigt</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-value">{Number(kpi?.total_retweets ?? 0)}</div>
-          <div className="kpi-label">Retweets Σ</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-value">{Number(kpi?.avg_engagement ?? 0).toFixed(0)}</div>
-          <div className="kpi-label">Ø Engagement</div>
-        </div>
-      </div>
 
       <div className="analyses-grid analyses-ais-grid">
         <section className="panel socmint-panel-hourly">
