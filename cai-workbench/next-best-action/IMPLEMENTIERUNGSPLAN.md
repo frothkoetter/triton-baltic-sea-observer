@@ -214,6 +214,26 @@ Vollständiger **CrewAI `@persist` Flow** optional später; aktuell deterministi
 
 **Lieferobjekte 8.4:** `crewai_persist.py`, `cdp_access_context.py`, `crewai_persist_manifest.json`, `access_context.json`, [`docs/CDP_PHASE84.md`](docs/CDP_PHASE84.md), [`.cursor/mcp-cdp.json.example`](../../.cursor/mcp-cdp.json.example), `NBA_CREWAI_PERSIST` / `--crewai-persist`.
 
+### Phase 9 — FMN Spiral 6 M&S / Single Synthetic Environment (DL-FMN-0+)
+
+**Ziel:** Koalitionsfähige **Course of Action Analysis** und Wargaming: Iceberg-**Snapshot-Bündel** + `sim_adapter` → **FMN SSE-Manifest** → optional **C2SIM** / **MSaaS**.
+
+Vollständiger Architekturplan: [`../../docs/IMPLEMENTIERUNGSPLAN_FMN_SPIRAL6_MS.md`](../../docs/IMPLEMENTIERUNGSPLAN_FMN_SPIRAL6_MS.md).
+
+| Komponente | Ort | Status |
+| :---- | :---- | :---- |
+| SSE-Manifest | `src/fmn_sse_manifest.py` | **DL-FMN-0** umgesetzt |
+| Pipeline-Hook | `pipeline.py` wenn `NBA_FMN_MODE != off` | **DL-FMN-0** |
+| C2SIM/MSaaS-Bridge | `src/fmn_ms_bridge.py` | geplant DL-FMN-1 |
+| Tests CWIX OBJ-142…144 | `tests/test_fmn_sse_manifest.py` | **DL-FMN-0** |
+
+| Env | Werte |
+| :---- | :---- |
+| `NBA_FMN_MODE` | `off` (default), `sse-only`, `c2sim`, `full` |
+| `NBA_C2SIM_MODE` | bei `c2sim`/`full` siehe [C2SIM-Plan](../../docs/IMPLEMENTIERUNGSPLAN_C2SIM_TRITON.md) |
+
+Artefakt: `artifacts/nba/<flow_uuid>/fmn_sse_manifest.json` neben `coa_matrix.json` und `governance_bundle.json`.
+
 ## 5. Konfiguration Fact-Tables für Snapshot-Bündel
 
 Startliste (erweiterbar per `NBA_SNAPSHOT_TABLES`):
