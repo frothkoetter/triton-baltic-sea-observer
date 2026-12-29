@@ -39,7 +39,11 @@ def _parse_os_max(value: Any) -> datetime | None:
 
 def read_index_max_message_timestamp(client: "OpenSearch", index: str) -> datetime | None:
     """Latest message_timestamp in index (UTC), or None if empty / field missing."""
-    from opensearchpy.exceptions import AuthorizationException, NotFoundError
+    from opensearchpy.exceptions import (
+        AuthenticationException,
+        AuthorizationException,
+        NotFoundError,
+    )
 
     body = {
         "size": 0,
@@ -49,6 +53,15 @@ def read_index_max_message_timestamp(client: "OpenSearch", index: str) -> dateti
         resp = client.search(index=index, body=body, ignore_unavailable=True)
     except NotFoundError:
         return None
+    except AuthenticationException:
+        if (os.environ.get("OPENSEARCH_AUTH") or "kerberos").lower() == "kerberos" and (
+            os.environ.get("OPENSEARCH_HOST") or ""
+        ).strip():
+            from opensearch_client import kerberos_requests_search
+
+            resp = kerberos_requests_search(index, body)
+        else:
+            raise
     except AuthorizationException as exc:
         raise RuntimeError(
             f"OpenSearch denied read on index {index!r} (HTTP 403). Kerberos auth succeeded "
