@@ -158,7 +158,7 @@ export async function searchSocmintOpenSearch({
       simple_query_string: {
         query: queryText,
         fields: ["text^2", "user_username", "intel_category", "scenario_id"],
-        default_operator: "and",
+        default_operator: "or",
       },
     });
   }
