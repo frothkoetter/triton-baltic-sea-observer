@@ -39,13 +39,24 @@ def _parse_os_max(value: Any) -> datetime | None:
 
 def read_index_max_message_timestamp(client: "OpenSearch", index: str) -> datetime | None:
     """Latest message_timestamp in index (UTC), or None if empty / field missing."""
-    if not client.indices.exists(index=index):
-        return None
+    from opensearchpy.exceptions import AuthorizationException, NotFoundError
+
     body = {
         "size": 0,
         "aggs": {"max_ts": {"max": {"field": "message_timestamp"}}},
     }
-    resp = client.search(index=index, body=body)
+    try:
+        resp = client.search(index=index, body=body, ignore_unavailable=True)
+    except NotFoundError:
+        return None
+    except AuthorizationException as exc:
+        raise RuntimeError(
+            f"OpenSearch denied read on index {index!r} (HTTP 403). Kerberos auth succeeded "
+            f"(curl --negotiate to cluster / works) but this principal lacks index permissions "
+            f"for search/HEAD. Map user to ranger_authorized_role on CSS — see "
+            f"nifi-flow/scripts/css-triton-opensearch-verify.sh (authinfo + index HEAD test). "
+            f"Detail: {exc}"
+        ) from exc
     agg = (resp.get("aggregations") or {}).get("max_ts") or {}
     if agg.get("value") is None and not agg.get("value_as_string"):
         return None

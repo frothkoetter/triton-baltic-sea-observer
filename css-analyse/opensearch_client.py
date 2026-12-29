@@ -100,9 +100,14 @@ def build_opensearch_client() -> OpenSearch:
                     "OpenSearch kerberos auth requires klist -s (run css-analyse/cml_job.py which "
                     "kinit's via KERBEROS_PRINCIPAL/KERBEROS_PASSWORD, or kinit manually in the notebook)."
                 )
-            from requests_kerberos import HTTPKerberosAuth, OPTIONAL
+            from requests_kerberos import DISABLED, HTTPKerberosAuth
 
-            http_auth = HTTPKerberosAuth(mutual_authentication=OPTIONAL)
+            http_auth = HTTPKerberosAuth(
+                mutual_authentication=DISABLED,
+                force_preemptive=True,
+                hostname=host,
+                sanitize_mutual_error_response=False,
+            )
 
         return OpenSearch(
             hosts=[{"host": host, "port": port}],
