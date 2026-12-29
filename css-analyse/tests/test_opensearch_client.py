@@ -35,19 +35,17 @@ class OpenSearchEnvTest(unittest.TestCase):
                 if v is not None:
                     os.environ[k] = v
 
-    def test_sync_knox_bearer_clears_opensearch_host(self):
+    def test_sync_knox_skipped_when_opensearch_host_set(self):
         prev = {k: os.environ.get(k) for k in os.environ if k.startswith("OPENSEARCH")}
         try:
             for k in list(prev):
                 if k.startswith("OPENSEARCH"):
                     os.environ.pop(k, None)
-            os.environ["OPENSEARCH_KNOX_URL"] = "https://gw/cdp-proxy-api/opensearch/"
-            os.environ["OPENSEARCH_KNOX_TOKEN"] = "jwt"
             os.environ["OPENSEARCH_HOST"] = "css-master0.example"
-            os.environ["OPENSEARCH_AUTH"] = "kerberos"
+            os.environ["OPENSEARCH_KNOX_URL"] = "https://gw/cdp-proxy-api/opensearch/"
             sync_opensearch_env_aliases()
-            self.assertNotIn("OPENSEARCH_HOST", os.environ)
-            self.assertEqual(os.environ["OPENSEARCH_AUTH"], "bearer")
+            self.assertEqual(os.environ["OPENSEARCH_HOST"], "css-master0.example")
+            self.assertNotIn("OPENSEARCH_URL", os.environ)
         finally:
             for k in list(os.environ):
                 if k.startswith("OPENSEARCH"):

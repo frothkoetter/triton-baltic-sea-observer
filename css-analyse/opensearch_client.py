@@ -21,11 +21,6 @@ def _load_index_ddl(name: str | None = None) -> dict:
     return index_name, body
 
 
-def _is_knox_proxy_url(url: str) -> bool:
-    u = url.lower()
-    return "cdp-proxy-api" in u or "cdp-proxy-token" in u
-
-
 def _kerberos_ticket_valid() -> bool:
     klist = shutil.which("klist")
     if not klist:
@@ -51,8 +46,10 @@ def _normalize_bearer(token: str) -> str:
 
 def sync_opensearch_env_aliases() -> None:
     """Map triton-ui / Knox env names onto OPENSEARCH_* for ingest jobs."""
+    host = (os.environ.get("OPENSEARCH_HOST") or "").strip()
     knox_url = (os.environ.get("OPENSEARCH_KNOX_URL") or "").strip()
-    if knox_url and not (os.environ.get("OPENSEARCH_URL") or "").strip():
+    # css-analyse on CML uses CSS master + kerberos; Knox stays on triton-ui Application only.
+    if knox_url and not host and not (os.environ.get("OPENSEARCH_URL") or "").strip():
         os.environ["OPENSEARCH_URL"] = knox_url
     for src, dst in (
         ("OPENSEARCH_KNOX_USER", "OPENSEARCH_USER"),
@@ -65,18 +62,6 @@ def sync_opensearch_env_aliases() -> None:
     knox_auth = (os.environ.get("OPENSEARCH_KNOX_AUTH") or "").strip().lower()
     if knox_auth == "basic" and (os.environ.get("OPENSEARCH_USER") or "").strip():
         os.environ["OPENSEARCH_AUTH"] = "basic"
-    url = (os.environ.get("OPENSEARCH_URL") or "").strip()
-    bearer = _normalize_bearer(os.environ.get("OPENSEARCH_BEARER_TOKEN") or "")
-    user = (os.environ.get("OPENSEARCH_USER") or "").strip()
-    password = (os.environ.get("OPENSEARCH_PASSWORD") or "").strip()
-    # Prefer Knox URL + Bearer on CML workers (no kinit/klist). Drop stale HOST/kerberos overrides.
-    if url and _is_knox_proxy_url(url) and bearer and not (user and password):
-        os.environ.pop("OPENSEARCH_HOST", None)
-        os.environ["OPENSEARCH_AUTH"] = "bearer"
-    elif url and _is_knox_proxy_url(url) and user and password:
-        os.environ.pop("OPENSEARCH_HOST", None)
-
-
 def build_opensearch_client() -> OpenSearch:
     sync_opensearch_env_aliases()
     url = (os.environ.get("OPENSEARCH_URL") or "").strip()
@@ -95,18 +80,38 @@ def build_opensearch_client() -> OpenSearch:
     http_auth = None
     connection_class = RequestsHttpConnection
 
+    if host:
+        auth_mode = (os.environ.get("OPENSEARCH_AUTH") or "kerberos").lower()
+        if auth_mode == "basic" and user and password:
+            http_auth = (user, password)
+        elif auth_mode == "kerberos":
+            if not _kerberos_ticket_valid():
+                raise RuntimeError(
+                    "OpenSearch kerberos auth requires klist -s (run css-analyse/cml_job.py which "
+                    "kinit's via KERBEROS_PRINCIPAL/KERBEROS_PASSWORD, or kinit manually in the notebook)."
+                )
+            from requests_kerberos import HTTPKerberosAuth, OPTIONAL
+
+            http_auth = HTTPKerberosAuth(mutual_authentication=OPTIONAL)
+
+        return OpenSearch(
+            hosts=[{"host": host, "port": port}],
+            http_auth=http_auth,
+            use_ssl=True,
+            verify_certs=verify,
+            ca_certs=ca or None,
+            ssl_show_warn=False,
+            connection_class=connection_class,
+        )
+
     if url:
-        # Full URL (Knox proxy): host list is parsed by opensearch-py from hosts param
         if user and password:
             http_auth = (user, password)
         headers = {"Authorization": f"Bearer {bearer}"} if bearer and not http_auth else None
         if not http_auth and not headers:
             raise RuntimeError(
-                "OpenSearch Knox URL is set but no credentials: set OPENSEARCH_KNOX_TOKEN "
-                "(Bearer JWT) or OPENSEARCH_KNOX_USER + OPENSEARCH_KNOX_PASSWORD on the "
-                "CML project env, then restart the session / re-run the scheduled job. "
-                "Kerberos (OPENSEARCH_HOST) needs kinit/klist in the same session — "
-                "prefer Knox for css-analyse incremental jobs."
+                "OpenSearch Knox URL is set but no credentials: OPENSEARCH_KNOX_TOKEN or "
+                "OPENSEARCH_KNOX_USER/PASSWORD. For CML ingest use OPENSEARCH_HOST + kerberos instead."
             )
         return OpenSearch(
             hosts=[url],
@@ -119,37 +124,9 @@ def build_opensearch_client() -> OpenSearch:
             connection_class=connection_class,
         )
 
-    if not host:
-        raise RuntimeError(
-            "OpenSearch not configured: set OPENSEARCH_URL (Knox cdp-proxy-api/opensearch/) "
-            "or OPENSEARCH_HOST (+ OPENSEARCH_PORT). "
-            "On CML project env see scripts/cml/triton-project.env.example. "
-            "Aliases: OPENSEARCH_KNOX_URL + OPENSEARCH_KNOX_USER/PASSWORD (or KNOX_TOKEN)."
-        )
-
-    auth_mode = (os.environ.get("OPENSEARCH_AUTH") or "kerberos").lower()
-    if auth_mode == "basic" and user and password:
-        http_auth = (user, password)
-    elif auth_mode == "kerberos":
-        if not _kerberos_ticket_valid():
-            raise RuntimeError(
-                "OpenSearch kerberos auth requires a ticket cache (klist -s). "
-                "On CML scheduled jobs there is usually no kinit — use Knox instead: "
-                "OPENSEARCH_KNOX_URL + OPENSEARCH_KNOX_TOKEN (or USER/PASSWORD) on project env, "
-                "unset OPENSEARCH_HOST / OPENSEARCH_AUTH=kerberos."
-            )
-        from requests_kerberos import HTTPKerberosAuth, OPTIONAL
-
-        http_auth = HTTPKerberosAuth(mutual_authentication=OPTIONAL)
-
-    return OpenSearch(
-        hosts=[{"host": host, "port": port}],
-        http_auth=http_auth,
-        use_ssl=True,
-        verify_certs=verify,
-        ca_certs=ca or None,
-        ssl_show_warn=False,
-        connection_class=connection_class,
+    raise RuntimeError(
+        "OpenSearch not configured: set OPENSEARCH_HOST (+ OPENSEARCH_PORT, kerberos) for "
+        "css-analyse ingest, or OPENSEARCH_URL for Knox. See scripts/cml/triton-project.env.example."
     )
 
 
