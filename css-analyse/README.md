@@ -1,4 +1,4 @@
-# css_analyse — OpenSearch operational text (SOCMINT + STANAG)
+# css-analyse — OpenSearch operational text (SOCMINT + STANAG)
 
 CML jobs to index **Iceberg** message tables into **Cloudera Semantic Search** (`triton_ops_text`, 768-d vectors).
 
