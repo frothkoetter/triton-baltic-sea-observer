@@ -1050,6 +1050,11 @@ button.kpi.kpi--link:hover {
 .socmint-live-header {
   margin-bottom: 0;
   padding-bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 16px;
 }
 
 .socmint-live-section .socmint-map-panel .socmint-map-wrap {

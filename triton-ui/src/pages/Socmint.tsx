@@ -4,6 +4,7 @@ import {
   SocmintAnalyticsPanel,
   type SocmintAnalyticsPayload,
 } from "../components/SocmintAnalyticsPanel";
+import { SocmintDisinfoSpotlight } from "../components/SocmintDisinfoSpotlight";
 import { SocmintLatestHits } from "../components/SocmintLatestHits";
 import { SocmintGaugeRow } from "../components/SocmintGaugeRow";
 import { SocmintMap } from "../components/SocmintMap";
@@ -252,78 +253,6 @@ export function SocmintPage() {
             {osError ? ` · ${osError}` : ""}
           </p>
         </div>
-        <div className="socmint-toolbar">
-          {osConfigured ? (
-            <label className="mono checkbox-inline">
-              <input
-                type="checkbox"
-                checked={useOpenSearch}
-                onChange={(e) => setUseOpenSearch(e.target.checked)}
-              />
-              OpenSearch (Knox)
-            </label>
-          ) : null}
-          {useOpenSearch ? (
-            <form
-              className="mono socmint-os-search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                applyOsSearchNow();
-              }}
-            >
-              <label htmlFor="socmint-os-q">Volltext</label>
-              <input
-                id="socmint-os-q"
-                type="search"
-                value={osQuery}
-                onChange={(e) => setOsQuery(e.target.value)}
-                placeholder="Bornholm, Desinformation…"
-                aria-label="SOCMINT Volltextsuche"
-                style={{ marginLeft: 6, minWidth: 160 }}
-              />
-              <button type="submit" className="linkish-btn" disabled={osBusy}>
-                Suchen
-              </button>
-            </form>
-          ) : null}
-          <label className="mono">
-            Trust
-            <select
-              value={trustFilter}
-              onChange={(e) => setTrustFilter(e.target.value)}
-              aria-label="Trust filter"
-            >
-              {TRUST_FILTERS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="mono">
-            Plattform
-            <select
-              value={platformFilter}
-              onChange={(e) => setPlatformFilter(e.target.value)}
-              aria-label="Platform filter"
-            >
-              <option value="">Alle</option>
-              {platforms.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="mono checkbox-inline">
-            <input
-              type="checkbox"
-              checked={iwOnly}
-              onChange={(e) => setIwOnly(e.target.checked)}
-            />
-            nur IW
-          </label>
-        </div>
       </header>
 
       <SocmintAnalyticsPanel data={analytics} />
@@ -335,6 +264,78 @@ export function SocmintPage() {
             <p className="panel-subtitle mono">
               Feed, OpenSearch und Layer — Latest hits und Karte
             </p>
+          </div>
+          <div className="socmint-toolbar">
+            {osConfigured ? (
+              <label className="mono checkbox-inline">
+                <input
+                  type="checkbox"
+                  checked={useOpenSearch}
+                  onChange={(e) => setUseOpenSearch(e.target.checked)}
+                />
+                OpenSearch (Knox)
+              </label>
+            ) : null}
+            {useOpenSearch ? (
+              <form
+                className="mono socmint-os-search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  applyOsSearchNow();
+                }}
+              >
+                <label htmlFor="socmint-os-q">Volltext</label>
+                <input
+                  id="socmint-os-q"
+                  type="search"
+                  value={osQuery}
+                  onChange={(e) => setOsQuery(e.target.value)}
+                  placeholder="Bornholm, Desinformation…"
+                  aria-label="SOCMINT Volltextsuche"
+                  style={{ marginLeft: 6, minWidth: 160 }}
+                />
+                <button type="submit" className="linkish-btn" disabled={osBusy}>
+                  Suchen
+                </button>
+              </form>
+            ) : null}
+            <label className="mono">
+              Trust
+              <select
+                value={trustFilter}
+                onChange={(e) => setTrustFilter(e.target.value)}
+                aria-label="Trust filter"
+              >
+                {TRUST_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mono">
+              Plattform
+              <select
+                value={platformFilter}
+                onChange={(e) => setPlatformFilter(e.target.value)}
+                aria-label="Platform filter"
+              >
+                <option value="">Alle</option>
+                {platforms.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mono checkbox-inline">
+              <input
+                type="checkbox"
+                checked={iwOnly}
+                onChange={(e) => setIwOnly(e.target.checked)}
+              />
+              nur IW
+            </label>
           </div>
         </header>
 
@@ -430,6 +431,8 @@ export function SocmintPage() {
         </div>
       </div>
       </section>
+
+      <SocmintDisinfoSpotlight data={analytics} />
     </div>
   );
 }

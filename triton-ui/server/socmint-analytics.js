@@ -78,7 +78,7 @@ export function buildSocmintAnalyticsQueries() {
       ORDER BY coalesce(metrics_retweets, 0) DESC, coalesce(metrics_likes, 0) DESC
       LIMIT 10`,
     disinformation: `
-      SELECT user_username, platform, ts, tweet, verification_notes, intel_category
+      SELECT DISTINCT user_username, platform, ts, tweet, verification_notes, intel_category
       ${base}
         AND (disinformation_flag = true OR trust_tag = 'DISINFORMATION_CONFIRMED')
       ORDER BY ${TS} DESC
