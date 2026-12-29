@@ -74,6 +74,11 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=int(os.environ.get("EMBED_BATCH_SIZE", "32")),
     )
+    parser.add_argument(
+        "--allow-duplicate-ids",
+        action="store_true",
+        help="Bulk even when document_id collisions detected (not recommended)",
+    )
     args = parser.parse_args(argv)
 
     t0 = time.perf_counter()
