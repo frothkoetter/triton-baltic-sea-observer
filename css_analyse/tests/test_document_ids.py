@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from trino_fetch import iter_ops_documents
+from ops_documents import iter_ops_documents
 
 
 def test_socmint_unique_per_timestamp_not_scenario_only():
