@@ -1039,8 +1039,12 @@ button.kpi.kpi--link:hover {
   margin-bottom: 4px;
 }
 
+.socmint-summary-header {
+  margin-top: 16px;
+}
+
 .socmint-live-section {
-  margin-top: 8px;
+  margin-top: 0;
   padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
