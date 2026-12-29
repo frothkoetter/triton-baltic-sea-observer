@@ -1,5 +1,9 @@
 # CML / css_analyse — OpenSearch ops-text ingest (SOCMINT + STANAG)
+# Does not install pymupdf (use requirements-siterep.txt for css_siterep_ingest.py).
+#
 # Local embeddings (default): 768-dim sentence-transformers (PutCssVector default size).
+# On CPU-only CML workers, install torch from PyTorch CPU wheels first if CUDA packages are unwanted:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
 sentence-transformers>=3.0.0,<4
 torch>=2.2.0,<3
 
@@ -11,11 +15,8 @@ opensearch-py>=2.4.0,<4
 requests>=2.31.0,<3
 requests-kerberos>=0.14.0,<0.16
 
-# Optional: Azure OpenAI (EMBEDDING_PROVIDER=azure)
-openai>=1.58.0,<2
+# Optional: Azure OpenAI (EMBEDDING_PROVIDER=azure). Pin <2 to avoid pulling v1 over CML openai 3.x;
+# use azure only when EMBEDDING_PROVIDER=azure and install openai explicitly if needed.
+# openai>=1.58.0,<2
 
-# Optional: siterep PDF path (css_siterep_ingest.py)
-pymupdf>=1.24.0,<2
-
-# CML S3 only for siterep ingest
 # cml.data_v1 — provided on Cloudera AI runtime, not on PyPI

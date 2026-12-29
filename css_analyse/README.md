@@ -37,10 +37,31 @@ Doctrine PDFs stay in **`triton_ttyd_nato_rag`**; this index is live/sim message
 | `OPENSEARCH_INDEX` | default `triton_ops_text` |
 | `EMBED_BATCH_SIZE` | default `32` |
 
-## Commands
+## Install
+
+**SOCMINT/STANAG ingest only** (`ops_text_ingest.py`) — no PyMuPDF (avoids conflict with CML `pymupdf4llm`):
 
 ```bash
 pip install -r requirements.txt
+```
+
+**SITREP PDF ingest** (`css_siterep_ingest.py`) — requires PyMuPDF **2.2.x** (same as `pymupdf4llm` on CML):
+
+```bash
+pip install -r requirements-siterep.txt
+```
+
+If you already ran an older `requirements.txt` that downgraded PyMuPDF:
+
+```bash
+pip install 'pymupdf>=2.2.0,<2.3'
+```
+
+For Azure embeddings set `EMBEDDING_PROVIDER=azure` and install `openai>=1.58,<2` only if your CML image does not already provide a compatible client.
+
+## Commands
+
+```bash
 python create_opensearch_index.py          # once
 python ops_text_ingest.py --create-index   # first bulk load
 python ops_text_ingest.py --dry-run        # Trino + label + local embed, no CSS write
