@@ -93,15 +93,6 @@ def _http_kerberos_auth(host: str):
     return HTTPKerberosAuth(**kwargs)
 
 
-class KerberosRequestsHttpConnection(RequestsHttpConnection):
-    """Pin Kerberos auth on the session (same as embedput_live_regression requests.post)."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if self.http_auth is not None:
-            self.session.auth = self.http_auth
-
-
 def _tls_verify_option():
     verify = os.environ.get("OPENSEARCH_VERIFY_CERTS", "false").lower() in (
         "1",
@@ -151,7 +142,6 @@ def build_opensearch_client() -> OpenSearch:
     ca = (os.environ.get("OPENSEARCH_CA_CERT") or "").strip()
 
     http_auth = None
-    connection_class = RequestsHttpConnection
 
     if host:
         auth_mode = (os.environ.get("OPENSEARCH_AUTH") or "kerberos").lower()
@@ -164,7 +154,6 @@ def build_opensearch_client() -> OpenSearch:
                     "kinit's via KERBEROS_PRINCIPAL/KERBEROS_PASSWORD, or kinit manually in the notebook)."
                 )
             http_auth = _http_kerberos_auth(host)
-            connection_class = KerberosRequestsHttpConnection
 
         return OpenSearch(
             hosts=[{"host": host, "port": port}],
@@ -173,7 +162,7 @@ def build_opensearch_client() -> OpenSearch:
             verify_certs=verify,
             ca_certs=ca or None,
             ssl_show_warn=False,
-            connection_class=connection_class,
+            connection_class=RequestsHttpConnection,
         )
 
     if url:
@@ -193,7 +182,7 @@ def build_opensearch_client() -> OpenSearch:
             verify_certs=verify,
             ca_certs=ca or None,
             ssl_show_warn=False,
-            connection_class=connection_class,
+            connection_class=RequestsHttpConnection,
         )
 
     raise RuntimeError(
