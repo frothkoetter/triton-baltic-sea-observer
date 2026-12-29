@@ -1,5 +1,5 @@
 /**
- * SOCMINT analytics panels for #analysen/socmint (Trino defense.social_media_messages).
+ * SOCMINT analytics panels for #socmint (Trino defense.social_media_messages).
  */
 import * as sampleEmbedded from "./sample-data.js";
 import { getResolvedSampleData } from "./sample-snapshot-loader.js";
