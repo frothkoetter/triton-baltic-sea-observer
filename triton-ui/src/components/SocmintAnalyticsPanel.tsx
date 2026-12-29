@@ -1,6 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DataTable } from "./DataTable";
-import { setAppHash } from "../lib/app-nav-hash";
 import { SocmintGaugeRow } from "./SocmintGaugeRow";
 import { trustTagColor } from "../lib/socmint";
 
@@ -59,7 +58,8 @@ function shortTweet(t: unknown, max = 72) {
 
 type Props = { data: SocmintAnalyticsPayload | null };
 
-export function AnalysenSocmintPanel({ data }: Props) {
+/** Trino analytics (72h window) — shown above the live map on #socmint. */
+export function SocmintAnalyticsPanel({ data }: Props) {
   const p = data?.panels;
   const kpi = p?.kpi?.rows?.[0];
   const trust = chartRows(p?.trustMix?.rows);
@@ -77,16 +77,12 @@ export function AnalysenSocmintPanel({ data }: Props) {
     })) ?? [];
 
   return (
-    <div className="analyses-ais socmint-analytics">
+    <div className="socmint-analytics analyses-ais" aria-label="SOCMINT Analysen">
       <p className="kpi-source-line mono" style={{ marginTop: 0 }}>
         Baltic <code>social_media_messages</code> · window {data?.windowHours ?? 72}h · Quelle:{" "}
         {data?.source ?? "…"}
         {data?.openSearchIndexTotal != null ? ` · CSS index socmint≈${data.openSearchIndexTotal}` : ""}
         {data?.fallbackReason ? ` — fallback (${data.fallbackReason})` : ""}
-        {" · "}
-        <button type="button" className="linkish-btn mono" onClick={() => setAppHash("socmint")}>
-          Live-Karte #socmint
-        </button>
       </p>
 
       <SocmintGaugeRow

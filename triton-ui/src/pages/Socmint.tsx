@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchJson } from "../api";
 import { DataTable } from "../components/DataTable";
+import {
+  SocmintAnalyticsPanel,
+  type SocmintAnalyticsPayload,
+} from "../components/SocmintAnalyticsPanel";
 import { SocmintGaugeRow } from "../components/SocmintGaugeRow";
 import { SocmintMap } from "../components/SocmintMap";
 import {
@@ -89,6 +93,11 @@ export function SocmintPage() {
   const [useOpenSearch, setUseOpenSearch] = useState(false);
   const osSearchGen = useRef(0);
   const osDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [analytics, setAnalytics] = useState<SocmintAnalyticsPayload | null>(null);
+
+  useEffect(() => {
+    void fetchJson<SocmintAnalyticsPayload>("/api/analyses/socmint-analytics").then(setAnalytics);
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -332,12 +341,24 @@ export function SocmintPage() {
         </div>
       </header>
 
-      <SocmintGaugeRow
-        postCount={kpis.n}
-        corroborated={kpis.corroborated}
-        disinfo={kpis.disinfo}
-        indexTotal={useOpenSearch ? osTotal : null}
-      />
+      <SocmintAnalyticsPanel data={analytics} />
+
+      <section className="socmint-live-section panel">
+        <header className="panel-header socmint-live-header">
+          <div>
+            <h2 className="panel-title">Live-Lage · Karte</h2>
+            <p className="panel-subtitle mono">
+              Feed, OpenSearch und Layer — Karte und Tabelle unten
+            </p>
+          </div>
+        </header>
+
+        <SocmintGaugeRow
+          postCount={kpis.n}
+          corroborated={kpis.corroborated}
+          disinfo={kpis.disinfo}
+          indexTotal={useOpenSearch ? osTotal : null}
+        />
 
       <div className="socmint-layer-toggles mono">
         {(
@@ -426,6 +447,7 @@ export function SocmintPage() {
           />
         </aside>
       </div>
+      </section>
     </div>
   );
 }

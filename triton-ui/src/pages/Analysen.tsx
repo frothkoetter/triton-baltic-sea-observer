@@ -43,10 +43,6 @@ import { DataQualityScore } from "../components/DataQualityScore";
 import { DataQualityProfileCard } from "../components/DataQualityProfileCard";
 import type { DataQualitySummary } from "../lib/dq-score";
 import { fetchDataQualitySummary } from "../lib/data-quality-api";
-import {
-  AnalysenSocmintPanel,
-  type SocmintAnalyticsPayload,
-} from "../components/AnalysenSocmintPanel";
 
 const TABS: { id: AnalysenTabId; label: string }[] = [
   { id: "fleet", label: BLUE_FLEET_LABEL },
@@ -57,7 +53,6 @@ const TABS: { id: AnalysenTabId; label: string }[] = [
   { id: "sanctions", label: "Sanctions" },
   { id: "buoys", label: "Buoys" },
   { id: "restricted", label: "Restricted Areas" },
-  { id: "socmint", label: "SOCMINT" },
 ];
 
 type TabId = AnalysenTabId;
@@ -360,8 +355,6 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
   const [dataQuality, setDataQuality] = useState<DataQualitySummary | null>(null);
   const [dataQualityLoading, setDataQualityLoading] = useState(false);
   const [dataQualityError, setDataQualityError] = useState<string | null>(null);
-  const [socmintAnalytics, setSocmintAnalytics] = useState<SocmintAnalyticsPayload | null>(null);
-
   const filterQs = aisAnalyticsQuery(filters);
 
   const buildAisJobs = (qs: string): LoadJob[] => [
@@ -429,12 +422,6 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
         label: "Restricted areas analytics",
         run: () => fetchJson<RestrictedAnalyticsPayload>("/api/analyses/restricted-analytics"),
         apply: (r) => setRestrictedAnalytics(r as RestrictedAnalyticsPayload),
-      },
-      {
-        key: "socmint-analytics",
-        label: "SOCMINT analytics",
-        run: () => fetchJson<SocmintAnalyticsPayload>("/api/analyses/socmint-analytics"),
-        apply: (r) => setSocmintAnalytics(r as SocmintAnalyticsPayload),
       },
       {
         key: "observation-areas",
@@ -1165,7 +1152,6 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
         </div>
       )}
 
-      {tab === "socmint" && <AnalysenSocmintPanel data={socmintAnalytics} />}
     </div>
   );
 }

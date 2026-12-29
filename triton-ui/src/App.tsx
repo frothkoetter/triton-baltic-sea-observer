@@ -65,9 +65,15 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
+      const h = window.location.hash.replace(/^#/, "");
+      if (h === "analysen/socmint" || h.startsWith("analysen/socmint/")) {
+        window.location.replace("#socmint");
+        return;
+      }
       setZone(zoneFromHash());
       setDcsSubview(dcsSubviewFromLocationHash(window.location.hash));
     };
+    onHash();
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
