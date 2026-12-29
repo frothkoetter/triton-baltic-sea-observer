@@ -2,6 +2,8 @@
 """Apply opensearch/triton_ops_text_index.json to Cloudera Semantic Search."""
 from __future__ import annotations
 
+import _path  # noqa: F401
+
 import argparse
 
 from opensearch_client import build_opensearch_client, ensure_index

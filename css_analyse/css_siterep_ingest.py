@@ -14,6 +14,8 @@ Env:
 """
 from __future__ import annotations
 
+import _path  # noqa: F401
+
 import os
 import time
 from typing import Any
