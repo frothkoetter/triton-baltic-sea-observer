@@ -90,6 +90,83 @@ def infer_security_level(text: str) -> int:
     return _DEFAULT_LEVEL
 
 
+# STANAG / surveillance: default band 2–6 from message class + ops sensitivity (training heuristics).
+_STANAG_CLASS_BASE: dict[str, int] = {
+    "POSREP": 2,
+    "OTHER": 2,
+    "SITREP": 3,
+    "SOCINT": 3,
+    "SPOT": 3,
+    "FRAGO": 4,
+    "WMSG": 4,
+}
+
+_STANAG_SENSITIVITY: list[tuple[int, re.Pattern[str]]] = [
+    (
+        6,
+        re.compile(
+            r"\b(top\s*secret|ts[/\s]*sci|cosmic|nuclear\s*message|"
+            r"strategic\s*weapons|WEAPON\s*RELEASE\s*AUTH)\b",
+            re.I,
+        ),
+    ),
+    (
+        5,
+        re.compile(
+            r"\b(submarine\s*contact|sonar\s*contact|special\s*forces|"
+            r"special\s*ops|vip\s*movement|cryptographic|key\s*material)\b",
+            re.I,
+        ),
+    ),
+    (
+        4,
+        re.compile(
+            r"\b(FRAGO|WMSG|FRAGMENTARY\s*ORDER|WARNING\s*ORDER|"
+            r"mine[-\s]like|MILCO|hostile\s*intent|weapons\s*tight|"
+            r"EMCON\s*ALPHA|NOFORN)\b",
+            re.I,
+        ),
+    ),
+    (
+        3,
+        re.compile(
+            r"\b(SITREP|SOCINT|INTREP|SPOT\s*REP|contact\s*report|"
+            r"ROE\b|rules\s*of\s*engagement|OPSEC|EMCON|EW\b|"
+            r"jamming|GPS\s*integrity|IW[/\s]|disinfo|dark\s*vessel)\b",
+            re.I,
+        ),
+    ),
+    (
+        2,
+        re.compile(
+            r"\b(POSREP|POSITION\s*REPORT|routine\s*patrol|LOGCELL|"
+            r"fuel\s*state|chop\s*order|OPTASK)\b",
+            re.I,
+        ),
+    ),
+]
+
+
+def infer_surveillance_security_level(
+    text: str,
+    report_class: str | None = None,
+) -> int:
+    """Marine/STANAG traffic: levels 2–6 from markings, report class, and ops keywords."""
+    marked = infer_security_level(text)
+    if marked >= 2:
+        return marked
+
+    rc = (report_class or "OTHER").strip().upper() or "OTHER"
+    level = _STANAG_CLASS_BASE.get(rc, 2)
+
+    combined = text or ""
+    for bump, pattern in _STANAG_SENSITIVITY:
+        if pattern.search(combined):
+            level = max(level, bump)
+
+    return _clamp_level(max(2, min(6, level)))
+
+
 def infer_released_to(text: str, security_level: int) -> str:
     """Derive release category; honor REL TO … when present."""
     if text:
@@ -135,8 +212,17 @@ def ranger_roles_for(security_level: int, released_to: str) -> list[str]:
     return sorted(set(roles))
 
 
-def label_document(text: str) -> SecurityLabels:
-    level = infer_security_level(text)
+def label_document(
+    text: str,
+    *,
+    source_type: str | None = None,
+    report_class: str | None = None,
+) -> SecurityLabels:
+    st = (source_type or "").strip().lower()
+    if st == "surveillance":
+        level = infer_surveillance_security_level(text, report_class)
+    else:
+        level = infer_security_level(text)
     released = infer_released_to(text, level)
     return SecurityLabels(
         security_level=level,

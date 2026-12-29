@@ -82,6 +82,8 @@ python ops_text_ingest.py --recreate-index   # drop index + reload
 
 Tests: `python3 tests/test_security_labeling.py`
 
+**Security levels:** SOCMINT stays **1** unless explicit markings. **Surveillance/STANAG** uses **2–6** from `report_class` (POSREP→2, SITREP/SOCINT→3, FRAGO/WMSG→4) plus ops keywords (submarine, EMCON, ROE, …). Re-run `ops_text_ingest.py` to refresh labels in OpenSearch.
+
 ### Count by `security_level`
 
 ```bash
