@@ -348,6 +348,20 @@ export function SocmintPage() {
           }
         />
 
+      <SocmintLatestHits
+        messages={filtered}
+        selectedUsername={selected?.user_username}
+        selectedTs={selected?.ts}
+        onSelect={setSelected}
+        busy={osBusy}
+        useOpenSearch={useOpenSearch}
+        searchQuery={osSearchQ}
+      />
+
+      {selected ? (
+        <motionDetail selected={selected} />
+      ) : null}
+
       <div className="socmint-layer-toggles mono">
         {(
           [
@@ -399,20 +413,6 @@ export function SocmintPage() {
             bei Zoom 6 vergrößert für Sichtbarkeit)
           </span>
         </div>
-      ) : null}
-
-      <SocmintLatestHits
-        messages={filtered}
-        selectedUsername={selected?.user_username}
-        selectedTs={selected?.ts}
-        onSelect={setSelected}
-        busy={osBusy}
-        useOpenSearch={useOpenSearch}
-        searchQuery={osSearchQ}
-      />
-
-      {selected ? (
-        <motionDetail selected={selected} />
       ) : null}
 
       <div className="socmint-layout socmint-layout-map-only">
