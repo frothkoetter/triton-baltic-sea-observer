@@ -537,6 +537,11 @@ app.get("/api/analyses/restricted-analytics", async (_req, res) => {
   res.json(await getRestrictedAnalytics());
 });
 
+app.get("/api/analyses/socmint-analytics", async (_req, res) => {
+  const { getSocmintAnalytics } = await import("./socmint-analytics.js");
+  res.json(await getSocmintAnalytics());
+});
+
 app.get("/api/analyses/vessel-outlier-analytics", async (_req, res) => {
   res.json(await getVesselOutlierAnalytics());
 });
