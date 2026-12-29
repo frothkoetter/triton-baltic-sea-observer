@@ -62,7 +62,34 @@ def test_surveillance_includes_dtg_in_id():
     assert docs[0]["document_id"] != docs[1]["document_id"]
 
 
+def test_socmint_same_batch_timestamp_different_text():
+    """NiFi uses one ts per flowfile; scenario repeats within the batch."""
+    shared_ts = "2025-11-01T10:00:00.123456+00:00"
+    rows = [
+        {
+            "tweet": "first post",
+            "user_username": "shipwatcher",
+            "ts": shared_ts,
+            "scenario_id": "baltiysk_ad_geoloc",
+            "latitude": 54.0,
+            "longitude": 12.0,
+        },
+        {
+            "tweet": "second post same batch",
+            "user_username": "shipwatcher",
+            "ts": shared_ts,
+            "scenario_id": "baltiysk_ad_geoloc",
+            "latitude": 54.0,
+            "longitude": 12.0,
+        },
+    ]
+    ids = [d["document_id"] for d in iter_ops_documents([], rows)]
+    assert len(ids) == 2
+    assert ids[0] != ids[1]
+
+
 if __name__ == "__main__":
     test_socmint_unique_per_timestamp_not_scenario_only()
     test_surveillance_includes_dtg_in_id()
+    test_socmint_same_batch_timestamp_different_text()
     print("ok")

@@ -69,7 +69,9 @@ python ops_text_ingest.py --recreate-index # destructive reindex
 
 ### `docs.deleted` high on `triton_ops_text`
 
-OpenSearch counts **updates** to the same `_id` as *deleted* tombstones until segments merge. If **indexed N** but `_cat/indices` shows `docs.count` ≪ N and `docs.deleted` ≈ N, rows shared one id (fixed in current code: SOCMINT uses `scenario|user|ts`, not `scenario_id` alone).
+OpenSearch counts **updates** to the same `_id` as *deleted* tombstones until segments merge. If **indexed N** but `_cat/indices` shows `docs.count` ≪ N, rows shared one id.
+
+NiFi **MessengerSimulator** assigns **one `ts` per flowfile batch** and reuses `scenario_id` templates — ids must include a **hash of tweet text** (`scenario|user|ts|<fp>` and `message_id|dtg|<fp>`). Ingest aborts if unique id count &lt; row count (use `--allow-duplicate-ids` only for debugging).
 
 ```bash
 python ops_text_ingest.py --recreate-index   # drop index + reload

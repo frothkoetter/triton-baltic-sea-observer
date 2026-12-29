@@ -1,7 +1,16 @@
 """Normalize warehouse rows to OpenSearch documents (no Trino dependency)."""
 from __future__ import annotations
 
+import hashlib
 from typing import Any, Iterator
+
+
+def _text_fingerprint(text: str, nbytes: int = 16) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[: nbytes]
+
+
+def _join_id(*parts: str) -> str:
+    return "|".join(p for p in parts if p)
 
 
 def iter_ops_documents(
@@ -16,12 +25,13 @@ def iter_ops_documents(
             continue
         mid = (row.get("message_id") or "").strip()
         dtg = (row.get("message_dtg") or "").strip()
+        fp = _text_fingerprint(text)
         if mid and dtg:
-            doc_id = f"{mid}|{dtg}"
+            doc_id = _join_id(mid, dtg, fp)
         elif mid:
-            doc_id = mid
+            doc_id = _join_id(mid, fp)
         else:
-            doc_id = f"surv-{hash(text) & 0xFFFFFFFF:x}"
+            doc_id = f"surv-{fp}"
         yield {
             "source_type": "surveillance",
             "document_id": doc_id,
@@ -43,9 +53,9 @@ def iter_ops_documents(
         user = (row.get("user_username") or row.get("user_name") or "unknown").strip()
         ts = (row.get("ts") or "").strip()
         scenario = (row.get("scenario_id") or "").strip()
-        doc_id = "|".join(p for p in (scenario, user, ts) if p) or (
-            f"socmint-{hash(text) & 0xFFFFFFFF:x}"
-        )
+        # NiFi MessengerSimulator sets one ts per flowfile batch — reuse scenario|user|ts without text collides.
+        fp = _text_fingerprint(text)
+        doc_id = _join_id(scenario, user, ts, fp) if (scenario or user or ts) else f"socmint-{fp}"
         yield {
             "source_type": "socmint",
             "document_id": doc_id,
