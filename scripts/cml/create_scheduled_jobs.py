@@ -37,7 +37,7 @@ if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
 from cml_v2_common import (
-    env_for_api,
+    body_with_environment_for_write,
     fetch_project,
     http_json,
     list_runtimes,
@@ -103,9 +103,9 @@ def _job_body(
         if val is not None:
             body[api_key] = val
 
-    # API v2 expects environment as a JSON string (same as project/application PATCH).
+    # POST create: map; PATCH update: JSON string (see body_with_environment_for_write).
     if env:
-        body["environment"] = env_for_api(env)
+        body["environment"] = env
 
     args = spec.get("arguments")
     if args:
@@ -118,7 +118,8 @@ def _create_job(
     base: str, token: str, project_id: str, body: dict[str, Any], *, ca_cert: str | None
 ) -> dict:
     url = f"{base}/api/v2/projects/{project_id}/jobs"
-    return http_json("POST", url, token, body, ca_cert=ca_cert)
+    payload = body_with_environment_for_write(body, update=False)
+    return http_json("POST", url, token, payload, ca_cert=ca_cert)
 
 
 def _update_job(
@@ -131,9 +132,10 @@ def _update_job(
     ca_cert: str | None,
 ) -> dict:
     url = f"{base}/api/v2/projects/{project_id}/jobs/{job_id}"
+    payload = body_with_environment_for_write(body, update=True)
     for method in ("PATCH", "PUT"):
         try:
-            return http_json(method, url, token, body, ca_cert=ca_cert)
+            return http_json(method, url, token, payload, ca_cert=ca_cert)
         except RuntimeError as exc:
             if "HTTP 404" in str(exc) or "HTTP 405" in str(exc):
                 continue
