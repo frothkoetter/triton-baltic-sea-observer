@@ -1,7 +1,6 @@
 """OpenSearch client for Cloudera Semantic Search (Kerberos, Knox Basic, or URL)."""
 from __future__ import annotations
 
-import inspect
 import json
 import os
 import shutil
@@ -75,22 +74,65 @@ def sync_opensearch_env_aliases() -> None:
         os.environ["OPENSEARCH_AUTH"] = "basic"
 
 
-def _http_kerberos_auth(host: str):
-    """Compatible with requests-kerberos 0.14 (CML) — SPNEGO challenge like curl --negotiate."""
+def _http_kerberos_auth():
+    """Same as embedput_live_regression / python-client-kerberos (derive SPN from request URL)."""
     from requests_kerberos import HTTPKerberosAuth, OPTIONAL
 
-    params = inspect.signature(HTTPKerberosAuth.__init__).parameters
-    # OPTIONAL handles WWW-Authenticate: Negotiate (DISABLED + preemptive breaks on some CML builds).
-    kwargs: dict = {"mutual_authentication": OPTIONAL}
-    if "service" in params:
-        kwargs["service"] = "HTTP"
-    if "hostname" in params:
-        kwargs["hostname"] = host
-    elif "principal" in params and host:
-        kwargs["principal"] = f"HTTP@{host}"
-    if "sanitize_mutual_error_response" in params:
-        kwargs["sanitize_mutual_error_response"] = False
-    return HTTPKerberosAuth(**kwargs)
+    return HTTPKerberosAuth(mutual_authentication=OPTIONAL)
+
+
+def _klist_principal_hint() -> str:
+    klist = shutil.which("klist") or "klist"
+    try:
+        proc = subprocess.run(
+            [klist],
+            capture_output=True,
+            timeout=10,
+            check=False,
+            text=True,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    for line in (proc.stdout or "").splitlines():
+        if "Default principal:" in line:
+            return line.split(":", 1)[1].strip()
+    return ""
+
+
+def _kerberos_curl_json_post(url: str, body: dict) -> dict:
+    """POST JSON with curl --negotiate (CML fallback when requests_kerberos returns 401)."""
+    curl = shutil.which("curl")
+    if not curl:
+        raise RuntimeError("curl not found for Kerberos SPNEGO fallback")
+    cmd = [
+        curl,
+        "-sS",
+        "--negotiate",
+        "-u",
+        ":",
+        "-H",
+        "Content-Type: application/json",
+        "-d",
+        "@-",
+        url,
+    ]
+    if not _tls_verify_option():
+        cmd.insert(1, "-k")
+    proc = subprocess.run(
+        cmd,
+        input=json.dumps(body).encode("utf-8"),
+        capture_output=True,
+        timeout=int(os.environ.get("OPENSEARCH_TIMEOUT", "120")),
+        check=False,
+    )
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or b"").decode("utf-8", errors="replace")
+        hint = _klist_principal_hint()
+        raise RuntimeError(
+            f"curl --negotiate POST failed ({proc.returncode}) for {url}: {err[:500]}"
+            + (f" (klist principal: {hint})" if hint else "")
+        )
+    return json.loads(proc.stdout.decode("utf-8"))
 
 
 def _tls_verify_option():
@@ -106,7 +148,7 @@ def _tls_verify_option():
 
 
 def kerberos_requests_search(index: str, body: dict) -> dict:
-    """POST _search via requests + OPTIONAL Kerberos (matches curl --negotiate)."""
+    """POST _search with Kerberos; curl fallback when requests_kerberos gets 401 on CML."""
     import requests
 
     host = _normalize_opensearch_host(os.environ.get("OPENSEARCH_HOST") or "")
@@ -114,16 +156,29 @@ def kerberos_requests_search(index: str, body: dict) -> dict:
     if not host:
         raise RuntimeError("OPENSEARCH_HOST required for kerberos_requests_search")
     url = f"https://{host}:{port}/{index.lstrip('/')}/_search"
-    auth = _http_kerberos_auth(host)
-    resp = requests.post(
-        url,
-        json=body,
-        auth=auth,
-        verify=_tls_verify_option(),
-        timeout=int(os.environ.get("OPENSEARCH_TIMEOUT", "120")),
+    use_curl = (os.environ.get("OPENSEARCH_KERBEROS_USE_CURL") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
     )
-    resp.raise_for_status()
-    return resp.json()
+    if use_curl:
+        return _kerberos_curl_json_post(url, body)
+
+    auth = _http_kerberos_auth()
+    try:
+        resp = requests.post(
+            url,
+            json=body,
+            auth=auth,
+            verify=_tls_verify_option(),
+            timeout=int(os.environ.get("OPENSEARCH_TIMEOUT", "120")),
+        )
+        resp.raise_for_status()
+        return resp.json()
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 401:
+            return _kerberos_curl_json_post(url, body)
+        raise
 
 
 def build_opensearch_client() -> OpenSearch:
@@ -153,7 +208,7 @@ def build_opensearch_client() -> OpenSearch:
                     "OpenSearch kerberos auth requires klist -s (run css-analyse/cml_job.py which "
                     "kinit's via KERBEROS_PRINCIPAL/KERBEROS_PASSWORD, or kinit manually in the notebook)."
                 )
-            http_auth = _http_kerberos_auth(host)
+            http_auth = _http_kerberos_auth()
 
         return OpenSearch(
             hosts=[{"host": host, "port": port}],

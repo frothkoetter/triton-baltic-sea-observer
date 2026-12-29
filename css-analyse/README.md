@@ -38,6 +38,7 @@ Doctrine PDFs stay in **`triton_ttyd_nato_rag`**; this index is live/sim message
 | `OPENSEARCH_URL`, `OPENSEARCH_USER`, `OPENSEARCH_PASSWORD` | Knox `cdp-proxy-api` alternative |
 | `OPENSEARCH_KNOX_*` | Aliased automatically to `OPENSEARCH_*` (same as triton-ui Application env) |
 | `KERBEROS_PRINCIPAL`, `KERBEROS_PASSWORD` | CML `cml_job.py` runs `kinit -E` before ingest when `OPENSEARCH_AUTH=kerberos` |
+| `OPENSEARCH_KERBEROS_USE_CURL=1` | Optional: force `curl --negotiate` for watermark search (auto fallback on 401 if `curl` works but `requests_kerberos` does not) |
 | triton-ui only | `OPENSEARCH_KNOX_*` on **Application** env — not required on project for ingest |
 | HTTP 403 after Kerberos | Auth OK (`curl --negotiate …/`); index ACL missing — `nifi-flow/scripts/css-triton-opensearch-verify.sh` |
 | `OPENSEARCH_INDEX` | default `triton_ops_text` |
