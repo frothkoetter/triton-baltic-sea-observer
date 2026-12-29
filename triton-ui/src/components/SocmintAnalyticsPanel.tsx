@@ -51,7 +51,7 @@ function hourlyBars(rows: Record<string, unknown>[] | undefined) {
 
 type Props = { data: SocmintAnalyticsPayload | null };
 
-/** Trino analytics (72h window) — shown above the live map on #socmint. */
+/** Trino analytics (72h window) — charts above Live-Lage on #socmint (IW spotlight is below map). */
 export function SocmintAnalyticsPanel({ data }: Props) {
   const p = data?.panels;
   const kpi = p?.kpi?.rows?.[0];
@@ -141,29 +141,6 @@ export function SocmintAnalyticsPanel({ data }: Props) {
           <ChartBarsSimple rows={p?.narrativeClusters?.rows} color="#E53935" />
         </section>
       </div>
-
-      <section className="panel socmint-disinfo-spotlight" style={{ marginTop: 8 }}>
-        <h2 className="panel-title">Desinformation — Spotlight</h2>
-        <p className="panel-subtitle">Bestätigte IW-Hinweise mit Verifikationsnotiz</p>
-        <div className="socmint-disinfo-cards">
-          {(p?.disinformation?.rows ?? []).map((r, i) => (
-            <article key={`${r.ts}-${i}`} className="socmint-disinfo-card">
-              <header className="mono">
-                <span className="socmint-disinfo-user">@{String(r.user_username ?? "?")}</span>
-                <span>{String(r.platform ?? "x")}</span>
-                <span>{String(r.ts ?? "").replace("T", " ").slice(0, 19)}</span>
-              </header>
-              <p className="socmint-disinfo-tweet">{String(r.tweet ?? "")}</p>
-              {r.verification_notes ? (
-                <p className="socmint-disinfo-note mono">{String(r.verification_notes)}</p>
-              ) : null}
-            </article>
-          ))}
-          {!p?.disinformation?.rows?.length ? (
-            <p className="panel-subtitle">Keine IW-Posts im Fenster.</p>
-          ) : null}
-        </div>
-      </section>
 
     </div>
   );
