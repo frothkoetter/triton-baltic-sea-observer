@@ -36,6 +36,7 @@ Doctrine PDFs stay in **`triton_ttyd_nato_rag`**; this index is live/sim message
 | `OPS_TEXT_SURVEILLANCE_LIMIT` | default `5000`; **`0`** = no LIMIT |
 | `OPENSEARCH_HOST`, `OPENSEARCH_PORT`, `OPENSEARCH_AUTH=kerberos` | CSS master :9200 |
 | `OPENSEARCH_URL`, `OPENSEARCH_USER`, `OPENSEARCH_PASSWORD` | Knox `cdp-proxy-api` alternative |
+| `OPENSEARCH_KNOX_*` | Aliased automatically to `OPENSEARCH_*` (same as triton-ui Application env) |
 | `OPENSEARCH_INDEX` | default `triton_ops_text` |
 | `EMBED_BATCH_SIZE` | default `32` |
 
