@@ -9,6 +9,7 @@ Configure **CML Scheduled Jobs** for **UC1** (Situation awareness / SITREP) and 
 | UC1 module | [`situation-awareness/README.md`](situation-awareness/README.md) |
 | UC2 module | [`next-best-action/README.md`](next-best-action/README.md) |
 | Trino batch (outliers / views) | [`trino-jobs/README.md`](trino-jobs/README.md) |
+| CSS ops-text ingest | [`css-analyse/README.md`](../css-analyse/README.md) |
 | Project env template | [`scripts/cml/triton-project.env.example`](../scripts/cml/triton-project.env.example) |
 | Apply env via API | [`scripts/cml/set_project_environment.py`](../scripts/cml/set_project_environment.py) |
 | UC2 Phase 8 ops | [`next-best-action/docs/CML_PHASE8_RUNBOOK.md`](next-best-action/docs/CML_PHASE8_RUNBOOK.md) |
@@ -27,7 +28,8 @@ Configure **CML Scheduled Jobs** for **UC1** (Situation awareness / SITREP) and 
    (installs **fpdf2** — import name `fpdf` — required for NATO SITREP PDFs)
    `bash cai-workbench/next-best-action/cdsw-build.sh`  
    `bash cai-workbench/trino-jobs/cdsw-build.sh`  
-   `bash cai-workbench/data-contract-dq/cdsw-build.sh`
+   `bash cai-workbench/data-contract-dq/cdsw-build.sh`  
+   `bash css-analyse/cdsw-build.sh` *(OpenSearch incremental job — sentence-transformers)*
 
 ---
 
@@ -66,6 +68,7 @@ Use **`triton-trino`** in `TRINO_JDBC_URL` and `LAGEBILD_TRINO_HOST`. Mirror `LA
 |----------------|--------|---------|---------|
 | `45 * * * *` | `cai-workbench/trino-jobs/cml_job.py` | `TRINO_JOB=outliers` | `vessel_outliers`, threat tile sketches |
 | `50 * * * *` | same | `TRINO_JOB=socmint_sketch` | SOCMINT trust MERGE (after Step 9 sketches) |
+| `55 * * * *` | `css-analyse/cml_job.py` | *(project `TRINO_*` + `OPENSEARCH_*`)* | **Incremental** `triton_ops_text` ingest (after full backfill once) |
 | `55 * * * *` (weekly / after DDL) | same | `TRINO_JOB=lagebild_views` | refresh `lagebild` / `lagebild_all_events` |
 | `58 * * * *` | `cai-workbench/data-contract-dq/cml_job.py` | `DQ_PROFILE=uc1` | **UC1** data contract checks (Trino; optional Spark) |
 | `0 * * * *` | `cai-workbench/situation-awareness/cml_job.py` | `DQ_CONTRACT_GATE=1` *(optional)* | **UC1** hourly SITREP |
