@@ -26,7 +26,13 @@ from embeddings import build_embedding_backend
 from opensearch_client import bulk_index, build_opensearch_client, ensure_index
 from security_labeling import label_document
 from doc_ids import DOC_ID_SCHEMA_VERSION
-from trino_fetch import fetch_socmint_rows, fetch_surveillance_rows, iter_ops_documents, trino_connect
+from trino_fetch import (
+    fetch_socmint_rows,
+    fetch_surveillance_rows,
+    iter_ops_documents,
+    print_ingest_scope,
+    trino_connect,
+)
 
 
 def _stable_os_id(source_type: str, document_id: str) -> str:
@@ -84,12 +90,23 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Bulk even when document_id collisions detected (not recommended)",
     )
+    parser.add_argument(
+        "--full-backfill",
+        action="store_true",
+        help="No time window and no row LIMIT (OPS_TEXT_*=0); may take hours for ~50k+ rows",
+    )
     args = parser.parse_args(argv)
+
+    if args.full_backfill:
+        os.environ["OPS_TEXT_LOOKBACK_HOURS"] = "0"
+        os.environ["OPS_TEXT_SOCMINT_LIMIT"] = "0"
+        os.environ["OPS_TEXT_SURVEILLANCE_LIMIT"] = "0"
 
     print(f"document_id schema version: {DOC_ID_SCHEMA_VERSION}")
 
     t0 = time.perf_counter()
     conn = trino_connect()
+    print_ingest_scope(conn)
     surveillance = fetch_surveillance_rows(conn)
     socmint = fetch_socmint_rows(conn)
     conn.close()

@@ -31,7 +31,9 @@ Doctrine PDFs stay in **`triton_ttyd_nato_rag`**; this index is live/sim message
 |----------|-------------|
 | `TRINO_HOST`, `TRINO_PORT`, `TRINO_USER`, `TRINO_PASSWORD` | Iceberg `defense` catalog |
 | `TRINO_CATALOG` | default `iceberg` |
-| `OPS_TEXT_LOOKBACK_HOURS` | default `168` |
+| `OPS_TEXT_LOOKBACK_HOURS` | default `168`; set **`0`** for no time filter |
+| `OPS_TEXT_SOCMINT_LIMIT` | default **`5000`** rows (why 48k table ≠ index size) |
+| `OPS_TEXT_SURVEILLANCE_LIMIT` | default `5000`; **`0`** = no LIMIT |
 | `OPENSEARCH_HOST`, `OPENSEARCH_PORT`, `OPENSEARCH_AUTH=kerberos` | CSS master :9200 |
 | `OPENSEARCH_URL`, `OPENSEARCH_USER`, `OPENSEARCH_PASSWORD` | Knox `cdp-proxy-api` alternative |
 | `OPENSEARCH_INDEX` | default `triton_ops_text` |
@@ -75,10 +77,21 @@ Each **scenario** uses a **fixed tweet template** (same text every time) and **o
 
 ```bash
 python ops_text_ingest.py --recreate-index   # drop index + reload
-# optional on master after clean reindex:
-# curl -XPOST 'https://…:9200/triton_ops_text/_forcemerge?max_num_segments=1'
+python ops_text_ingest.py --full-backfill --recreate-index   # all Baltic SOCMINT + marine msgs
 ```
+
+Default ingest loads **at most 5000** recent SOCMINT rows (**168h** lookback, Baltic bbox). For **~48k** `social_media_messages`, use:
+
+```bash
+export OPS_TEXT_LOOKBACK_HOURS=0
+export OPS_TEXT_SOCMINT_LIMIT=0
+python ops_text_ingest.py --recreate-index
+# or: python ops_text_ingest.py --full-backfill --recreate-index
 ```
+
+Expect long embed runtime (~50k × local model). Watch CML disk/RAM.
+
+Optional after a large reindex on the OpenSearch master: `POST …/triton_ops_text/_forcemerge?max_num_segments=1`
 
 Tests: `python3 tests/test_security_labeling.py`
 
