@@ -76,18 +76,63 @@ def sync_opensearch_env_aliases() -> None:
 
 
 def _http_kerberos_auth(host: str):
-    """Compatible with requests-kerberos 0.14 (CML) and newer (hostname kwarg)."""
-    from requests_kerberos import DISABLED, HTTPKerberosAuth
+    """Compatible with requests-kerberos 0.14 (CML) — SPNEGO challenge like curl --negotiate."""
+    from requests_kerberos import HTTPKerberosAuth, OPTIONAL
 
     params = inspect.signature(HTTPKerberosAuth.__init__).parameters
-    kwargs: dict = {"mutual_authentication": DISABLED}
-    if "force_preemptive" in params:
-        kwargs["force_preemptive"] = True
+    # OPTIONAL handles WWW-Authenticate: Negotiate (DISABLED + preemptive breaks on some CML builds).
+    kwargs: dict = {"mutual_authentication": OPTIONAL}
+    if "service" in params:
+        kwargs["service"] = "HTTP"
     if "hostname" in params:
         kwargs["hostname"] = host
+    elif "principal" in params and host:
+        kwargs["principal"] = f"HTTP@{host}"
     if "sanitize_mutual_error_response" in params:
         kwargs["sanitize_mutual_error_response"] = False
     return HTTPKerberosAuth(**kwargs)
+
+
+class KerberosRequestsHttpConnection(RequestsHttpConnection):
+    """Pin Kerberos auth on the session (same as embedput_live_regression requests.post)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.http_auth is not None:
+            self.session.auth = self.http_auth
+
+
+def _tls_verify_option():
+    verify = os.environ.get("OPENSEARCH_VERIFY_CERTS", "false").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    ca = (os.environ.get("OPENSEARCH_CA_CERT") or "").strip()
+    if verify and ca:
+        return ca
+    return verify
+
+
+def kerberos_requests_search(index: str, body: dict) -> dict:
+    """POST _search via requests + OPTIONAL Kerberos (matches curl --negotiate)."""
+    import requests
+
+    host = _normalize_opensearch_host(os.environ.get("OPENSEARCH_HOST") or "")
+    port = int(os.environ.get("OPENSEARCH_PORT", "9200"))
+    if not host:
+        raise RuntimeError("OPENSEARCH_HOST required for kerberos_requests_search")
+    url = f"https://{host}:{port}/{index.lstrip('/')}/_search"
+    auth = _http_kerberos_auth(host)
+    resp = requests.post(
+        url,
+        json=body,
+        auth=auth,
+        verify=_tls_verify_option(),
+        timeout=int(os.environ.get("OPENSEARCH_TIMEOUT", "120")),
+    )
+    resp.raise_for_status()
+    return resp.json()
 
 
 def build_opensearch_client() -> OpenSearch:
@@ -119,6 +164,7 @@ def build_opensearch_client() -> OpenSearch:
                     "kinit's via KERBEROS_PRINCIPAL/KERBEROS_PASSWORD, or kinit manually in the notebook)."
                 )
             http_auth = _http_kerberos_auth(host)
+            connection_class = KerberosRequestsHttpConnection
 
         return OpenSearch(
             hosts=[{"host": host, "port": port}],
