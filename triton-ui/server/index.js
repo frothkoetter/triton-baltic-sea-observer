@@ -4,6 +4,12 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  countSocmintOpenSearch,
+  opensearchKnoxConfigured,
+  opensearchPublicConfig,
+  searchSocmintOpenSearch,
+} from "./ops-text-opensearch.js";
+import {
   getAis,
   getAisAnalytics,
   getAreaViolations,
@@ -420,6 +426,54 @@ app.get("/api/gps-jammer-events", async (_req, res) => {
 
 app.get("/api/socmint/feed", async (_req, res) => {
   res.json(await getSocmintFeed());
+});
+
+app.get("/api/socmint/opensearch/config", (_req, res) => {
+  res.json(opensearchPublicConfig());
+});
+
+app.get("/api/socmint/opensearch/search", async (req, res) => {
+  if (!opensearchKnoxConfigured()) {
+    res.status(503).json({
+      ok: false,
+      error: "OpenSearch Knox not configured (OPENSEARCH_KNOX_URL, OPENSEARCH_KNOX_TOKEN)",
+    });
+    return;
+  }
+  const q = req.query ?? {};
+  try {
+    const payload = await searchSocmintOpenSearch({
+      q: q.q,
+      size: q.size,
+      from: q.from,
+      trustTag: q.trust,
+      platform: q.platform,
+    });
+    res.json(payload);
+  } catch (e) {
+    res.status(e.statusCode && e.statusCode >= 400 ? e.statusCode : 502).json({
+      ok: false,
+      error: String(e.message || e),
+    });
+  }
+});
+
+app.get("/api/socmint/opensearch/count", async (_req, res) => {
+  if (!opensearchKnoxConfigured()) {
+    res.status(503).json({
+      ok: false,
+      error: "OpenSearch Knox not configured (OPENSEARCH_KNOX_URL, OPENSEARCH_KNOX_TOKEN)",
+    });
+    return;
+  }
+  try {
+    res.json(await countSocmintOpenSearch());
+  } catch (e) {
+    res.status(e.statusCode && e.statusCode >= 400 ? e.statusCode : 502).json({
+      ok: false,
+      error: String(e.message || e),
+    });
+  }
 });
 
 app.get("/api/fleet-positions", async (_req, res) => {

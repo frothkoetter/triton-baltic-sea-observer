@@ -29,6 +29,25 @@ type FeedPayload = {
   gpsJammerSource?: string;
 };
 
+type OsConfigPayload = {
+  configured?: boolean;
+  index?: string;
+  gatewayHost?: string;
+};
+
+type OsSearchPayload = {
+  ok?: boolean;
+  source?: string;
+  total?: number;
+  messages?: Record<string, unknown>[];
+  error?: string;
+};
+
+type OsCountPayload = {
+  ok?: boolean;
+  count?: number;
+};
+
 const TRUST_FILTERS = [
   { id: "all", label: "Alle Trust-Tags" },
   { id: "SENSOR_CORROBORATED", label: "Sensor bestätigt" },
@@ -56,6 +75,15 @@ export function SocmintPage() {
   });
   const [gpsJammingFilter, setGpsJammingFilter] = useState<GpsJammingFilter>("jamming");
   const [gpsMaxSignalIntegrity, setGpsMaxSignalIntegrity] = useState(1);
+  const [osConfigured, setOsConfigured] = useState(false);
+  const [osIndex, setOsIndex] = useState("triton_ops_text");
+  const [osGateway, setOsGateway] = useState("");
+  const [osTotal, setOsTotal] = useState<number | null>(null);
+  const [osQuery, setOsQuery] = useState("");
+  const [osBusy, setOsBusy] = useState(false);
+  const [osError, setOsError] = useState("");
+  const [osMessages, setOsMessages] = useState<SocmintMessage[]>([]);
+  const [useOpenSearch, setUseOpenSearch] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -85,9 +113,58 @@ export function SocmintPage() {
     })();
   }, []);
 
+  useEffect(() => {
+    void (async () => {
+      const cfg = await fetchJson<OsConfigPayload>("/api/socmint/opensearch/config");
+      const on = Boolean(cfg.configured);
+      setOsConfigured(on);
+      setOsIndex(cfg.index ?? "triton_ops_text");
+      setOsGateway(cfg.gatewayHost ?? "");
+      setUseOpenSearch(on);
+      if (!on) return;
+      const cnt = await fetchJson<OsCountPayload>("/api/socmint/opensearch/count");
+      if (cnt.ok) setOsTotal(cnt.count ?? null);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!osConfigured || !useOpenSearch) return;
+    void (async () => {
+      setOsBusy(true);
+      setOsError("");
+      try {
+        const params = new URLSearchParams();
+        if (osQuery.trim()) params.set("q", osQuery.trim());
+        params.set("size", "100");
+        if (trustFilter !== "all") params.set("trust", trustFilter);
+        if (platformFilter) params.set("platform", platformFilter);
+        const res = await fetchJson<OsSearchPayload>(
+          `/api/socmint/opensearch/search?${params.toString()}`
+        );
+        if (!res.ok) {
+          setOsError(res.error ?? "OpenSearch search failed");
+          setOsMessages([]);
+          return;
+        }
+        setOsMessages(
+          (res.messages ?? [])
+            .map((r) => normalizeSocmintRow(r))
+            .filter((r): r is SocmintMessage => r != null)
+        );
+        if (typeof res.total === "number") setOsTotal(res.total);
+      } catch (e) {
+        setOsError(String(e));
+        setOsMessages([]);
+      } finally {
+        setOsBusy(false);
+      }
+    })();
+  }, [osConfigured, useOpenSearch, osQuery, trustFilter, platformFilter]);
+
   const platforms = useMemo(() => {
-    return [...new Set(messages.map((m) => m.platform ?? "x").filter(Boolean))].sort();
-  }, [messages]);
+    const base = useOpenSearch ? osMessages : messages;
+    return [...new Set(base.map((m) => m.platform ?? "x").filter(Boolean))].sort();
+  }, [messages, osMessages, useOpenSearch]);
 
   const filteredGpsJammer = useMemo(() => {
     const narrowed = filterGpsJammerEvents(gpsJammerEvents, {
@@ -103,13 +180,16 @@ export function SocmintPage() {
   );
 
   const filtered = useMemo(() => {
-    return messages.filter((m) => {
+    const base = useOpenSearch ? osMessages : messages;
+    return base.filter((m) => {
       if (iwOnly && !m.disinformation_flag) return false;
-      if (trustFilter !== "all" && m.trust_tag !== trustFilter) return false;
-      if (platformFilter && (m.platform ?? "x") !== platformFilter) return false;
+      if (!useOpenSearch && trustFilter !== "all" && m.trust_tag !== trustFilter) return false;
+      if (!useOpenSearch && platformFilter && (m.platform ?? "x") !== platformFilter) return false;
       return true;
     });
-  }, [messages, trustFilter, platformFilter, iwOnly]);
+  }, [messages, osMessages, useOpenSearch, trustFilter, platformFilter, iwOnly]);
+
+  const postSource = useOpenSearch ? "opensearch-knox" : source;
 
   const kpis = useMemo(() => {
     const n = filtered.length;
@@ -143,12 +223,41 @@ export function SocmintPage() {
         <div>
           <h1 className="panel-title">SOCMINT · Ostsee</h1>
           <p className="panel-subtitle mono">
-            Quelle {source} · Posts {kpis.n} · bestätigt {kpis.corroborated} · IW {kpis.disinfo} ·
-            Hot tiles {kpis.hotTiles}
+            Quelle {postSource}
+            {osConfigured
+              ? ` · CSS ${osIndex}@${osGateway}${osTotal != null ? ` (${osTotal} socmint)` : ""}`
+              : ""}
+            · Posts {kpis.n} · bestätigt {kpis.corroborated} · IW {kpis.disinfo} · Hot tiles{" "}
+            {kpis.hotTiles}
             {layers.gpsJammer ? ` · GPS jammer ${kpis.gpsJam} (${gpsJammerSource})` : ""}
+            {osBusy ? " · Index…" : ""}
+            {osError ? ` · ${osError}` : ""}
           </p>
         </div>
         <div className="socmint-toolbar">
+          {osConfigured ? (
+            <label className="mono checkbox-inline">
+              <input
+                type="checkbox"
+                checked={useOpenSearch}
+                onChange={(e) => setUseOpenSearch(e.target.checked)}
+              />
+              OpenSearch (Knox)
+            </label>
+          ) : null}
+          {useOpenSearch ? (
+            <label className="mono">
+              Volltext
+              <input
+                type="search"
+                value={osQuery}
+                onChange={(e) => setOsQuery(e.target.value)}
+                placeholder="Bornholm, Desinformation…"
+                aria-label="SOCMINT Volltextsuche"
+                style={{ marginLeft: 6, minWidth: 160 }}
+              />
+            </label>
+          ) : null}
           <label className="mono">
             Trust
             <select

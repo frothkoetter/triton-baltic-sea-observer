@@ -40,6 +40,8 @@ Per [Cloudera AI Applications](https://docs.cloudera.com/machine-learning/cloud/
    | `TRINO_SCHEMA` | `defense` |
    | `DCS_NATO_NATIONALITY` / `DCS_NATO_CLEARANCE_LEVEL` | Optional LiDAR lab badge (else bindings or Ranger API) |
    | `RANGER_GATEWAY_URL`, `RANGER_USER`, `RANGER_PASS` | Ranger `roles/user/{TRINO_USER}` for nation/clearance (`GET /api/dcs/identity`, `#dcs` UI) |
+   | `OPENSEARCH_KNOX_URL`, `OPENSEARCH_KNOX_TOKEN` | CSS via Knox `cdp-proxy-token` — **#socmint** full-text search (`triton_ops_text`; set with [`set_application_environment.py`](../scripts/cml/set_application_environment.py)) |
+   | `OPENSEARCH_INDEX` | default `triton_ops_text` |
    | `LAGEBILD_DATA_ENGINE` | `auto` (Lagebild AIS uses **Trino** when `TRINO_*` set) |
    | `TRITON_FORCE_SAMPLE_DATA` | `false` |
    | `CDSW_APP_POLLING_ENDPOINT` | `/healthz` (so status leaves **Starting**; same idea as [Flask sample](https://docs.cloudera.com/machine-learning/cloud/projects/topics/ml-projects-embedded-web-applications-example-flask-application.html)) |
