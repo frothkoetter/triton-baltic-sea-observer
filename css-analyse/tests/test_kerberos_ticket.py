@@ -6,7 +6,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from kerberos_ticket import _principal_and_password, opensearch_uses_kerberos_host
+from kerberos_ticket import (
+    _principal_and_password,
+    _ticket_matches_principal,
+    opensearch_uses_kerberos_host,
+)
 
 
 class KerberosTicketEnvTest(unittest.TestCase):
@@ -49,6 +53,20 @@ class KerberosTicketEnvTest(unittest.TestCase):
             for k, v in prev.items():
                 if v is not None:
                     os.environ[k] = v
+
+    def test_ticket_matches_workload_principal(self):
+        self.assertTrue(
+            _ticket_matches_principal(
+                "frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE",
+                "frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE",
+            )
+        )
+        self.assertFalse(
+            _ticket_matches_principal(
+                "frothkoetter/7cf5e0e9.mlx.cloudera.site@SE-SANDB.A465-9Q4K.CLOUDERA.SITE",
+                "frothkoetter@SE-SANDB.A465-9Q4K.CLOUDERA.SITE",
+            )
+        )
 
 
 if __name__ == "__main__":
