@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapOpsDocToSocmintRow } from "./ops-text-opensearch.js";
+import {
+  knoxAuthMode,
+  knoxBearerToken,
+  buildKnoxAuthHeaders,
+} from "./ops-text-opensearch.auth.js";
 
 test("mapOpsDocToSocmintRow maps CSS ingest shape to SOCMINT row", () => {
   const row = mapOpsDocToSocmintRow(
@@ -27,4 +32,43 @@ test("mapOpsDocToSocmintRow maps CSS ingest shape to SOCMINT row", () => {
 
 test("mapOpsDocToSocmintRow rejects missing geo", () => {
   assert.equal(mapOpsDocToSocmintRow({ text: "x" }, "id"), null);
+});
+
+test("buildKnoxAuthHeaders bearer strips Bearer prefix", () => {
+  const prev = { ...process.env };
+  process.env.OPENSEARCH_KNOX_URL =
+    "https://gw/triton-css/cdp-proxy-token/opensearch/";
+  process.env.OPENSEARCH_KNOX_TOKEN = "Bearer abc.def";
+  process.env.OPENSEARCH_KNOX_AUTH = "bearer";
+  delete process.env.OPENSEARCH_KNOX_USER;
+  delete process.env.OPENSEARCH_KNOX_PASSWORD;
+  try {
+    assert.equal(knoxAuthMode(), "bearer");
+    assert.equal(knoxBearerToken(), "abc.def");
+    assert.equal(buildKnoxAuthHeaders().Authorization, "Bearer abc.def");
+  } finally {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test("knoxAuthMode prefers basic on cdp-proxy-api", () => {
+  const prev = { ...process.env };
+  process.env.OPENSEARCH_KNOX_URL =
+    "https://gw/triton-css/cdp-proxy-api/opensearch/";
+  process.env.OPENSEARCH_KNOX_USER = "u";
+  process.env.OPENSEARCH_KNOX_PASSWORD = "p";
+  delete process.env.OPENSEARCH_KNOX_TOKEN;
+  process.env.OPENSEARCH_KNOX_AUTH = "auto";
+  try {
+    assert.equal(knoxAuthMode(), "basic");
+    assert.match(buildKnoxAuthHeaders().Authorization, /^Basic /);
+  } finally {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });
