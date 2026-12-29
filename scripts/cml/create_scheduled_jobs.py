@@ -37,6 +37,7 @@ if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
 from cml_v2_common import (
+    env_for_api,
     fetch_project,
     http_json,
     list_runtimes,
@@ -102,9 +103,9 @@ def _job_body(
         if val is not None:
             body[api_key] = val
 
-    # Job API expects a map; project PATCH uses a JSON string (see set_project_environment.py).
+    # API v2 expects environment as a JSON string (same as project/application PATCH).
     if env:
-        body["environment"] = env
+        body["environment"] = env_for_api(env)
 
     args = spec.get("arguments")
     if args:
