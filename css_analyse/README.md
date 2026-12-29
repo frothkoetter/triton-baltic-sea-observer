@@ -1,0 +1,52 @@
+# css_analyse — OpenSearch operational text (SOCMINT + STANAG)
+
+CML jobs to index **Iceberg** message tables into **Cloudera Semantic Search** (`triton_ops_text`, 768-d vectors).
+
+| Script | Purpose |
+|--------|---------|
+| `create_opensearch_index.py` | Create index from `opensearch/triton_ops_text_index.json` |
+| `ops_text_ingest.py` | `marine_messages` + `social_media_messages` → embeddings + bulk |
+| `css_siterep_ingest.py` | Optional S3 PDF sitereps (separate index; needs `cml.data_v1`) |
+
+## Index mapping highlights
+
+- **`vector_embedding`** — `knn_vector`, dimension **768** (same default as NiFi **PutCssVector**)
+- **`security_level`** — integer **1–6** (inferred from text markings)
+- **`released_to`** — release string (`NATO_UNCLASSIFIED_TRAINING`, `REL_TO_…`, …)
+- **`ranger_role`** — keyword list for Knox DLS (map in Ranger to user roles)
+- **`source_type`** — `socmint` | `surveillance`
+
+Doctrine PDFs stay in **`triton_ttyd_nato_rag`**; this index is live/sim message text only.
+
+## Embeddings
+
+| `EMBEDDING_PROVIDER` | Backend |
+|----------------------|---------|
+| `local` (default) | `sentence-transformers` / `paraphrase-multilingual-mpnet-base-v2` (768, cosine-normalized) |
+| `azure` | Azure OpenAI deployment + `dimensions=768` (`AZURE_OPENAI_*`) |
+
+## Environment
+
+| Variable | Description |
+|----------|-------------|
+| `TRINO_HOST`, `TRINO_PORT`, `TRINO_USER`, `TRINO_PASSWORD` | Iceberg `defense` catalog |
+| `TRINO_CATALOG` | default `iceberg` |
+| `OPS_TEXT_LOOKBACK_HOURS` | default `168` |
+| `OPENSEARCH_HOST`, `OPENSEARCH_PORT`, `OPENSEARCH_AUTH=kerberos` | CSS master :9200 |
+| `OPENSEARCH_URL`, `OPENSEARCH_USER`, `OPENSEARCH_PASSWORD` | Knox `cdp-proxy-api` alternative |
+| `OPENSEARCH_INDEX` | default `triton_ops_text` |
+| `EMBED_BATCH_SIZE` | default `32` |
+
+## Commands
+
+```bash
+pip install -r requirements.txt
+python create_opensearch_index.py          # once
+python ops_text_ingest.py --create-index   # first bulk load
+python ops_text_ingest.py --dry-run        # Trino + label + local embed, no CSS write
+python ops_text_ingest.py --recreate-index # destructive reindex
+```
+
+Tests: `python3 tests/test_security_labeling.py`
+
+Manual index create (curl on master): use `settings` + `mappings` from `opensearch/triton_ops_text_index.json` as PUT `/{index}` body.

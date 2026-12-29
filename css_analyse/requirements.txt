@@ -1,0 +1,21 @@
+# CML / css_analyse — OpenSearch ops-text ingest (SOCMINT + STANAG)
+# Local embeddings (default): 768-dim sentence-transformers (PutCssVector default size).
+sentence-transformers>=3.0.0,<4
+torch>=2.2.0,<3
+
+# Trino → Iceberg defense.*
+trino>=0.328.0,<0.330
+
+# OpenSearch (Kerberos / Knox / Basic)
+opensearch-py>=2.4.0,<4
+requests>=2.31.0,<3
+requests-kerberos>=0.14.0,<0.16
+
+# Optional: Azure OpenAI (EMBEDDING_PROVIDER=azure)
+openai>=1.58.0,<2
+
+# Optional: siterep PDF path (css_siterep_ingest.py)
+pymupdf>=1.24.0,<2
+
+# CML S3 only for siterep ingest
+# cml.data_v1 — provided on Cloudera AI runtime, not on PyPI
