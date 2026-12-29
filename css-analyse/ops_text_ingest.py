@@ -25,7 +25,13 @@ import time
 from typing import Any
 
 from embeddings import build_embedding_backend
-from opensearch_client import bulk_index, build_opensearch_client, ensure_index
+from kerberos_ticket import ensure_opensearch_kerberos_ticket
+from opensearch_client import (
+    bulk_index,
+    build_opensearch_client,
+    ensure_index,
+    sync_opensearch_env_aliases,
+)
 from ops_text_incremental import format_trino_timestamp, incremental_since_timestamp
 from security_labeling import label_document
 from doc_ids import DOC_ID_SCHEMA_VERSION
@@ -115,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["OPS_TEXT_SURVEILLANCE_LIMIT"] = "0"
 
     print(f"document_id schema version: {DOC_ID_SCHEMA_VERSION}")
+
+    sync_opensearch_env_aliases()
+    ensure_opensearch_kerberos_ticket()
 
     index = os.environ.get("OPENSEARCH_INDEX", "triton_ops_text")
     os_client = None

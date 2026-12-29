@@ -37,6 +37,16 @@ def _kerberos_ticket_valid() -> bool:
     return proc.returncode == 0
 
 
+def _normalize_opensearch_host(host: str) -> str:
+    h = (host or "").strip().rstrip("/")
+    for prefix in ("https://", "http://"):
+        if h.lower().startswith(prefix):
+            h = h[len(prefix) :]
+    if ":" in h and not h.startswith("["):
+        h = h.rsplit(":", 1)[0]
+    return h
+
+
 def _normalize_bearer(token: str) -> str:
     t = token.strip()
     if t.lower().startswith("bearer "):
@@ -65,7 +75,7 @@ def sync_opensearch_env_aliases() -> None:
 def build_opensearch_client() -> OpenSearch:
     sync_opensearch_env_aliases()
     url = (os.environ.get("OPENSEARCH_URL") or "").strip()
-    host = (os.environ.get("OPENSEARCH_HOST") or "").strip()
+    host = _normalize_opensearch_host(os.environ.get("OPENSEARCH_HOST") or "")
     port = int(os.environ.get("OPENSEARCH_PORT", "9200"))
     user = (os.environ.get("OPENSEARCH_USER") or "").strip()
     password = (os.environ.get("OPENSEARCH_PASSWORD") or "").strip()
