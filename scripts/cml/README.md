@@ -135,6 +135,8 @@ python3 scripts/cml/set_application_environment.py \
   --restart
 ```
 
+**SOCMINT over OpenSearch (Knox):** set `OPENSEARCH_KNOX_URL` + `OPENSEARCH_KNOX_TOKEN` (+ optional `OPENSEARCH_INDEX`) in the same application env file; `#socmint` then queries `triton_ops_text` via `GET /api/socmint/opensearch/search`.
+
 ```bash
 export CML_HOST='https://your-workbench.cloudera.site'
 export CML_API_KEY='...'
