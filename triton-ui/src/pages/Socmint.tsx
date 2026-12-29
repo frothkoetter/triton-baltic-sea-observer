@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchJson } from "../api";
-import { DataTable } from "../components/DataTable";
 import {
   SocmintAnalyticsPanel,
   type SocmintAnalyticsPayload,
 } from "../components/SocmintAnalyticsPanel";
+import { SocmintLatestHits } from "../components/SocmintLatestHits";
 import { SocmintGaugeRow } from "../components/SocmintGaugeRow";
 import { SocmintMap } from "../components/SocmintMap";
 import {
@@ -234,21 +234,6 @@ export function SocmintPage() {
     return { n, corroborated, disinfo, hotTiles, gpsJam };
   }, [filtered, threatTiles, filteredGpsJammer]);
 
-  const tableRows = useMemo(
-    () =>
-      filtered.map((m) => ({
-        ts: m.ts,
-        user: m.user_username,
-        platform: m.platform ?? "—",
-        trust: m.trust_tag ?? "—",
-        intel: m.intel_category ?? "—",
-        quadkey: m.quadkey ?? "—",
-        priority: m.priority ?? "—",
-        tweet: m.tweet.length > 90 ? `${m.tweet.slice(0, 90)}…` : m.tweet,
-      })),
-    [filtered]
-  );
-
   return (
     <div className="socmint-page">
       <header className="panel-header">
@@ -348,7 +333,7 @@ export function SocmintPage() {
           <div>
             <h2 className="panel-title">Live-Lage · Karte</h2>
             <p className="panel-subtitle mono">
-              Feed, OpenSearch und Layer — Karte und Tabelle unten
+              Feed, OpenSearch und Layer — Latest hits und Karte
             </p>
           </div>
         </header>
@@ -413,7 +398,21 @@ export function SocmintPage() {
         </div>
       ) : null}
 
-      <div className="socmint-layout">
+      <SocmintLatestHits
+        messages={filtered}
+        selectedUsername={selected?.user_username}
+        selectedTs={selected?.ts}
+        onSelect={setSelected}
+        busy={osBusy}
+        useOpenSearch={useOpenSearch}
+        searchQuery={osSearchQ}
+      />
+
+      {selected ? (
+        <motionDetail selected={selected} />
+      ) : null}
+
+      <div className="socmint-layout socmint-layout-map-only">
         <div className="socmint-map-panel">
           <SocmintMap
             messages={filtered}
@@ -429,23 +428,6 @@ export function SocmintPage() {
             onSelectMessage={setSelected}
           />
         </div>
-        <aside className="socmint-detail-panel">
-          {selected ? (
-            <motionDetail selected={selected} />
-          ) : (
-            <p className="text-muted">Post auf der Karte oder in der Tabelle wählen.</p>
-          )}
-          <DataTable
-            columns={["ts", "user", "platform", "trust", "intel", "quadkey", "priority", "tweet"]}
-            rows={tableRows}
-            onRowClick={(row) => {
-              const hit = filtered.find(
-                (m) => m.user_username === row.user && m.ts === row.ts
-              );
-              if (hit) setSelected(hit);
-            }}
-          />
-        </aside>
       </div>
       </section>
     </div>
