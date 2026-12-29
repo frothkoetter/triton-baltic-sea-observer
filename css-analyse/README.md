@@ -91,6 +91,24 @@ python ops_text_ingest.py --recreate-index
 
 Expect long embed runtime (~50k × local model). Watch CML disk/RAM.
 
+### Incremental updates (after full backfill)
+
+Reads `max(message_timestamp)` from OpenSearch, subtracts **`OPS_TEXT_INCREMENTAL_OVERLAP_MINUTES`** (default **5**), then fetches only newer rows from Trino and **upserts** by stable `_id` (no `--recreate-index`):
+
+```bash
+python ops_text_ingest.py --incremental
+```
+
+Suitable for a CML scheduled job (e.g. hourly). If nothing is new: `Nothing to index. (incremental: already up to date)`.
+
+**CML scheduled job** (manifest [`scripts/cml/triton-scheduled-jobs.json`](../scripts/cml/triton-scheduled-jobs.json)):
+
+| Cron | Script | Notes |
+|------|--------|--------|
+| `55 * * * *` | `css-analyse/cml_job.py` | Runs `--incremental`; name `triton-ops-text-incremental` |
+
+One-time: `bash css-analyse/cdsw-build.sh`. Project env: `TRINO_*` + `OPENSEARCH_*` (see [`scripts/cml/triton-project.env.example`](../scripts/cml/triton-project.env.example)). Create via [`create_scheduled_jobs.py`](../scripts/cml/create_scheduled_jobs.py) or UI. Run **`--full-backfill --recreate-index`** manually before enabling the job.
+
 Optional after a large reindex on the OpenSearch master: `POST …/triton_ops_text/_forcemerge?max_num_segments=1`
 
 Tests: `python3 tests/test_security_labeling.py`

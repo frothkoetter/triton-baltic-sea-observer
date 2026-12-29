@@ -20,6 +20,17 @@
       "environment": { "TRINO_JOB": "socmint_sketch" }
     },
     {
+      "name": "triton-ops-text-incremental",
+      "script": "css-analyse/cml_job.py",
+      "schedule": "55 * * * *",
+      "cpu": 2,
+      "memory": 4,
+      "timeout": 3600,
+      "environment": {
+        "OPS_TEXT_INCREMENTAL_OVERLAP_MINUTES": "5"
+      }
+    },
+    {
       "name": "triton-trino-lagebild-views",
       "script": "cai-workbench/trino-jobs/cml_job.py",
       "schedule": "0 3 * * 0",

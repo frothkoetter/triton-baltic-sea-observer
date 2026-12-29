@@ -10,6 +10,8 @@ Environment (minimum for warehouse + CSS on CDP):
 Run:
   python ops_text_ingest.py --create-index
   python ops_text_ingest.py --dry-run
+  python ops_text_ingest.py --full-backfill --recreate-index
+  python ops_text_ingest.py --incremental   # after backfill: new rows only (upsert by _id)
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ from typing import Any
 
 from embeddings import build_embedding_backend
 from opensearch_client import bulk_index, build_opensearch_client, ensure_index
+from ops_text_incremental import format_trino_timestamp, incremental_since_timestamp
 from security_labeling import label_document
 from doc_ids import DOC_ID_SCHEMA_VERSION
 from trino_fetch import (
@@ -95,7 +98,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="No time window and no row LIMIT (OPS_TEXT_*=0); may take hours for ~50k+ rows",
     )
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="Index only rows newer than max(message_timestamp) in OpenSearch (upsert, no recreate)",
+    )
     args = parser.parse_args(argv)
+
+    if args.incremental and (args.full_backfill or args.recreate_index):
+        print("ERROR: --incremental cannot be combined with --full-backfill or --recreate-index", file=sys.stderr)
+        return 2
 
     if args.full_backfill:
         os.environ["OPS_TEXT_LOOKBACK_HOURS"] = "0"
@@ -103,6 +115,31 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["OPS_TEXT_SURVEILLANCE_LIMIT"] = "0"
 
     print(f"document_id schema version: {DOC_ID_SCHEMA_VERSION}")
+
+    index = os.environ.get("OPENSEARCH_INDEX", "triton_ops_text")
+    os_client = None
+
+    if args.incremental:
+        os.environ["OPS_TEXT_LOOKBACK_HOURS"] = "0"
+        os.environ["OPS_TEXT_SOCMINT_LIMIT"] = "0"
+        os.environ["OPS_TEXT_SURVEILLANCE_LIMIT"] = "0"
+        if args.dry_run:
+            print("ERROR: --incremental requires OpenSearch watermark; omit --dry-run", file=sys.stderr)
+            return 2
+        os_client = build_opensearch_client()
+        since_dt = incremental_since_timestamp(os_client, index)
+        if since_dt is None:
+            print(
+                "ERROR: --incremental needs a non-empty index with message_timestamp. "
+                "Run --full-backfill --recreate-index first.",
+                file=sys.stderr,
+            )
+            return 1
+        os.environ["OPS_TEXT_INCREMENTAL_SINCE"] = format_trino_timestamp(since_dt)
+        print(
+            f"Incremental: fetching rows with ts > {os.environ['OPS_TEXT_INCREMENTAL_SINCE']} UTC "
+            f"(overlap {os.environ.get('OPS_TEXT_INCREMENTAL_OVERLAP_MINUTES', '5')} min)"
+        )
 
     t0 = time.perf_counter()
     conn = trino_connect()
@@ -128,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.allow_duplicate_ids:
             return 1
     if not docs:
-        print("Nothing to index.")
+        print("Nothing to index." + (" (incremental: already up to date)" if args.incremental else ""))
         return 0
 
     embedder = build_embedding_backend()
@@ -150,10 +187,10 @@ def main(argv: list[str] | None = None) -> int:
         print("Dry-run complete (no OpenSearch write).")
         return 0
 
-    client = build_opensearch_client()
-    index = os.environ.get("OPENSEARCH_INDEX", "triton_ops_text")
+    if os_client is None:
+        os_client = build_opensearch_client()
     if args.create_index or args.recreate_index:
-        index = ensure_index(client, recreate=args.recreate_index)
+        index = ensure_index(os_client, recreate=args.recreate_index)
         print(f"Index ready: {index}")
 
     texts = [d["text"] for d in docs]
@@ -167,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
 
     actions = build_actions(docs, all_vectors, index)
     t_os = time.perf_counter()
-    ok, errors = bulk_index(client, index, actions)
+    ok, errors = bulk_index(os_client, index, actions)
     os_sec = time.perf_counter() - t_os
 
     total = time.perf_counter() - t0

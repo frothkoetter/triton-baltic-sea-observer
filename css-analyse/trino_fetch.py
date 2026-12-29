@@ -60,6 +60,16 @@ def _ts_filter_sql(hours: int | None, ts_expr: str) -> str:
       AND {ts_expr} >= current_timestamp - interval '{hours}' hour"""
 
 
+def _incremental_since_sql(ts_expr: str) -> str:
+    """Rows strictly after OPS_TEXT_INCREMENTAL_SINCE (set by ops_text_ingest --incremental)."""
+    raw = (os.environ.get("OPS_TEXT_INCREMENTAL_SINCE") or "").strip()
+    if not raw:
+        return ""
+    safe = raw.replace("'", "''")
+    return f"""
+      AND {ts_expr} > timestamp '{safe}'"""
+
+
 _SOCMINT_TS = """coalesce(
         try(from_iso8601_timestamp(ts)),
         try(from_iso8601_timestamp(replace(ts, 'Z', '+00:00'))),
@@ -94,7 +104,7 @@ def fetch_surveillance_rows(conn) -> list[dict[str, Any]]:
         ELSE 'OTHER'
       END AS report_class
     FROM {catalog}.defense.marine_messages
-    WHERE 1=1{_ts_filter_sql(hours, "message_timestamp")}
+    WHERE 1=1{_ts_filter_sql(hours, "message_timestamp")}{_incremental_since_sql("message_timestamp")}
     ORDER BY message_timestamp DESC{limit_sql}
     """
     cur = conn.cursor()
@@ -126,7 +136,7 @@ def fetch_socmint_rows(conn) -> list[dict[str, Any]]:
       correlation_hint
     FROM {catalog}.defense.social_media_messages
     WHERE latitude BETWEEN 53.0 AND 66.0
-      AND longitude BETWEEN 9.0 AND 31.0{_ts_filter_sql(hours, _SOCMINT_TS)}
+      AND longitude BETWEEN 9.0 AND 31.0{_ts_filter_sql(hours, _SOCMINT_TS)}{_incremental_since_sql(_SOCMINT_TS)}
     ORDER BY {_SOCMINT_TS} DESC{limit_sql}
     """
     cur = conn.cursor()
@@ -152,6 +162,7 @@ def print_ingest_scope(conn) -> None:
     soc_eligible = int(cur.fetchone()[0])
     cur.execute(f"SELECT count(*) FROM {catalog}.defense.marine_messages")
     surv_total = int(cur.fetchone()[0])
+    since = (os.environ.get("OPS_TEXT_INCREMENTAL_SINCE") or "").strip()
     print(
         "Ingest scope: "
         f"social_media_messages total={soc_total}, "
@@ -160,4 +171,5 @@ def print_ingest_scope(conn) -> None:
         f"marine_messages total={surv_total}, "
         f"surveillance LIMIT={surv_limit or 'none'}; "
         f"lookback_hours={hours if hours is not None else 'all'}"
+        + (f"; incremental_since>{since}" if since else "")
     )
