@@ -1,37 +1,25 @@
 """Normalize warehouse rows to OpenSearch documents (no Trino dependency)."""
 from __future__ import annotations
 
-import hashlib
 from typing import Any, Iterator
 
+from doc_ids import DocIdDeduper, row_fingerprint
 
-def _text_fingerprint(text: str, nbytes: int = 16) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[: nbytes]
-
-
-def _join_id(*parts: str) -> str:
-    return "|".join(p for p in parts if p)
+DOC_ID_SCHEMA_VERSION = 3
 
 
 def iter_ops_documents(
     surveillance: list[dict[str, Any]],
     socmint: list[dict[str, Any]],
 ) -> Iterator[dict[str, Any]]:
+    dedupe = DocIdDeduper()
     for row in surveillance:
         subject = (row.get("message_subject") or "").strip()
         body = (row.get("message_text") or "").strip()
         text = f"{subject}\n{body}".strip() if subject else body
         if not text:
             continue
-        mid = (row.get("message_id") or "").strip()
-        dtg = (row.get("message_dtg") or "").strip()
-        fp = _text_fingerprint(text)
-        if mid and dtg:
-            doc_id = _join_id(mid, dtg, fp)
-        elif mid:
-            doc_id = _join_id(mid, fp)
-        else:
-            doc_id = f"surv-{fp}"
+        doc_id = dedupe.unique(f"surveillance-{row_fingerprint(row)}")
         yield {
             "source_type": "surveillance",
             "document_id": doc_id,
@@ -53,9 +41,8 @@ def iter_ops_documents(
         user = (row.get("user_username") or row.get("user_name") or "unknown").strip()
         ts = (row.get("ts") or "").strip()
         scenario = (row.get("scenario_id") or "").strip()
-        # NiFi MessengerSimulator sets one ts per flowfile batch — reuse scenario|user|ts without text collides.
-        fp = _text_fingerprint(text)
-        doc_id = _join_id(scenario, user, ts, fp) if (scenario or user or ts) else f"socmint-{fp}"
+        # Scenario template → identical tweet text; same ts per NiFi batch — hash full row (metrics, trust, …).
+        doc_id = dedupe.unique(f"socmint-{row_fingerprint(row)}")
         yield {
             "source_type": "socmint",
             "document_id": doc_id,

@@ -71,7 +71,7 @@ python ops_text_ingest.py --recreate-index # destructive reindex
 
 OpenSearch counts **updates** to the same `_id` as *deleted* tombstones until segments merge. If **indexed N** but `_cat/indices` shows `docs.count` ≪ N, rows shared one id.
 
-NiFi **MessengerSimulator** assigns **one `ts` per flowfile batch** and reuses `scenario_id` templates — ids must include a **hash of tweet text** (`scenario|user|ts|<fp>` and `message_id|dtg|<fp>`). Ingest aborts if unique id count &lt; row count (use `--allow-duplicate-ids` only for debugging).
+Each **scenario** uses a **fixed tweet template** (same text every time) and **one `ts` per NiFi batch** — document ids are **`socmint-<sha256(full Trino row)>`** (metrics/trust distinguish posts). Ingest must print **`document_id schema version: 3`**. Identical duplicate rows get `~2` suffixes. Ingest aborts if unique id count &lt; row count.
 
 ```bash
 python ops_text_ingest.py --recreate-index   # drop index + reload
