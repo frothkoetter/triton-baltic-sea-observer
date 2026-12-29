@@ -59,6 +59,9 @@ def _run() -> int:
     os.chdir(root)
     sys.path.insert(0, str(root))
     _sync_trino_env_from_lagebild()
+    from opensearch_client import sync_opensearch_env_aliases
+
+    sync_opensearch_env_aliases()
     import ops_text_ingest
 
     return int(ops_text_ingest.main(["--incremental"]))

@@ -19,12 +19,42 @@ def _load_index_ddl(name: str | None = None) -> dict:
     return index_name, body
 
 
+def sync_opensearch_env_aliases() -> None:
+    """Map triton-ui / Knox env names onto OPENSEARCH_* for ingest jobs."""
+    knox_url = (os.environ.get("OPENSEARCH_KNOX_URL") or "").strip()
+    if knox_url and not (os.environ.get("OPENSEARCH_URL") or "").strip():
+        os.environ["OPENSEARCH_URL"] = knox_url
+    for src, dst in (
+        ("OPENSEARCH_KNOX_USER", "OPENSEARCH_USER"),
+        ("OPENSEARCH_KNOX_PASSWORD", "OPENSEARCH_PASSWORD"),
+        ("OPENSEARCH_KNOX_TOKEN", "OPENSEARCH_BEARER_TOKEN"),
+    ):
+        val = (os.environ.get(src) or "").strip()
+        if val and not (os.environ.get(dst) or "").strip():
+            os.environ[dst] = val
+    knox_auth = (os.environ.get("OPENSEARCH_KNOX_AUTH") or "").strip().lower()
+    if knox_auth == "basic" and (os.environ.get("OPENSEARCH_USER") or "").strip():
+        os.environ["OPENSEARCH_AUTH"] = "basic"
+    index = (os.environ.get("OPENSEARCH_INDEX") or "").strip()
+    if not index:
+        pass  # default applied elsewhere
+
+
+def _normalize_bearer(token: str) -> str:
+    t = token.strip()
+    if t.lower().startswith("bearer "):
+        return t[7:].strip()
+    return t
+
+
 def build_opensearch_client() -> OpenSearch:
+    sync_opensearch_env_aliases()
     url = (os.environ.get("OPENSEARCH_URL") or "").strip()
     host = (os.environ.get("OPENSEARCH_HOST") or "").strip()
     port = int(os.environ.get("OPENSEARCH_PORT", "9200"))
     user = (os.environ.get("OPENSEARCH_USER") or "").strip()
     password = (os.environ.get("OPENSEARCH_PASSWORD") or "").strip()
+    bearer = _normalize_bearer(os.environ.get("OPENSEARCH_BEARER_TOKEN") or "")
     verify = os.environ.get("OPENSEARCH_VERIFY_CERTS", "false").lower() in (
         "1",
         "true",
@@ -39,14 +69,24 @@ def build_opensearch_client() -> OpenSearch:
         # Full URL (Knox proxy): host list is parsed by opensearch-py from hosts param
         if user and password:
             http_auth = (user, password)
+        headers = {"Authorization": f"Bearer {bearer}"} if bearer and not http_auth else None
         return OpenSearch(
             hosts=[url],
             http_auth=http_auth,
+            headers=headers,
             use_ssl=url.lower().startswith("https"),
             verify_certs=verify,
             ca_certs=ca or None,
             ssl_show_warn=False,
             connection_class=connection_class,
+        )
+
+    if not host:
+        raise RuntimeError(
+            "OpenSearch not configured: set OPENSEARCH_URL (Knox cdp-proxy-api/opensearch/) "
+            "or OPENSEARCH_HOST (+ OPENSEARCH_PORT). "
+            "On CML project env see scripts/cml/triton-project.env.example. "
+            "Aliases: OPENSEARCH_KNOX_URL + OPENSEARCH_KNOX_USER/PASSWORD (or KNOX_TOKEN)."
         )
 
     auth_mode = (os.environ.get("OPENSEARCH_AUTH") or "kerberos").lower()
