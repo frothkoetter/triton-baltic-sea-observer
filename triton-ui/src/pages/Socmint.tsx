@@ -36,11 +36,21 @@ type FeedPayload = {
   gpsJammerSource?: string;
 };
 
+type OsSemanticConfig = {
+  semanticAvailable?: boolean;
+  dimension?: number;
+  provider?: string;
+  modelHint?: string;
+};
+
 type OsConfigPayload = {
   configured?: boolean;
   index?: string;
   gatewayHost?: string;
+  semantic?: OsSemanticConfig;
 };
+
+type OsSearchMode = "fulltext" | "semantic";
 
 type OsSearchPayload = {
   ok?: boolean;
@@ -92,6 +102,8 @@ export function SocmintPage() {
   const [osBusy, setOsBusy] = useState(false);
   const [osError, setOsError] = useState("");
   const [osMessages, setOsMessages] = useState<SocmintMessage[]>([]);
+  const [osSearchMode, setOsSearchMode] = useState<OsSearchMode>("fulltext");
+  const [osSemanticReady, setOsSemanticReady] = useState(false);
   const [useOpenSearch, setUseOpenSearch] = useState(false);
   const osSearchGen = useRef(0);
   const osDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -136,6 +148,7 @@ export function SocmintPage() {
       setOsConfigured(on);
       setOsIndex(cfg.index ?? "triton_ops_text");
       setOsGateway(cfg.gatewayHost ?? "");
+      setOsSemanticReady(Boolean(cfg.semantic?.semanticAvailable));
       setUseOpenSearch(on);
       if (!on) return;
       const cnt = await fetchJson<OsCountPayload>("/api/socmint/opensearch/count");
@@ -165,8 +178,12 @@ export function SocmintPage() {
         params.set("size", "100");
         if (trustFilter !== "all") params.set("trust", trustFilter);
         if (platformFilter) params.set("platform", platformFilter);
+        const searchPath =
+          osSearchMode === "semantic" && osSemanticReady
+            ? "/api/socmint/opensearch/semantic/search"
+            : "/api/socmint/opensearch/search";
         const res = await fetchJson<OsSearchPayload>(
-          `/api/socmint/opensearch/search?${params.toString()}`
+          `${searchPath}?${params.toString()}`
         );
         if (gen !== osSearchGen.current) return;
         if (!res.ok) {
@@ -188,7 +205,15 @@ export function SocmintPage() {
         if (gen === osSearchGen.current) setOsBusy(false);
       }
     })();
-  }, [osConfigured, useOpenSearch, osSearchQ, trustFilter, platformFilter]);
+  }, [
+    osConfigured,
+    useOpenSearch,
+    osSearchQ,
+    trustFilter,
+    platformFilter,
+    osSearchMode,
+    osSemanticReady,
+  ]);
 
   const applyOsSearchNow = () => {
     if (osDebounceTimer.current) window.clearTimeout(osDebounceTimer.current);
@@ -242,10 +267,11 @@ export function SocmintPage() {
         openSearchIndexTotal: osTotal,
         indexTotal: osTotal,
         searchQuery: osSearchQ,
+        searchMode: osSearchMode,
       });
     }
     return analytics;
-  }, [useOpenSearch, filtered, osTotal, osSearchQ, analytics]);
+  }, [useOpenSearch, filtered, osTotal, osSearchQ, osSearchMode, analytics]);
 
   return (
     <div className="socmint-page">
@@ -276,14 +302,38 @@ export function SocmintPage() {
                   applyOsSearchNow();
                 }}
               >
-                <label htmlFor="socmint-os-q">Volltext</label>
+                {osSemanticReady ? (
+                  <label className="mono" style={{ marginRight: 8 }}>
+                    Modus
+                    <select
+                      value={osSearchMode}
+                      onChange={(e) => setOsSearchMode(e.target.value as OsSearchMode)}
+                      aria-label="OpenSearch Suchmodus"
+                      style={{ marginLeft: 4 }}
+                    >
+                      <option value="fulltext">Volltext</option>
+                      <option value="semantic">Semantisch (768 lokal)</option>
+                    </select>
+                  </label>
+                ) : null}
+                <label htmlFor="socmint-os-q">
+                  {osSearchMode === "semantic" && osSemanticReady ? "Semantik" : "Volltext"}
+                </label>
                 <input
                   id="socmint-os-q"
                   type="search"
                   value={osQuery}
                   onChange={(e) => setOsQuery(e.target.value)}
-                  placeholder="Bornholm, Desinformation…"
-                  aria-label="SOCMINT Volltextsuche"
+                  placeholder={
+                    osSearchMode === "semantic" && osSemanticReady
+                      ? "Russische Desinformation Hafen…"
+                      : "Bornholm, Desinformation…"
+                  }
+                  aria-label={
+                    osSearchMode === "semantic" && osSemanticReady
+                      ? "SOCMINT semantische Suche"
+                      : "SOCMINT Volltextsuche"
+                  }
                   style={{ marginLeft: 6, minWidth: 160 }}
                 />
                 <button type="submit" className="linkish-btn" disabled={osBusy}>
@@ -356,6 +406,7 @@ export function SocmintPage() {
         busy={osBusy}
         useOpenSearch={useOpenSearch}
         searchQuery={osSearchQ}
+        searchMode={osSearchMode}
       />
 
       {selected ? (
@@ -445,7 +496,11 @@ export function SocmintPage() {
             · Posts {kpis.n} · bestätigt {kpis.corroborated} · IW {kpis.disinfo} · Hot tiles{" "}
             {kpis.hotTiles}
             {layers.gpsJammer ? ` · GPS jammer ${kpis.gpsJam} (${gpsJammerSource})` : ""}
-            {useOpenSearch && osSearchQ ? ` · Volltext „${osSearchQ}"` : ""}
+            {useOpenSearch && osSearchQ
+              ? osSearchMode === "semantic" && osSemanticReady
+                ? ` · Semantik „${osSearchQ}"`
+                : ` · Volltext „${osSearchQ}"`
+              : ""}
             {osBusy ? " · Index…" : ""}
             {osError ? ` · ${osError}` : ""}
           </p>
@@ -456,6 +511,7 @@ export function SocmintPage() {
         data={displayAnalytics}
         openSearchLive={useOpenSearch}
         searchQuery={osSearchQ}
+        searchMode={osSearchMode}
         hitCount={filtered.length}
         indexTotal={osTotal}
       />

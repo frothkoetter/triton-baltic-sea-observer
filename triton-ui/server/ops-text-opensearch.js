@@ -202,6 +202,117 @@ export async function searchSocmintOpenSearch({
   };
 }
 
+/** Shared SOCMINT filters for keyword + k-NN search. */
+export function buildSocmintIndexFilters({ trustTag, platform } = {}) {
+  const filter = [{ term: { source_type: "socmint" } }];
+  if (trustTag && String(trustTag).trim() && String(trustTag) !== "all") {
+    filter.push({ term: { trust_tag: String(trustTag).trim() } });
+  }
+  if (platform && String(platform).trim()) {
+    filter.push({ term: { platform: String(platform).trim() } });
+  }
+  return filter;
+}
+
+/** OpenSearch k-NN body (768-d vector_embedding, cosinesimil index). */
+export function buildSocmintKnnSearchBody({
+  vector,
+  size = 50,
+  from = 0,
+  trustTag,
+  platform,
+} = {}) {
+  if (!Array.isArray(vector) || vector.length < 1) {
+    throw new Error("query vector required for k-NN search");
+  }
+  const sizeN = Math.min(Math.max(Number(size) || 50, 1), 200);
+  const fromN = Math.max(Number(from) || 0, 0);
+  const knnK = Math.min(Math.max(sizeN + fromN, sizeN), 10_000);
+  return {
+    from: fromN,
+    size: sizeN,
+    track_total_hits: true,
+    query: {
+      bool: {
+        filter: buildSocmintIndexFilters({ trustTag, platform }),
+        must: [
+          {
+            knn: {
+              vector_embedding: {
+                vector,
+                k: knnK,
+              },
+            },
+          },
+        ],
+      },
+    },
+  };
+}
+
+function hitsToSocmintMessages(data) {
+  const hits = data?.hits?.hits ?? [];
+  const total =
+    typeof data?.hits?.total === "number"
+      ? data.hits.total
+      : Number(data?.hits?.total?.value ?? hits.length);
+  const messages = [];
+  for (const hit of hits) {
+    const row = mapOpsDocToSocmintRow(hit._source, hit._id);
+    if (row) {
+      row._score = hit._score;
+      messages.push(row);
+    }
+  }
+  return { messages, total, tookMs: data?.took };
+}
+
+/**
+ * Semantic search: embed query locally (768), k-NN on vector_embedding.
+ * Empty query falls back to latest socmint (same as keyword browse).
+ */
+export async function searchSocmintSemanticOpenSearch(
+  { q = "", size = 50, from = 0, trustTag, platform, vector } = {},
+  { embedQuery } = {}
+) {
+  const queryText = String(q ?? "").trim();
+  if (!queryText && !vector) {
+    return searchSocmintOpenSearch({ q: "", size, from, trustTag, platform });
+  }
+
+  let queryVector = vector;
+  let embeddingBackend;
+  if (!queryVector) {
+    if (typeof embedQuery !== "function") {
+      throw new Error("embedQuery required for semantic search");
+    }
+    const embedded = await embedQuery(queryText);
+    queryVector = embedded.vector;
+    embeddingBackend = embedded.backend;
+  }
+
+  const index = indexName();
+  const body = buildSocmintKnnSearchBody({
+    vector: queryVector,
+    size,
+    from,
+    trustTag,
+    platform,
+  });
+  const { data } = await opensearchRequest("POST", `${index}/_search`, body);
+  const { messages, total, tookMs } = hitsToSocmintMessages(data);
+  return {
+    ok: true,
+    source: "opensearch-knox-semantic",
+    index,
+    total,
+    messages,
+    tookMs,
+    query: queryText,
+    embeddingBackend,
+  };
+}
+
 export async function countSocmintOpenSearch() {
   const index = indexName();
   const body = { query: { term: { source_type: "socmint" } } };

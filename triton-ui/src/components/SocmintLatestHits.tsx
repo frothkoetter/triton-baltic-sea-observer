@@ -18,6 +18,7 @@ type Props = {
   busy?: boolean;
   useOpenSearch?: boolean;
   searchQuery?: string;
+  searchMode?: "fulltext" | "semantic";
 };
 
 export function SocmintLatestHits({
@@ -28,6 +29,7 @@ export function SocmintLatestHits({
   busy,
   useOpenSearch,
   searchQuery,
+  searchMode = "fulltext",
 }: Props) {
   const rows = useMemo(
     () =>
@@ -44,7 +46,9 @@ export function SocmintLatestHits({
 
   const subtitle =
     useOpenSearch && searchQuery?.trim()
-      ? `Treffer zu Volltext „${searchQuery.trim()}" (${rows.length}${busy ? " · lädt…" : ""})`
+      ? searchMode === "semantic"
+        ? `Semantische Treffer zu „${searchQuery.trim()}" (${rows.length}${busy ? " · lädt…" : ""})`
+        : `Treffer zu Volltext „${searchQuery.trim()}" (${rows.length}${busy ? " · lädt…" : ""})`
       : useOpenSearch
         ? `OpenSearch · ${rows.length} Posts${busy ? " · lädt…" : ""}`
         : `Feed · ${rows.length} Posts`;
