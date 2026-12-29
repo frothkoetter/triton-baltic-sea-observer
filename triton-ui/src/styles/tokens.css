@@ -1122,6 +1122,14 @@ button.kpi.kpi--link:hover {
   align-items: start;
 }
 
+.socmint-layout-map-only {
+  grid-template-columns: 1fr;
+}
+
+.socmint-latest-hits .data-table {
+  width: 100%;
+}
+
 @media (max-width: 1100px) {
   .socmint-layout {
     grid-template-columns: 1fr;

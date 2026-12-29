@@ -1,5 +1,4 @@
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { DataTable } from "./DataTable";
 import { trustTagColor } from "../lib/socmint";
 
 export type SocmintAnalyticsPayload = {
@@ -48,11 +47,6 @@ function hourlyBars(rows: Record<string, unknown>[] | undefined) {
           : String(raw);
     return { name: label, value: Number(r.value ?? 0) };
   });
-}
-
-function shortTweet(t: unknown, max = 72) {
-  const s = String(t ?? "");
-  return s.length > max ? `${s.slice(0, max)}…` : s;
 }
 
 type Props = { data: SocmintAnalyticsPayload | null };
@@ -171,17 +165,6 @@ export function SocmintAnalyticsPanel({ data }: Props) {
         </div>
       </section>
 
-      <section className="panel" style={{ marginTop: 8 }}>
-        <h2 className="panel-title">Latest hits</h2>
-        <p className="panel-subtitle">Neueste Baltic-Posts</p>
-        <DataTable
-          columns={["ts", "user_username", "platform", "trust_tag", "intel_category", "engagement", "tweet"]}
-          rows={(p?.latestHits?.rows ?? []).map((r) => ({
-            ...r,
-            tweet: shortTweet(r.tweet, 100),
-          }))}
-        />
-      </section>
     </div>
   );
 }
