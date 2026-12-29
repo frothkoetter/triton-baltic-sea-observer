@@ -1,54 +1,30 @@
 /**
- * OpenSearch (Cloudera Semantic Search) via Knox cdp-proxy-token + JWT.
+ * OpenSearch (Cloudera Semantic Search) via Knox.
  *
- * Env (triton-ui Application — set via scripts/cml/set_application_environment.py):
- *   OPENSEARCH_KNOX_URL   — e.g. https://<css-gateway>/<topology>/cdp-proxy-token/opensearch/
- *   OPENSEARCH_KNOX_TOKEN — Knox JWT (Bearer); not sent to browser
- *   OPENSEARCH_INDEX      — default triton_ops_text
+ * Env (triton-ui Application):
+ *   OPENSEARCH_KNOX_URL — cdp-proxy-token or cdp-proxy-api base ending in …/opensearch/
+ *   Bearer: OPENSEARCH_KNOX_TOKEN (cdp-proxy-token; JWT expires — refresh periodically)
+ *   Basic:  OPENSEARCH_KNOX_USER + OPENSEARCH_KNOX_PASSWORD (cdp-proxy-api; PAM workload user)
  */
 import https from "node:https";
 import http from "node:http";
 import { URL } from "node:url";
+import {
+  buildKnoxAuthHeaders,
+  formatKnoxAuthHint,
+  knoxBaseUrl,
+  knoxBearerToken,
+  opensearchKnoxConfigured,
+  opensearchPublicConfig,
+} from "./ops-text-opensearch.auth.js";
+
+export {
+  opensearchKnoxConfigured,
+  opensearchPublicConfig,
+} from "./ops-text-opensearch.auth.js";
 
 const DEFAULT_INDEX = "triton_ops_text";
 const DEFAULT_TIMEOUT_MS = Number(process.env.OPENSEARCH_KNOX_TIMEOUT_MS || 60_000);
-
-function knoxBaseUrl() {
-  const raw = String(
-    process.env.OPENSEARCH_KNOX_URL ?? process.env.KNOX_OPENSEARCH_URL ?? ""
-  ).trim();
-  if (!raw) return null;
-  return raw.endsWith("/") ? raw : `${raw}/`;
-}
-
-function knoxToken() {
-  return String(
-    process.env.OPENSEARCH_KNOX_TOKEN ?? process.env.KNOX_TOKEN ?? ""
-  ).trim();
-}
-
-export function opensearchKnoxConfigured() {
-  return Boolean(knoxBaseUrl() && knoxToken());
-}
-
-export function opensearchPublicConfig() {
-  const base = knoxBaseUrl();
-  if (!base) {
-    return { configured: false, index: process.env.OPENSEARCH_INDEX || DEFAULT_INDEX };
-  }
-  let host = "";
-  try {
-    host = new URL(base).host;
-  } catch {
-    host = "(invalid OPENSEARCH_KNOX_URL)";
-  }
-  return {
-    configured: true,
-    index: String(process.env.OPENSEARCH_INDEX || DEFAULT_INDEX).trim() || DEFAULT_INDEX,
-    gatewayHost: host,
-    auth: "knox-bearer",
-  };
-}
 
 function sslVerifyEnabled() {
   const verify = String(process.env.OPENSEARCH_KNOX_VERIFY_SSL ?? "true").toLowerCase();
@@ -57,9 +33,14 @@ function sslVerifyEnabled() {
 
 function opensearchRequest(method, relPath, body) {
   const base = knoxBaseUrl();
-  const token = knoxToken();
-  if (!base || !token) {
-    return Promise.reject(new Error("OPENSEARCH_KNOX_URL and OPENSEARCH_KNOX_TOKEN required"));
+  if (!base) {
+    return Promise.reject(new Error("OPENSEARCH_KNOX_URL required"));
+  }
+  let authHeaders;
+  try {
+    authHeaders = buildKnoxAuthHeaders();
+  } catch (e) {
+    return Promise.reject(e);
   }
   const path = relPath.replace(/^\//, "");
   const url = new URL(path, base);
@@ -74,9 +55,9 @@ function opensearchRequest(method, relPath, body) {
         path: `${url.pathname}${url.search}`,
         method,
         headers: {
-          Authorization: `Bearer ${token}`,
           Accept: "application/json",
           "User-Agent": "triton-ui-ops-text/1",
+          ...authHeaders,
           ...(payload
             ? {
                 "Content-Type": "application/json",
@@ -101,11 +82,13 @@ function opensearchRequest(method, relPath, body) {
           if (res.statusCode >= 200 && res.statusCode < 300) {
             resolve({ status: res.statusCode, data: parsed });
           } else {
-            const msg =
+            let msg =
               parsed?.error?.reason ||
               parsed?.message ||
               parsed?.status ||
               `OpenSearch HTTP ${res.statusCode}`;
+            const hint = formatKnoxAuthHint(res.statusCode);
+            if (hint) msg = `${msg} — ${hint}`;
             const err = new Error(String(msg));
             err.statusCode = res.statusCode;
             err.body = parsed;
@@ -158,9 +141,6 @@ export function mapOpsDocToSocmintRow(source, id) {
   };
 }
 
-/**
- * Full-text search SOCMINT rows in triton_ops_text (no query embedding).
- */
 export async function searchSocmintOpenSearch({
   q = "",
   size = 50,
@@ -233,3 +213,20 @@ export async function countSocmintOpenSearch() {
     count: Number(data?.count ?? 0),
   };
 }
+
+/** Lightweight connectivity check for ops / health. */
+export async function probeOpenSearchKnox() {
+  if (!opensearchKnoxConfigured()) {
+    return { ok: false, error: "not configured" };
+  }
+  const index = indexName();
+  try {
+    await opensearchRequest("POST", `${index}/_count`, { query: { match_all: {} } });
+    return { ok: true, index, auth: opensearchPublicConfig().auth };
+  } catch (e) {
+    return { ok: false, error: String(e.message || e), statusCode: e.statusCode };
+  }
+}
+
+// re-export for tests
+export { knoxBearerToken, knoxAuthMode, buildKnoxAuthHeaders } from "./ops-text-opensearch.auth.js";

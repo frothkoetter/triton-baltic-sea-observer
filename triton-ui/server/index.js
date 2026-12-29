@@ -7,6 +7,7 @@ import {
   countSocmintOpenSearch,
   opensearchKnoxConfigured,
   opensearchPublicConfig,
+  probeOpenSearchKnox,
   searchSocmintOpenSearch,
 } from "./ops-text-opensearch.js";
 import {
@@ -430,6 +431,11 @@ app.get("/api/socmint/feed", async (_req, res) => {
 
 app.get("/api/socmint/opensearch/config", (_req, res) => {
   res.json(opensearchPublicConfig());
+});
+
+app.get("/api/socmint/opensearch/probe", async (_req, res) => {
+  const result = await probeOpenSearchKnox();
+  res.status(result.ok ? 200 : result.statusCode === 401 ? 401 : 502).json(result);
 });
 
 app.get("/api/socmint/opensearch/search", async (req, res) => {
