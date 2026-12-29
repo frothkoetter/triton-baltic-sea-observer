@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 from opensearchpy import OpenSearch, RequestsHttpConnection, helpers
@@ -17,6 +19,34 @@ def _load_index_ddl(name: str | None = None) -> dict:
         "mappings": raw["mappings"],
     }
     return index_name, body
+
+
+def _is_knox_proxy_url(url: str) -> bool:
+    u = url.lower()
+    return "cdp-proxy-api" in u or "cdp-proxy-token" in u
+
+
+def _kerberos_ticket_valid() -> bool:
+    klist = shutil.which("klist")
+    if not klist:
+        return False
+    try:
+        proc = subprocess.run(
+            [klist, "-s"],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0
+
+
+def _normalize_bearer(token: str) -> str:
+    t = token.strip()
+    if t.lower().startswith("bearer "):
+        return t[7:].strip()
+    return t
 
 
 def sync_opensearch_env_aliases() -> None:
@@ -35,16 +65,16 @@ def sync_opensearch_env_aliases() -> None:
     knox_auth = (os.environ.get("OPENSEARCH_KNOX_AUTH") or "").strip().lower()
     if knox_auth == "basic" and (os.environ.get("OPENSEARCH_USER") or "").strip():
         os.environ["OPENSEARCH_AUTH"] = "basic"
-    index = (os.environ.get("OPENSEARCH_INDEX") or "").strip()
-    if not index:
-        pass  # default applied elsewhere
-
-
-def _normalize_bearer(token: str) -> str:
-    t = token.strip()
-    if t.lower().startswith("bearer "):
-        return t[7:].strip()
-    return t
+    url = (os.environ.get("OPENSEARCH_URL") or "").strip()
+    bearer = _normalize_bearer(os.environ.get("OPENSEARCH_BEARER_TOKEN") or "")
+    user = (os.environ.get("OPENSEARCH_USER") or "").strip()
+    password = (os.environ.get("OPENSEARCH_PASSWORD") or "").strip()
+    # Prefer Knox URL + Bearer on CML workers (no kinit/klist). Drop stale HOST/kerberos overrides.
+    if url and _is_knox_proxy_url(url) and bearer and not (user and password):
+        os.environ.pop("OPENSEARCH_HOST", None)
+        os.environ["OPENSEARCH_AUTH"] = "bearer"
+    elif url and _is_knox_proxy_url(url) and user and password:
+        os.environ.pop("OPENSEARCH_HOST", None)
 
 
 def build_opensearch_client() -> OpenSearch:
@@ -70,6 +100,14 @@ def build_opensearch_client() -> OpenSearch:
         if user and password:
             http_auth = (user, password)
         headers = {"Authorization": f"Bearer {bearer}"} if bearer and not http_auth else None
+        if not http_auth and not headers:
+            raise RuntimeError(
+                "OpenSearch Knox URL is set but no credentials: set OPENSEARCH_KNOX_TOKEN "
+                "(Bearer JWT) or OPENSEARCH_KNOX_USER + OPENSEARCH_KNOX_PASSWORD on the "
+                "CML project env, then restart the session / re-run the scheduled job. "
+                "Kerberos (OPENSEARCH_HOST) needs kinit/klist in the same session — "
+                "prefer Knox for css-analyse incremental jobs."
+            )
         return OpenSearch(
             hosts=[url],
             http_auth=http_auth,
@@ -93,6 +131,13 @@ def build_opensearch_client() -> OpenSearch:
     if auth_mode == "basic" and user and password:
         http_auth = (user, password)
     elif auth_mode == "kerberos":
+        if not _kerberos_ticket_valid():
+            raise RuntimeError(
+                "OpenSearch kerberos auth requires a ticket cache (klist -s). "
+                "On CML scheduled jobs there is usually no kinit — use Knox instead: "
+                "OPENSEARCH_KNOX_URL + OPENSEARCH_KNOX_TOKEN (or USER/PASSWORD) on project env, "
+                "unset OPENSEARCH_HOST / OPENSEARCH_AUTH=kerberos."
+            )
         from requests_kerberos import HTTPKerberosAuth, OPTIONAL
 
         http_auth = HTTPKerberosAuth(mutual_authentication=OPTIONAL)
