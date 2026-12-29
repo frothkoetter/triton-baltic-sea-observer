@@ -82,4 +82,27 @@ python ops_text_ingest.py --recreate-index   # drop index + reload
 
 Tests: `python3 tests/test_security_labeling.py`
 
+**Security levels:** SOCMINT stays **1** unless explicit markings. **Surveillance/STANAG** uses **2–6** from `report_class` (POSREP→2, SITREP/SOCINT→3, FRAGO/WMSG→4) plus ops keywords (submarine, EMCON, ROE, …). Re-run `ops_text_ingest.py` to refresh labels in OpenSearch.
+
+### Count by `security_level`
+
+```bash
+python ops_text_agg.py
+# or raw JSON:
+python ops_text_agg.py --json
+```
+
+OpenSearch DSL (`_search`, `size: 0`):
+
+```json
+{
+  "size": 0,
+  "aggs": {
+    "by_security_level": {
+      "terms": { "field": "security_level", "size": 20, "order": { "_key": "asc" } }
+    }
+  }
+}
+```
+
 Manual index create (curl on master): use `settings` + `mappings` from `opensearch/triton_ops_text_index.json` as PUT `/{index}` body.

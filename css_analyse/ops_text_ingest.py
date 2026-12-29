@@ -41,7 +41,11 @@ def build_actions(
 ) -> list[dict]:
     actions = []
     for doc, vec in zip(docs, vectors):
-        labels = label_document(doc["text"])
+        labels = label_document(
+            doc["text"],
+            source_type=doc.get("source_type"),
+            report_class=doc.get("report_class"),
+        )
         src = {
             **doc,
             "vector_embedding": vec,
@@ -117,7 +121,11 @@ def main(argv: list[str] | None = None) -> int:
         sample = docs[:5]
         vecs = embedder.embed_documents([d["text"] for d in sample])
         for d, v in zip(sample, vecs):
-            lab = label_document(d["text"])
+            lab = label_document(
+                d["text"],
+                source_type=d.get("source_type"),
+                report_class=d.get("report_class"),
+            )
             print(
                 f"  [{d['source_type']}] level={lab.security_level} "
                 f"released_to={lab.released_to} dim={len(v)} id={d['document_id'][:60]}"
