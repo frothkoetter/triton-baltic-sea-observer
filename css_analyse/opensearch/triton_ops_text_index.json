@@ -1,0 +1,94 @@
+{
+  "index": "triton_ops_text",
+  "doc": "Unified SOCMINT + marine surveillance (STANAG-style) text index. 768-d knn_vector (local mpnet or Azure text-embedding-3-large @ dimensions=768). DLS: map security_level/released_to to ranger_role in Ranger policies.",
+  "settings": {
+    "index": {
+      "knn": true,
+      "number_of_shards": 1,
+      "number_of_replicas": 1
+    }
+  },
+  "mappings": {
+    "properties": {
+      "text": {
+        "type": "text"
+      },
+      "vector_embedding": {
+        "type": "knn_vector",
+        "dimension": 768,
+        "space_type": "cosinesimil",
+        "method": {
+          "name": "hnsw",
+          "engine": "lucene",
+          "parameters": {
+            "ef_construction": 128,
+            "m": 16
+          }
+        }
+      },
+      "source_type": {
+        "type": "keyword",
+        "doc_values": true
+      },
+      "document_id": {
+        "type": "keyword"
+      },
+      "security_level": {
+        "type": "integer"
+      },
+      "released_to": {
+        "type": "keyword"
+      },
+      "ranger_role": {
+        "type": "keyword"
+      },
+      "message_timestamp": {
+        "type": "date",
+        "format": "strict_date_optional_time||epoch_millis"
+      },
+      "latitude": {
+        "type": "double"
+      },
+      "longitude": {
+        "type": "double"
+      },
+      "message_from": {
+        "type": "keyword"
+      },
+      "message_to": {
+        "type": "keyword"
+      },
+      "message_subject": {
+        "type": "keyword"
+      },
+      "report_class": {
+        "type": "keyword"
+      },
+      "platform": {
+        "type": "keyword"
+      },
+      "intel_category": {
+        "type": "keyword"
+      },
+      "trust_tag": {
+        "type": "keyword"
+      },
+      "disinformation_flag": {
+        "type": "boolean"
+      },
+      "scenario_id": {
+        "type": "keyword"
+      },
+      "user_username": {
+        "type": "keyword"
+      },
+      "exercise": {
+        "type": "keyword"
+      },
+      "region_tag": {
+        "type": "keyword",
+        "doc_values": true
+      }
+    }
+  }
+}

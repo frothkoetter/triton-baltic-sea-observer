@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Ingest defense.marine_messages + social_media_messages → OpenSearch triton_ops_text.
+
+Environment (minimum for warehouse + CSS on CDP):
+
+  TRINO_HOST, TRINO_USER, TRINO_PASSWORD (optional)
+  OPENSEARCH_HOST + OPENSEARCH_AUTH=kerberos   # or OPENSEARCH_URL + USER/PASSWORD
+  EMBEDDING_PROVIDER=local                     # default; azure needs AZURE_OPENAI_*
+
+Run:
+  python ops_text_ingest.py --create-index
+  python ops_text_ingest.py --dry-run
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import sys
+import time
+from typing import Any
+
+from embeddings import build_embedding_backend
+from opensearch_client import bulk_index, build_opensearch_client, ensure_index
+from security_labeling import label_document
+from trino_fetch import fetch_socmint_rows, fetch_surveillance_rows, iter_ops_documents, trino_connect
+
+
+def _stable_os_id(source_type: str, document_id: str) -> str:
+    raw = f"{source_type}:{document_id}".encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:32]
+
+
+def build_actions(
+    docs: list[dict[str, Any]],
+    vectors: list[list[float]],
+    index: str,
+) -> list[dict]:
+    actions = []
+    for doc, vec in zip(docs, vectors):
+        labels = label_document(doc["text"])
+        src = {
+            **doc,
+            "vector_embedding": vec,
+            "security_level": labels.security_level,
+            "released_to": labels.released_to,
+            "ranger_role": labels.ranger_role,
+        }
+        actions.append({
+            "_index": index,
+            "_id": _stable_os_id(doc["source_type"], doc["document_id"]),
+            "_source": src,
+        })
+    return actions
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="SOCMINT + STANAG text → OpenSearch")
+    parser.add_argument(
+        "--create-index",
+        action="store_true",
+        help="Create index from opensearch/triton_ops_text_index.json",
+    )
+    parser.add_argument("--recreate-index", action="store_true", help="Delete and recreate index")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Fetch + label + embed locally but do not write OpenSearch",
+    )
+    parser.add_argument(
+        "--embed-batch-size",
+        type=int,
+        default=int(os.environ.get("EMBED_BATCH_SIZE", "32")),
+    )
+    args = parser.parse_args(argv)
+
+    t0 = time.perf_counter()
+    conn = trino_connect()
+    surveillance = fetch_surveillance_rows(conn)
+    socmint = fetch_socmint_rows(conn)
+    conn.close()
+
+    docs = list(iter_ops_documents(surveillance, socmint))
+    print(
+        f"Trino: {len(surveillance)} surveillance, {len(socmint)} socmint → "
+        f"{len(docs)} documents to index"
+    )
+    if not docs:
+        print("Nothing to index.")
+        return 0
+
+    embedder = build_embedding_backend()
+    print(f"Embeddings: {embedder.describe()}")
+
+    if args.dry_run:
+        sample = docs[:5]
+        vecs = embedder.embed_documents([d["text"] for d in sample])
+        for d, v in zip(sample, vecs):
+            lab = label_document(d["text"])
+            print(
+                f"  [{d['source_type']}] level={lab.security_level} "
+                f"released_to={lab.released_to} dim={len(v)} id={d['document_id'][:60]}"
+            )
+        print("Dry-run complete (no OpenSearch write).")
+        return 0
+
+    client = build_opensearch_client()
+    index = os.environ.get("OPENSEARCH_INDEX", "triton_ops_text")
+    if args.create_index or args.recreate_index:
+        index = ensure_index(client, recreate=args.recreate_index)
+        print(f"Index ready: {index}")
+
+    texts = [d["text"] for d in docs]
+    all_vectors: list[list[float]] = []
+    bs = max(1, args.embed_batch_size)
+    t_embed = time.perf_counter()
+    for i in range(0, len(texts), bs):
+        batch = texts[i : i + bs]
+        all_vectors.extend(embedder.embed_documents(batch))
+    embed_sec = time.perf_counter() - t_embed
+
+    actions = build_actions(docs, all_vectors, index)
+    t_os = time.perf_counter()
+    ok, errors = bulk_index(client, index, actions)
+    os_sec = time.perf_counter() - t_os
+
+    total = time.perf_counter() - t0
+    print(
+        f"Indexed {ok} docs (errors={len(errors)}) in {total:.1f}s "
+        f"(embed={embed_sec:.1f}s, opensearch={os_sec:.1f}s)"
+    )
+    if errors:
+        print("First bulk error:", errors[0], file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
