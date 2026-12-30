@@ -634,6 +634,14 @@ function sampleVesselOutlierAnalytics() {
   };
 }
 
+const MIN_OUTLIER_SHOWCASE_EVENTS = 25;
+
+function outlierPanelsTooSparse(panels) {
+  const recentN = panels.recent?.rows?.length ?? 0;
+  const total = Number(panels.kpi?.rows?.[0]?.total_events ?? 0);
+  return recentN < MIN_OUTLIER_SHOWCASE_EVENTS || total < MIN_OUTLIER_SHOWCASE_EVENTS;
+}
+
 export async function getVesselOutlierAnalytics() {
   if (forceSample()) {
     return { ok: true, source: "sample", ...sampleVesselOutlierAnalytics() };
@@ -659,6 +667,14 @@ export async function getVesselOutlierAnalytics() {
       source: "sample",
       ...sampleVesselOutlierAnalytics(),
       fallbackReason: results.find((r) => !r.ok)?.error,
+    };
+  }
+  if (outlierPanelsTooSparse(panels)) {
+    return {
+      ok: true,
+      source,
+      ...sampleVesselOutlierAnalytics(),
+      fallbackReason: "sparse_outlier_events",
     };
   }
   return { ok: true, source, panels };

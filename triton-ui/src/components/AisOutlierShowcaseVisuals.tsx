@@ -18,9 +18,31 @@ export function AisOutlierShowcaseVisuals({ kpi, byType, topMmsi, recent, hourly
     [kpi, byType, topMmsi, recent, hourly]
   );
   if (!view) {
+    const total = kpi?.total_events != null ? String(kpi.total_events) : "0";
+    const recentN = recent?.length ?? 0;
     return (
       <section className="panel ais-outlier-empty">
-        <p className="panel-subtitle">Keine Outlier-Ereignisse für die Showcase-Visualisierung.</p>
+        <h2 className="ais-outlier-title">AIS outlier detection — 24h Baltic operations</h2>
+        <p className="panel-subtitle">
+          {recentN === 0
+            ? "Keine Outlier-Detailzeilen im Panel `recent` — die Showcase-Karten brauchen Geo/Reason aus den letzten 24h."
+            : "Outlier-Zeilen konnten nicht gelesen werden (Spalten MMSI / outlier_type / event_timestamp prüfen)."}
+        </p>
+        <p className="mono ais-outlier-empty-meta">
+          KPI total_events={total} · recent rows={recentN}
+          {source ? ` · ${source}` : ""}
+          {fallbackReason ? ` · ${fallbackReason}` : ""}
+        </p>
+        {byType?.length ? (
+          <ul className="ais-outlier-legend ais-outlier-empty-types">
+            {byType.map((row) => (
+              <li key={String(row.name)}>
+                <span>{String(row.name)}</span>
+                <span className="mono">{String(row.value ?? 0)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
     );
   }
