@@ -267,13 +267,17 @@ def bulk_index(
     actions: list[dict],
     *,
     refresh: str | bool = "wait_for",
+    chunk_size: int | None = None,
 ) -> tuple[int, list]:
     if not actions:
         return 0, []
+    if chunk_size is None:
+        chunk_size = int(os.environ.get("OPENSEARCH_BULK_CHUNK_SIZE", "200"))
     ok, errors = helpers.bulk(
         client,
         actions,
         refresh=refresh,
+        chunk_size=max(1, chunk_size),
         max_retries=3,
         raise_on_error=False,
     )

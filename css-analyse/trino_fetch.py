@@ -56,6 +56,23 @@ def _row_limit(env_key: str, default: int) -> int | None:
     return int(raw)
 
 
+def _row_offset(env_key: str) -> int:
+    raw = (os.environ.get(env_key) or "0").strip()
+    return max(0, int(raw))
+
+
+def _limit_offset_sql(limit: int | None, offset: int) -> str:
+    if limit is None and offset <= 0:
+        return ""
+    if limit is None:
+        raise ValueError(
+            f"SQL OFFSET={offset} requires a LIMIT — set e.g. OPS_TEXT_SOCMINT_LIMIT=15000"
+        )
+    if offset > 0:
+        return f"\n    OFFSET {offset} LIMIT {limit}"
+    return f"\n    LIMIT {limit}"
+
+
 def _ts_filter_sql(hours: int | None, ts_expr: str) -> str:
     if hours is None:
         return ""
@@ -83,7 +100,8 @@ _SOCMINT_TS = """coalesce(
 def fetch_surveillance_rows(conn) -> list[dict[str, Any]]:
     hours = _lookback_hours()
     limit = _row_limit("OPS_TEXT_SURVEILLANCE_LIMIT", 5000)
-    limit_sql = f"\n    LIMIT {limit}" if limit else ""
+    offset = _row_offset("OPS_TEXT_SURVEILLANCE_OFFSET")
+    limit_sql = _limit_offset_sql(limit, offset)
     catalog = os.environ.get("TRINO_CATALOG", "iceberg")
     sql = f"""
     SELECT
@@ -119,7 +137,8 @@ def fetch_surveillance_rows(conn) -> list[dict[str, Any]]:
 def fetch_socmint_rows(conn) -> list[dict[str, Any]]:
     hours = _lookback_hours()
     limit = _row_limit("OPS_TEXT_SOCMINT_LIMIT", 5000)
-    limit_sql = f"\n    LIMIT {limit}" if limit else ""
+    offset = _row_offset("OPS_TEXT_SOCMINT_OFFSET")
+    limit_sql = _limit_offset_sql(limit, offset)
     catalog = os.environ.get("TRINO_CATALOG", "iceberg")
     sql = f"""
     SELECT
@@ -154,6 +173,8 @@ def print_ingest_scope(conn) -> None:
     hours = _lookback_hours()
     soc_limit = _row_limit("OPS_TEXT_SOCMINT_LIMIT", 5000)
     surv_limit = _row_limit("OPS_TEXT_SURVEILLANCE_LIMIT", 5000)
+    soc_off = _row_offset("OPS_TEXT_SOCMINT_OFFSET")
+    surv_off = _row_offset("OPS_TEXT_SURVEILLANCE_OFFSET")
     cur = conn.cursor()
     cur.execute(f"SELECT count(*) FROM {catalog}.defense.social_media_messages")
     soc_total = int(cur.fetchone()[0])
@@ -170,9 +191,9 @@ def print_ingest_scope(conn) -> None:
         "Ingest scope: "
         f"social_media_messages total={soc_total}, "
         f"baltic+timefilter eligible={soc_eligible}, "
-        f"fetch LIMIT={soc_limit or 'none'}; "
+        f"fetch LIMIT={soc_limit or 'none'} OFFSET={soc_off}; "
         f"marine_messages total={surv_total}, "
-        f"surveillance LIMIT={surv_limit or 'none'}; "
+        f"surveillance LIMIT={surv_limit or 'none'} OFFSET={surv_off}; "
         f"lookback_hours={hours if hours is not None else 'all'}"
         + (f"; incremental_since>{since}" if since else "")
     )

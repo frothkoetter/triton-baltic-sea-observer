@@ -94,7 +94,50 @@ python ops_text_ingest.py --recreate-index
 # or: python ops_text_ingest.py --full-backfill --recreate-index
 ```
 
-Expect long embed runtime (~50k × local model). Watch CML disk/RAM.
+Expect long embed runtime (~50k × local **mpnet** on CPU — often **3–6+ hours**). **Interactive CML sessions** often die after **~1 hour** with **no OpenSearch writes** if the old all-in-one path ran; use **chunked ingest** (below) or a **Scheduled Job** with a long `timeout`.
+
+#### Chunked ingest (writes every N docs)
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `OPS_TEXT_INGEST_CHUNK_SIZE` | `500` | Embed + bulk per chunk; partial progress stays in the index |
+| `EMBED_BATCH_SIZE` | `32` | Sub-batches inside each chunk |
+| `OPENSEARCH_BULK_CHUNK_SIZE` | `200` | `helpers.bulk` slice size |
+| `OPENSEARCH_BULK_REFRESH` | *(unset)* | `false` = no refresh mid-backfill; `wait_for` every bulk |
+
+```bash
+export OPS_TEXT_LOOKBACK_HOURS=0
+export OPS_TEXT_SOCMINT_LIMIT=0
+export OPS_TEXT_SURVEILLANCE_LIMIT=0
+export OPS_TEXT_INGEST_CHUNK_SIZE=500
+export EMBED_BATCH_SIZE=64
+export OPENSEARCH_BULK_REFRESH=false
+python ops_text_ingest.py --full-backfill
+# omit --recreate-index if resuming after a partial run (upsert by _id)
+```
+
+Watch log lines `chunk 3/102 … cumulative 1500`.
+
+#### Multi-session backfill (~50k rows, 1h session cap)
+
+Page SOCMINT **newest first** (`ORDER BY ts DESC`). Do **not** `--recreate-index` after batch 1.
+
+| Session | Env | Notes |
+|---------|-----|--------|
+| 1 | `SOCMINT_LIMIT=12000` `OFFSET=0` | ~12k newest |
+| 2 | `LIMIT=12000` `OFFSET=12000` | next slice |
+| 3 | `LIMIT=12000` `OFFSET=24000` | … |
+| 4 | `LIMIT=12000` `OFFSET=36000` | … |
+| 5 | `LIMIT=0` `OFFSET=48000` | remainder + all surveillance (small) |
+
+```bash
+export OPS_TEXT_LOOKBACK_HOURS=0 OPS_TEXT_SURVEILLANCE_LIMIT=0
+export OPS_TEXT_SOCMINT_LIMIT=12000 OPS_TEXT_SOCMINT_OFFSET=0
+export OPS_TEXT_INGEST_CHUNK_SIZE=400 OPENSEARCH_BULK_REFRESH=false
+python ops_text_ingest.py --full-backfill
+```
+
+Scheduled job `triton-ops-text-incremental` uses **`--incremental`** only (fast); full backfill belongs in a **one-off job** with `timeout` ≥ `14400` (4h) or the multi-session table above.
 
 ### Incremental updates (after full backfill)
 

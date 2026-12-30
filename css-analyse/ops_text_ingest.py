@@ -95,6 +95,12 @@ def main(argv: list[str] | None = None) -> int:
         default=int(os.environ.get("EMBED_BATCH_SIZE", "32")),
     )
     parser.add_argument(
+        "--ingest-chunk-size",
+        type=int,
+        default=int(os.environ.get("OPS_TEXT_INGEST_CHUNK_SIZE", "500")),
+        help="Embed + bulk this many docs per pass (progress survives session cuts)",
+    )
+    parser.add_argument(
         "--allow-duplicate-ids",
         action="store_true",
         help="Bulk even when document_id collisions detected (not recommended)",
@@ -205,27 +211,72 @@ def main(argv: list[str] | None = None) -> int:
         index = ensure_index(os_client, recreate=args.recreate_index)
         print(f"Index ready: {index}")
 
-    texts = [d["text"] for d in docs]
-    all_vectors: list[list[float]] = []
-    bs = max(1, args.embed_batch_size)
-    t_embed = time.perf_counter()
-    for i in range(0, len(texts), bs):
-        batch = texts[i : i + bs]
-        all_vectors.extend(embedder.embed_documents(batch))
-    embed_sec = time.perf_counter() - t_embed
+    def _bulk_refresh_for_chunk(chunk_idx: int, num_chunks: int) -> str | bool:
+        raw = (os.environ.get("OPENSEARCH_BULK_REFRESH") or "").strip().lower()
+        if raw in ("0", "false", "no", "off"):
+            return False
+        if raw in ("1", "true", "yes", "wait_for"):
+            return "wait_for"
+        # Unset: refresh only after the last chunk (faster backfill).
+        if chunk_idx + 1 >= num_chunks:
+            return "wait_for"
+        return False
 
-    actions = build_actions(docs, all_vectors, index)
-    t_os = time.perf_counter()
-    ok, errors = bulk_index(os_client, index, actions)
-    os_sec = time.perf_counter() - t_os
+    chunk_size = max(1, args.ingest_chunk_size)
+    embed_bs = max(1, args.embed_batch_size)
+    num_chunks = (len(docs) + chunk_size - 1) // chunk_size
+    total_ok = 0
+    all_errors: list = []
+    embed_sec = 0.0
+    os_sec = 0.0
+
+    print(f"Ingest pipeline: {len(docs)} docs in {num_chunks} chunk(s) of {chunk_size}")
+
+    for ci in range(num_chunks):
+        start = ci * chunk_size
+        chunk_docs = docs[start : start + chunk_size]
+        texts = [d["text"] for d in chunk_docs]
+        t_embed = time.perf_counter()
+        vectors: list[list[float]] = []
+        for i in range(0, len(texts), embed_bs):
+            vectors.extend(embedder.embed_documents(texts[i : i + embed_bs]))
+        embed_sec += time.perf_counter() - t_embed
+
+        actions = build_actions(chunk_docs, vectors, index)
+        t_os = time.perf_counter()
+        refresh = _bulk_refresh_for_chunk(ci, num_chunks)
+        ok, errors = bulk_index(os_client, index, actions, refresh=refresh)
+        os_sec += time.perf_counter() - t_os
+        total_ok += ok
+        if errors:
+            all_errors.extend(errors)
+        pct = min(100, int((ci + 1) * 100 / num_chunks))
+        print(
+            f"  chunk {ci + 1}/{num_chunks} ({pct}%): indexed {ok} "
+            f"(cumulative {total_ok}, chunk_errs={len(errors)})"
+        )
+        if errors:
+            print("    first chunk error:", errors[0], file=sys.stderr)
+
+    if total_ok > 0 and (os.environ.get("OPENSEARCH_BULK_REFRESH") or "").strip().lower() in (
+        "0",
+        "false",
+        "no",
+        "off",
+    ):
+        try:
+            os_client.indices.refresh(index=index)
+            print(f"Refreshed index {index}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"WARNING: index refresh failed: {exc}", file=sys.stderr)
 
     total = time.perf_counter() - t0
     print(
-        f"Indexed {ok} docs (errors={len(errors)}) in {total:.1f}s "
+        f"Indexed {total_ok} docs (errors={len(all_errors)}) in {total:.1f}s "
         f"(embed={embed_sec:.1f}s, opensearch={os_sec:.1f}s)"
     )
-    if errors:
-        print("First bulk error:", errors[0], file=sys.stderr)
+    if all_errors:
+        print("First bulk error:", all_errors[0], file=sys.stderr)
         return 1
     return 0
 
