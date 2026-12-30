@@ -32,6 +32,10 @@ export function BlueFleetMessageVisuals({ rows }: Props) {
   }
 
   const spanLabel = timeSpanLabel(stream.tMin, stream.tMax);
+  const flowSpan =
+    stream.tMin && stream.tMax
+      ? `${formatZulu(stream.tMin)}–${formatZulu(stream.tMax)} · n=${messages.length}`
+      : `n=${messages.length}`;
 
   return (
     <div className="fleet-msg-visuals">
@@ -39,7 +43,7 @@ export function BlueFleetMessageVisuals({ rows }: Props) {
         <header className="fleet-msg-head">
           <h2 className="panel-title">Maritime message flow</h2>
           <p className="panel-subtitle">
-            Sender unit class → message subject → destination · {spanLabel} · n={messages.length}
+            Class → subject → destination · {flowSpan}
           </p>
         </header>
         <FleetSankey
@@ -60,11 +64,10 @@ export function BlueFleetMessageVisuals({ rows }: Props) {
       </section>
 
       <section className="panel fleet-msg-panel fleet-msg-stream-panel">
-        <header className="fleet-msg-head">
+        <header className="fleet-msg-head fleet-msg-head--compact">
           <h2 className="panel-title">Chronological message stream</h2>
           <p className="panel-subtitle">
-            Operational sequence · {spanLabel} · {Math.round(stream.spanMinutes)} min ·{" "}
-            {stream.ratePerMin.toFixed(2)} msgs/min
+            {spanLabel} · {Math.round(stream.spanMinutes)} min · {stream.ratePerMin.toFixed(1)} msg/min
           </p>
         </header>
         <FleetMessageStream stream={stream} messages={messages} />
@@ -100,7 +103,7 @@ function FleetSankey({
   links01,
   links12,
 }: ReturnType<typeof buildSankeyFlows>) {
-  const height = 320;
+  const height = 200;
   const width = 100;
   const colW = 14;
   const x0 = 4;
@@ -152,18 +155,14 @@ function FleetSankey({
 
   return (
     <div className="fleet-sankey-wrap">
-      <div className="fleet-sankey-col-headers" aria-hidden>
-        <span>Sender unit class</span>
-        <span>Message subject</span>
-        <span>Destination</span>
-      </div>
-      <svg
-      className="fleet-sankey"
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="xMidYMid meet"
-      role="img"
-      aria-label="Sankey message flow"
-    >
+      <div className="fleet-sankey-svg-wrap">
+        <svg
+          className="fleet-sankey"
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="xMinYMid meet"
+          role="img"
+          aria-label="Sankey message flow"
+        >
       {links01.map((l) => {
         const totalS = classTotals.get(l.source) ?? 1;
         const totalT = subjectTotals.get(l.target) ?? 1;
@@ -219,7 +218,8 @@ function FleetSankey({
           ))}
         </g>
       ))}
-    </svg>
+        </svg>
+      </div>
       <div className="fleet-sankey-legend">
         {columnLegend.map((col) => (
           <div key={col.title} className="fleet-sankey-legend-col">
@@ -339,8 +339,24 @@ function FleetCommMatrix({ matrix }: { matrix: ReturnType<typeof buildCommMatrix
   );
 }
 
-const STREAM_PILL_MIN_PX = 132;
-const STREAM_TRACK_PAD_PX = 48;
+const STREAM_PILL_MIN_PX = 88;
+const STREAM_TRACK_PAD_PX = 32;
+const STREAM_LANE_STEP_PX = 24;
+const STREAM_LABEL_COL_PX = 104;
+
+function streamTimeTicks(
+  tMin: Date | null,
+  tMax: Date | null,
+  segments = 6
+): { frac: number; label: string }[] {
+  if (!tMin || !tMax || segments < 2) return [];
+  const t0 = tMin.getTime();
+  const span = tMax.getTime() - t0;
+  return Array.from({ length: segments }, (_, i) => {
+    const frac = i / (segments - 1);
+    return { frac, label: formatZulu(new Date(t0 + frac * span)) };
+  });
+}
 
 function FleetMessageStream({
   stream,
@@ -358,19 +374,27 @@ function FleetMessageStream({
   }, [stream.items]);
 
   const trackMinWidth = useMemo(() => {
-    const byTime = Math.round(stream.spanMinutes * 28) + STREAM_TRACK_PAD_PX * 2;
-    const byCount = messages.length * STREAM_PILL_MIN_PX + STREAM_TRACK_PAD_PX * 2;
-    return Math.max(960, byTime, byCount);
+    const byTime = Math.round(stream.spanMinutes * 18) + STREAM_TRACK_PAD_PX * 2;
+    const byCount = messages.length * (STREAM_PILL_MIN_PX + 8) + STREAM_TRACK_PAD_PX * 2;
+    return Math.max(640, byTime, byCount);
   }, [stream.spanMinutes, messages.length]);
+
+  const innerWidth = trackMinWidth - STREAM_LABEL_COL_PX - 12;
+  const trackSpan = Math.max(innerWidth - STREAM_TRACK_PAD_PX * 2, STREAM_PILL_MIN_PX);
+  const xForFrac = (frac: number) => STREAM_TRACK_PAD_PX + frac * trackSpan;
+
+  const timeTicks = useMemo(
+    () => streamTimeTicks(stream.tMin, stream.tMax),
+    [stream.tMin, stream.tMax]
+  );
 
   return (
     <div className="fleet-stream-scroll">
-      <div className="fleet-stream" style={{ minWidth: trackMinWidth }}>
+      <div className="fleet-stream-inner" style={{ minWidth: trackMinWidth }}>
         {STREAM_LANES.map((lane) => {
           const laneItems = stream.items.filter((m) => m.lane === lane.id);
           const count = laneCounts.get(lane.id) ?? 0;
-          const trackHeight = Math.max(72, 12 + count * 38);
-          const innerWidth = trackMinWidth - 148;
+          const trackHeight = Math.max(40, 8 + count * STREAM_LANE_STEP_PX);
           return (
             <div key={lane.id} className="fleet-stream-lane">
               <div className="fleet-stream-lane-label">
@@ -381,15 +405,21 @@ function FleetMessageStream({
                 className="fleet-stream-lane-track"
                 style={{ minHeight: trackHeight, width: innerWidth }}
               >
+                {timeTicks.map((tick) => (
+                  <span
+                    key={tick.frac}
+                    className="fleet-stream-grid-line"
+                    style={{ left: xForFrac(tick.frac) }}
+                    aria-hidden
+                  />
+                ))}
                 {laneItems.map((m, idx) => {
-                  const top = 6 + idx * 38;
-                  const leftPx =
-                    STREAM_TRACK_PAD_PX + m.xFrac * Math.max(innerWidth - STREAM_TRACK_PAD_PX * 2, STREAM_PILL_MIN_PX);
+                  const top = 4 + idx * STREAM_LANE_STEP_PX;
                   return (
                     <StreamPill
                       key={`${m.from}-${m.dtgLabel}-${idx}`}
                       m={m}
-                      leftPx={leftPx}
+                      leftPx={xForFrac(m.xFrac)}
                       top={top}
                     />
                   );
@@ -398,9 +428,21 @@ function FleetMessageStream({
             </div>
           );
         })}
-        <p className="fleet-stream-foot mono">
-          {messages.length} transmissions on a scrollable timeline — drag or scroll horizontally
-        </p>
+        <div className="fleet-stream-lane fleet-stream-time-axis">
+          <div className="fleet-stream-lane-label">Timeline (Z)</div>
+          <div className="fleet-stream-axis-track" style={{ width: innerWidth }}>
+            {timeTicks.map((tick) => (
+              <span
+                key={tick.frac}
+                className="fleet-stream-axis-tick"
+                style={{ left: xForFrac(tick.frac) }}
+              >
+                <span className="fleet-stream-axis-mark" aria-hidden />
+                <span className="mono">{tick.label}</span>
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -426,7 +468,8 @@ function StreamPill({
       <span className="fleet-stream-pill-ts mono">{ts}</span>
       <span className="fleet-stream-pill-subj">{SUBJECT_META[m.subject].short}</span>
       <span className="fleet-stream-pill-route">
-        {m.from} → {m.to.length > 24 ? `${m.to.slice(0, 22)}…` : m.to}
+        {m.from.length > 12 ? `${m.from.slice(0, 10)}…` : m.from} →{" "}
+        {m.to.length > 16 ? `${m.to.slice(0, 14)}…` : m.to}
       </span>
     </div>
   );
