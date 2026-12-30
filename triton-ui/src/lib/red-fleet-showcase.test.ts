@@ -39,6 +39,8 @@ describe("buildRedFleetShowcase", () => {
     expect(view.totalCrew).toBe(152);
     expect(view.missionEligible).toBe(1);
     expect(view.deploymentSankey.links01.length).toBeGreaterThan(0);
+    expect(view.deploymentFlow.homeBases.length).toBeGreaterThan(0);
+    expect(view.deploymentFlow.summary.totalUnits).toBe(2);
   });
 
   it("caps scatter distance axis when submarines are far from home", () => {

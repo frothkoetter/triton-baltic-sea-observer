@@ -105,6 +105,33 @@ export type ProjectClassBar = {
 
 export type SankeyLink = { source: string; target: string; value: number };
 
+export type DeploymentFlowNode = {
+  id: string;
+  label: string;
+  count: number;
+  pct: number;
+  color: string;
+  unitNames: string[];
+};
+
+export type DeploymentFlowView = {
+  homeBases: DeploymentFlowNode[];
+  categories: DeploymentFlowNode[];
+  missions: DeploymentFlowNode[];
+  links01: SankeyLink[];
+  links12: SankeyLink[];
+  summary: {
+    totalUnits: number;
+    underwayCount: number;
+    underwayPct: number;
+    missionEligible: number;
+    missionEligiblePct: number;
+    missionStandby: number;
+    missionStandbyPct: number;
+    longDistance: { thresholdKm: number; count: number; names: string[] };
+  };
+};
+
 export type RadarSeries = {
   category: string;
   color: string;
@@ -153,6 +180,7 @@ export type RedFleetShowcaseView = {
     links01: SankeyLink[];
     links12: SankeyLink[];
   };
+  deploymentFlow: DeploymentFlowView;
   radarSeries: RadarSeries[];
   speedPoints: SpeedPoint[];
   speedScatter: SpeedScatterLayout;
@@ -192,6 +220,107 @@ function entriesFromMap(
       count,
       color: colorFn?.(id),
     }));
+}
+
+const LONG_RANGE_KM = 1000;
+
+export function formatRedFleetBaseLabel(homeBase: string): string {
+  const s = homeBase.trim();
+  if (!s || s === "—") return "Unknown base";
+  if (/base/i.test(s)) return s;
+  return `${s} Base`;
+}
+
+function titleCategory(category: string): string {
+  if (!category) return "Other";
+  return category
+    .split(" ")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function flowNodesFor(
+  units: RedFleetUnit[],
+  total: number,
+  keyFn: (u: RedFleetUnit) => string,
+  labelFn: (id: string) => string,
+  colorFn: (id: string) => string
+): DeploymentFlowNode[] {
+  const groups = new Map<string, RedFleetUnit[]>();
+  for (const u of units) {
+    const id = keyFn(u);
+    const list = groups.get(id) ?? [];
+    list.push(u);
+    groups.set(id, list);
+  }
+  return [...groups.entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([id, list]) => ({
+      id,
+      label: labelFn(id),
+      count: list.length,
+      pct: total ? Math.round((list.length / total) * 1000) / 10 : 0,
+      color: colorFn(id),
+      unitNames: list.map((u) => u.name).sort((a, b) => a.localeCompare(b)),
+    }));
+}
+
+export function buildDeploymentFlowView(
+  units: RedFleetUnit[],
+  opts: {
+    totalUnits: number;
+    transitPct: number;
+    missionEligible: number;
+    missionStandby: number;
+    links01: SankeyLink[];
+    links12: SankeyLink[];
+  }
+): DeploymentFlowView {
+  const { totalUnits, transitPct, missionEligible, missionStandby, links01, links12 } = opts;
+  const underwayCount = Math.round((transitPct / 100) * totalUnits);
+  const longDistanceUnits = units
+    .filter((u) => u.distHomeKm > LONG_RANGE_KM)
+    .sort((a, b) => b.distHomeKm - a.distHomeKm);
+
+  return {
+    homeBases: flowNodesFor(
+      units,
+      totalUnits,
+      (u) => u.homeBase,
+      formatRedFleetBaseLabel,
+      (id) => RUS_BASE_COLORS[id] ?? "#5C6BC0"
+    ),
+    categories: flowNodesFor(
+      units,
+      totalUnits,
+      (u) => u.category,
+      titleCategory,
+      (id) => RUS_CATEGORY_COLORS[id] ?? RUS_CATEGORY_COLORS.other
+    ),
+    missions: flowNodesFor(
+      units,
+      totalUnits,
+      (u) => (MISSION_ELIGIBLE.test(u.missionState) ? "Eligible Mission" : "Home Standby"),
+      (id) => id,
+      (id) => (id === "Eligible Mission" ? "#26C6DA" : "#FF9800")
+    ),
+    links01,
+    links12,
+    summary: {
+      totalUnits,
+      underwayCount,
+      underwayPct: transitPct,
+      missionEligible,
+      missionEligiblePct: totalUnits ? Math.round((missionEligible / totalUnits) * 1000) / 10 : 0,
+      missionStandby,
+      missionStandbyPct: totalUnits ? Math.round((missionStandby / totalUnits) * 1000) / 10 : 0,
+      longDistance: {
+        thresholdKm: LONG_RANGE_KM,
+        count: longDistanceUnits.length,
+        names: longDistanceUnits.map((u) => u.name),
+      },
+    },
+  };
 }
 
 function buildSankeyLinks(
@@ -313,15 +442,25 @@ export function buildRedFleetShowcase(
     id === "Eligible Mission" ? "#26C6DA" : "#FF9800"
   );
 
+  const links01 = buildSankeyLinks(units, (u) => u.homeBase, (u) => u.category);
+  const links12 = buildSankeyLinks(units, (u) => u.category, (u) =>
+    MISSION_ELIGIBLE.test(u.missionState) ? "Eligible Mission" : "Home Standby"
+  );
   const deploymentSankey = {
     bases: baseMix,
     categories: categoryMix,
     missions,
-    links01: buildSankeyLinks(units, (u) => u.homeBase, (u) => u.category),
-    links12: buildSankeyLinks(units, (u) => u.category, (u) =>
-      MISSION_ELIGIBLE.test(u.missionState) ? "Eligible Mission" : "Home Standby"
-    ),
+    links01,
+    links12,
   };
+  const deploymentFlow = buildDeploymentFlowView(units, {
+    totalUnits,
+    transitPct,
+    missionEligible,
+    missionStandby,
+    links01,
+    links12,
+  });
 
   const categories = [...new Set(units.map((u) => u.category))];
   const maxSog = Math.max(...units.map((u) => u.maxSog24h), 1);
@@ -394,6 +533,7 @@ export function buildRedFleetShowcase(
     baseMix,
     categoryMix,
     deploymentSankey,
+    deploymentFlow,
     radarSeries,
     speedPoints,
     speedScatter,

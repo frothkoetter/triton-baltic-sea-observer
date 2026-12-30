@@ -26,6 +26,7 @@ import {
   RUS_BASE_COLORS,
   RUS_CATEGORY_COLORS,
 } from "../lib/red-fleet-showcase";
+import { RedFleetDeploymentFlow } from "./RedFleetDeploymentFlow";
 
 const TOOLTIP = {
   contentStyle: { background: "#1C2630", border: "1px solid #2A3540", color: "#E6EDF3" },
@@ -67,10 +68,8 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
 
       <MotionOverviewGrid view={view} />
 
-      <section className="panel red-fleet-showcase-panel red-fleet-showcase-wide">
-        <h3 className="red-fleet-panel-title">Red Fleet deployment flow</h3>
-        <p className="red-fleet-panel-sub">Home base → vessel category → default mission state</p>
-        <RedFleetDeploymentFlow view={view} />
+      <section className="panel red-fleet-showcase-panel red-fleet-showcase-wide red-fleet-deploy-panel">
+        <RedFleetDeploymentFlow flow={view.deploymentFlow} />
       </section>
 
       <section className="panel red-fleet-showcase-panel red-fleet-showcase-wide">
@@ -359,59 +358,6 @@ function SogBucketList({ buckets }: { buckets: RedFleetShowcaseView["sogBuckets"
         </li>
       ))}
     </ul>
-  );
-}
-
-function RedFleetDeploymentFlow({ view }: { view: RedFleetShowcaseView }) {
-  const { deploymentSankey: sk } = view;
-  const cols = [
-    { title: "Home base", entries: sk.bases, colorFn: (id: string) => RUS_BASE_COLORS[id] ?? "#5C6BC0" },
-    {
-      title: "Vessel category",
-      entries: sk.categories,
-      colorFn: (id: string) => RUS_CATEGORY_COLORS[id] ?? RUS_CATEGORY_COLORS.other,
-    },
-    { title: "Mission state", entries: sk.missions, colorFn: (id: string) => (id === "Eligible Mission" ? "#26C6DA" : "#FF9800") },
-  ];
-  return (
-    <div className="red-fleet-flow-layout">
-      <div className="red-fleet-flow-cols">
-        {cols.map((col) => (
-          <div key={col.title} className="red-fleet-flow-col">
-            <span className="red-fleet-flow-col-title">{col.title}</span>
-            <ul>
-              {col.entries.map((e) => (
-                <li key={e.id}>
-                  <span className="red-fleet-swatch" style={{ background: col.colorFn(e.id) }} />
-                  <span className="red-fleet-flow-label">{e.label}</span>
-                  <span className="mono">{e.count}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <aside className="red-fleet-flow-aside mono">
-        <p>
-          <strong>{view.totalUnits}</strong> total units
-        </p>
-        <p>
-          {view.missionEligible} mission eligible · {view.missionStandby} home standby
-        </p>
-        <p>{view.transitPct}% transit (24h)</p>
-        <p className="red-fleet-flow-links-title">Sample flows</p>
-        <ul>
-          {[...sk.links01, ...sk.links12]
-            .sort((a, b) => b.value - a.value)
-            .slice(0, 8)
-            .map((l) => (
-              <li key={`${l.source}-${l.target}`}>
-                {l.source} → {l.target}: {l.value}
-              </li>
-            ))}
-        </ul>
-      </aside>
-    </div>
   );
 }
 
