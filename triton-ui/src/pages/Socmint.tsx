@@ -25,6 +25,7 @@ import {
   type ThreatHotTile,
 } from "../lib/socmint";
 import { socmintAnalyticsFromMessages } from "../lib/socmintAnalyticsFromMessages";
+import { socmintSearchExamplesForMode } from "../lib/socmint-search-examples";
 
 type FeedPayload = {
   ok?: boolean;
@@ -220,6 +221,18 @@ export function SocmintPage() {
     setOsSearchQ(osQuery.trim());
   };
 
+  const applyOsSearchChip = (query: string) => {
+    const trimmed = query.trim();
+    setOsQuery(trimmed);
+    if (osDebounceTimer.current) window.clearTimeout(osDebounceTimer.current);
+    setOsSearchQ(trimmed);
+  };
+
+  const osSearchExamples = useMemo(
+    () => socmintSearchExamplesForMode(osSearchMode, osSemanticReady),
+    [osSearchMode, osSemanticReady]
+  );
+
   const platforms = useMemo(() => {
     const base = useOpenSearch ? osMessages : messages;
     return [...new Set(base.map((m) => m.platform ?? "x").filter(Boolean))].sort();
@@ -295,51 +308,74 @@ export function SocmintPage() {
               </label>
             ) : null}
             {useOpenSearch ? (
-              <form
-                className="mono socmint-os-search"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  applyOsSearchNow();
-                }}
-              >
-                {osSemanticReady ? (
-                  <label className="mono" style={{ marginRight: 8 }}>
-                    Modus
-                    <select
-                      value={osSearchMode}
-                      onChange={(e) => setOsSearchMode(e.target.value as OsSearchMode)}
-                      aria-label="OpenSearch Suchmodus"
-                      style={{ marginLeft: 4 }}
-                    >
-                      <option value="fulltext">Volltext</option>
-                      <option value="semantic">Semantisch (768 lokal)</option>
-                    </select>
+              <div className="socmint-os-search-block">
+                <form
+                  className="mono socmint-os-search"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    applyOsSearchNow();
+                  }}
+                >
+                  {osSemanticReady ? (
+                    <label className="mono" style={{ marginRight: 8 }}>
+                      Modus
+                      <select
+                        value={osSearchMode}
+                        onChange={(e) => setOsSearchMode(e.target.value as OsSearchMode)}
+                        aria-label="OpenSearch Suchmodus"
+                        style={{ marginLeft: 4 }}
+                      >
+                        <option value="fulltext">Volltext</option>
+                        <option value="semantic">Semantisch (768 lokal)</option>
+                      </select>
+                    </label>
+                  ) : null}
+                  <label htmlFor="socmint-os-q">
+                    {osSearchMode === "semantic" && osSemanticReady ? "Semantik" : "Volltext"}
                   </label>
-                ) : null}
-                <label htmlFor="socmint-os-q">
-                  {osSearchMode === "semantic" && osSemanticReady ? "Semantik" : "Volltext"}
-                </label>
-                <input
-                  id="socmint-os-q"
-                  type="search"
-                  value={osQuery}
-                  onChange={(e) => setOsQuery(e.target.value)}
-                  placeholder={
-                    osSearchMode === "semantic" && osSemanticReady
-                      ? "Russische Desinformation Hafen…"
-                      : "Bornholm, Desinformation…"
-                  }
-                  aria-label={
-                    osSearchMode === "semantic" && osSemanticReady
-                      ? "SOCMINT semantische Suche"
-                      : "SOCMINT Volltextsuche"
-                  }
-                  style={{ marginLeft: 6, minWidth: 160 }}
-                />
-                <button type="submit" className="linkish-btn" disabled={osBusy}>
-                  Suchen
-                </button>
-              </form>
+                  <input
+                    id="socmint-os-q"
+                    type="search"
+                    value={osQuery}
+                    onChange={(e) => setOsQuery(e.target.value)}
+                    placeholder={
+                      osSearchMode === "semantic" && osSemanticReady
+                        ? "Russische Desinformation Hafen…"
+                        : "Bornholm, Desinformation…"
+                    }
+                    aria-label={
+                      osSearchMode === "semantic" && osSemanticReady
+                        ? "SOCMINT semantische Suche"
+                        : "SOCMINT Volltextsuche"
+                    }
+                    style={{ marginLeft: 6, minWidth: 160 }}
+                  />
+                  <button type="submit" className="linkish-btn" disabled={osBusy}>
+                    Suchen
+                  </button>
+                </form>
+                <div
+                  className="socmint-search-examples"
+                  role="group"
+                  aria-label="Beispiel-Suchen"
+                >
+                  <span className="socmint-search-examples-label mono">Beispiele</span>
+                  {osSearchExamples.map((ex) => (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      className={`socmint-search-chip${
+                        osSearchQ === ex.query.trim() ? " socmint-search-chip--active" : ""
+                      }`}
+                      disabled={osBusy}
+                      title={ex.query}
+                      onClick={() => applyOsSearchChip(ex.query)}
+                    >
+                      {ex.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ) : null}
             <label className="mono">
               Trust
