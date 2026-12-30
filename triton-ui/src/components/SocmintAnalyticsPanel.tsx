@@ -1,4 +1,18 @@
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { pulseSeriesFromRows } from "../lib/socmintPulseSeries";
 import { trustTagColor } from "../lib/socmint";
 
 export type SocmintAnalyticsPayload = {
@@ -35,18 +49,15 @@ function chartRows(rows: Record<string, unknown>[] | undefined) {
   }));
 }
 
-function hourlyBars(rows: Record<string, unknown>[] | undefined) {
-  if (!rows?.length) return [];
-  return rows.map((r) => {
-    const raw = r.hour_bucket ?? r.Hour_Bucket;
-    const label =
-      raw == null
-        ? "—"
-        : typeof raw === "string"
-          ? raw.replace("T", " ").slice(0, 16)
-          : String(raw);
-    return { name: label, value: Number(r.value ?? 0) };
-  });
+function pulseChartData(
+  rows: Record<string, unknown>[] | undefined,
+  windowHours?: number
+) {
+  return pulseSeriesFromRows(rows, windowHours).map((p) => ({
+    name: p.label,
+    value: p.value,
+    t: p.t,
+  }));
 }
 
 type Props = {
@@ -99,17 +110,36 @@ export function SocmintAnalyticsPanel({
 
       <div className="analyses-grid analyses-ais-grid">
         <section className="panel socmint-panel-hourly">
-          <h2 className="panel-title">Pulse (Stunden)</h2>
-          <p className="panel-subtitle">Post-Volumen im Zeitfenster</p>
+          <h2 className="panel-title">Pulse</h2>
+          <p className="panel-subtitle">Post-Volumen im Zeitfenster (feine Zeitreihe)</p>
           <div style={{ height: 260 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={hourlyBars(p?.hourlyVolume?.rows)}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2A3540" />
-                <XAxis dataKey="name" tick={{ fill: "#8B9CAB", fontSize: 10 }} interval="preserveStartEnd" />
-                <YAxis tick={{ fill: "#8B9CAB", fontSize: 11 }} />
+              <AreaChart data={pulseChartData(p?.hourlyVolume?.rows, data?.windowHours)}>
+                <defs>
+                  <linearGradient id="socmintPulseFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#4DA3FF" stopOpacity={0.45} />
+                    <stop offset="100%" stopColor="#4DA3FF" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#2A3540" vertical={false} />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fill: "#8B9CAB", fontSize: 10 }}
+                  interval="preserveStartEnd"
+                  minTickGap={28}
+                />
+                <YAxis allowDecimals={false} tick={{ fill: "#8B9CAB", fontSize: 11 }} width={36} />
                 <Tooltip {...TOOLTIP} />
-                <Bar dataKey="value" fill="#4DA3FF" radius={[4, 4, 0, 0]} />
-              </BarChart>
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  stroke="#4DA3FF"
+                  strokeWidth={2}
+                  fill="url(#socmintPulseFill)"
+                  dot={false}
+                  activeDot={{ r: 4, fill: "#4DA3FF" }}
+                />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </section>

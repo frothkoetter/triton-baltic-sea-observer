@@ -96,7 +96,9 @@ export function buildSocmintAnalyticsQueries() {
       ${base}
       GROUP BY 1 ORDER BY value DESC LIMIT 12`,
     hourlyVolume: `
-      SELECT date_trunc('hour', ${TS}) AS hour_bucket, count(*) AS value
+      SELECT
+        date_add('minute', -(minute(${TS}) % 15), date_trunc('minute', ${TS})) AS time_bucket,
+        count(*) AS value
       ${base}
       GROUP BY 1 ORDER BY 1`,
     narrativeClusters: `
@@ -154,15 +156,19 @@ function sampleSocmintAnalytics() {
     (a, b) => (b.metrics_retweets ?? 0) - (a.metrics_retweets ?? 0)
   );
   const latest = [...rows].sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
-  const hourMap = new Map();
+  const bucketMap = new Map();
   for (const r of rows) {
-    const h = String(r.ts ?? "").slice(0, 13) + ":00:00Z";
-    hourMap.set(h, (hourMap.get(h) ?? 0) + 1);
+    const ms = Date.parse(String(r.ts ?? "").replace(" ", "T"));
+    if (!Number.isFinite(ms)) continue;
+    const d = new Date(ms);
+    const m = d.getUTCMinutes();
+    d.setUTCMinutes(m - (m % 15), 0, 0);
+    const key = d.toISOString();
+    bucketMap.set(key, (bucketMap.get(key) ?? 0) + 1);
   }
-  const hourlyVolume = [...hourMap.entries()].map(([hour_bucket, value]) => ({
-    hour_bucket,
-    value,
-  }));
+  const hourlyVolume = [...bucketMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([time_bucket, value]) => ({ time_bucket, hour_bucket: time_bucket, value }));
   return {
     panels: {
       kpi: {
@@ -212,7 +218,7 @@ function sampleSocmintAnalytics() {
       trustMix: { columns: ["name", "value"], rows: aggregateName(rows, "trust_tag") },
       platformMix: { columns: ["name", "value"], rows: aggregateName(rows, "platform") },
       intelMix: { columns: ["name", "value"], rows: aggregateName(rows, "intel_category") },
-      hourlyVolume: { columns: ["hour_bucket", "value"], rows: hourlyVolume },
+      hourlyVolume: { columns: ["time_bucket", "hour_bucket", "value"], rows: hourlyVolume },
       narrativeClusters: {
         columns: ["name", "value"],
         rows: aggregateName(rows, "scenario_id"),

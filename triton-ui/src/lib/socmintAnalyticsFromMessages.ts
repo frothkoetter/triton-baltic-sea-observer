@@ -1,5 +1,6 @@
 import type { SocmintAnalyticsPayload } from "../components/SocmintAnalyticsPanel";
 import type { SocmintMessage } from "./socmint";
+import { pulseSeriesFromMessages } from "./socmintPulseSeries";
 
 function countByField(messages: SocmintMessage[], field: keyof SocmintMessage) {
   const map = new Map<string, number>();
@@ -12,16 +13,12 @@ function countByField(messages: SocmintMessage[], field: keyof SocmintMessage) {
     .sort((a, b) => b.value - a.value);
 }
 
-function hourlyVolume(messages: SocmintMessage[]) {
-  const map = new Map<string, number>();
-  for (const m of messages) {
-    const h = String(m.ts ?? "").slice(0, 13) + ":00:00";
-    if (h.length < 10) continue;
-    map.set(h, (map.get(h) ?? 0) + 1);
-  }
-  return [...map.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([hour_bucket, value]) => ({ hour_bucket, value }));
+function timeSeriesVolumeRows(messages: SocmintMessage[]) {
+  return pulseSeriesFromMessages(messages).map(({ t, value }) => ({
+    time_bucket: new Date(t).toISOString(),
+    hour_bucket: new Date(t).toISOString(),
+    value,
+  }));
 }
 
 /** Derive Trino-style analytics panels from Knox/OpenSearch hit list (updates with Volltext). */
@@ -73,7 +70,7 @@ export function socmintAnalyticsFromMessages(
       narrativeClusters: {
         rows: countByField(messages, "scenario_id").slice(0, 12),
       },
-      hourlyVolume: { rows: hourlyVolume(messages) },
+      hourlyVolume: { rows: timeSeriesVolumeRows(messages) },
       disinformation: { rows: disinfoRows },
     },
   };
