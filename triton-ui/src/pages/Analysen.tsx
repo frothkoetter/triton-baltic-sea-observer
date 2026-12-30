@@ -41,6 +41,7 @@ import {
   BlueFleetMessageVisuals,
 } from "../components/BlueFleetMessageVisuals";
 import { RedFleetShowcaseVisuals } from "../components/RedFleetShowcaseVisuals";
+import { SanctionedShowcaseVisuals } from "../components/SanctionedShowcaseVisuals";
 import type { FleetMessageRow } from "../lib/fleet-message-analytics";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, RED_FLEET_STAMMDATEN } from "../lib/fleet-labels";
 import { setAppHash } from "../lib/app-nav-hash";
@@ -542,6 +543,16 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
     .join(" · ");
   const sp = sanctionedAnalytics?.panels;
   const sanctionKpi = sp?.kpi?.rows?.[0];
+  const sanctionShowcaseInput = useMemo(
+    () => ({
+      kpi: sanctionKpi,
+      registry: sp?.registry?.rows,
+      destinationHistory: sp?.destinationHistory?.rows,
+      topRoutes: sp?.topRoutes?.rows,
+      byFlag: sp?.byFlag?.rows,
+    }),
+    [sanctionKpi, sp?.registry?.rows, sp?.destinationHistory?.rows, sp?.topRoutes?.rows, sp?.byFlag?.rows]
+  );
   const registryRows = sp?.registry?.rows ?? [];
   const registryCols = [
     "name",
@@ -977,54 +988,13 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
       )}
 
       {tab === "sanctions" && (
-        <div className="analyses-ais">
-          <p className="kpi-source-line mono" style={{ marginTop: 0 }}>
-            EU / OFAC list ⋈ letzte AIS-Position pro MMSI, plus AIS-Zielhafen-Historie. Quelle:{" "}
-            {sanctionedAnalytics?.source ?? "…"}
-            {sanctionedAnalytics?.fallbackReason
-              ? ` — fallback (${sanctionedAnalytics.fallbackReason})`
-              : ""}
-          </p>
-          <div className="kpi-row">
-            <div className="kpi">
-              <div className="kpi-value">{Number(sanctionKpi?.total_listed ?? 0)}</div>
-              <div className="kpi-label">Gelistet</div>
-            </div>
-            <div className="kpi">
-              <div className="kpi-value">{Number(sanctionKpi?.with_mmsi ?? 0)}</div>
-              <div className="kpi-label">Mit MMSI</div>
-            </div>
-            <div className="kpi">
-              <div className="kpi-value">{Number(sanctionKpi?.with_ais ?? 0)}</div>
-              <div className="kpi-label">Mit AIS</div>
-            </div>
-            <div className="kpi">
-              <div className="kpi-value">{Number(sanctionKpi?.with_destination ?? 0)}</div>
-              <div className="kpi-label">Mit Zielhafen</div>
-            </div>
-          </div>
-          <div className="analyses-grid analyses-ais-grid">
-            <section className="panel">
-              <h2 className="panel-title">Zielhäfen (Historie)</h2>
-              <p className="panel-subtitle">AIS-Destination-Meldungen aller sanktionierten MMSI</p>
-              <ChartBars data={chartRows(sp?.destinationHistory?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Top-Routen</h2>
-              <p className="panel-subtitle">Folge von Zielhäfen je MMSI (prev → next)</p>
-              <ChartBars data={chartRows(sp?.topRoutes?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Sanktionsgrund (kurz)</h2>
-              <p className="panel-subtitle">Volltext im Tooltip der Tabelle unten</p>
-              <ChartPie data={chartRows(sp?.byReason?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Nach Flagge</h2>
-              <ChartPie data={chartRows(sp?.byFlag?.rows)} />
-            </section>
-          </div>
-          <section className="panel" style={{ marginTop: 8 }}>
+        <div className="analyses-sanctions">
+          <SanctionedShowcaseVisuals
+            {...sanctionShowcaseInput}
+            source={sanctionedAnalytics?.source}
+            fallbackReason={sanctionedAnalytics?.fallbackReason}
+          />
+          <section className="panel sanctions-registry-table" style={{ marginTop: 8 }}>
             <h2 className="panel-title">Sanktionierte Schiffe</h2>
             <p className="panel-subtitle">
               Spalte Reason gekürzt — Mausover zeigt den vollständigen Sanktionstext

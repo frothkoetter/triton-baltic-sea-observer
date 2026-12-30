@@ -15,6 +15,7 @@ import {
   buildRestrictedAnalyticsQueries,
 } from "./queries.js";
 import { shortenSanctionReason } from "./sanction-text.js";
+import { PORT_WEIGHTS, ROUTE_LEGS } from "./sanctioned-analytics-demo-samples.js";
 import { getEffectiveDataMode, shouldUseSampleData } from "./data-mode.js";
 import { normalizeDasSegment } from "./das-segment.js";
 import { normalizeAisFilterObject } from "./ais-filters.js";
@@ -831,11 +832,16 @@ function sampleSanctionedAnalytics() {
   const withMmsi = registry.filter((r) => r.mmsi != null).length;
   const withAis = registry.filter((r) => r.latest_ais_time).length;
   const withDest = registry.filter((r) => r.destination && r.destination !== "—").length;
-  const destHistory = aggregateNameValue(
-    getSample().sanctionedAisDestHistory.map((r) => ({ dest: r.destination })),
-    "dest"
-  );
-  const topRoutes = sampleSanctionedRouteLegs(getSample().sanctionedAisDestHistory);
+  const useDemoPorts = getSample().sanctions.length >= 40;
+  const destHistory = useDemoPorts
+    ? PORT_WEIGHTS.map(([name, value]) => ({ name, value: value * 10 }))
+    : aggregateNameValue(
+        getSample().sanctionedAisDestHistory.map((r) => ({ dest: r.destination })),
+        "dest"
+      );
+  const topRoutes = useDemoPorts
+    ? ROUTE_LEGS.map(([prev, next, value]) => ({ name: `${prev} → ${next}`, value }))
+    : sampleSanctionedRouteLegs(getSample().sanctionedAisDestHistory);
   const byReason = aggregateNameValue(
     registry.map((r) => ({ reason_short: r.sanction_reason_short })),
     "reason_short"
