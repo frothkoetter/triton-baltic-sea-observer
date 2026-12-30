@@ -1594,6 +1594,49 @@ button.kpi.kpi--link:hover {
 .fleet-msg-stream-panel--page-bottom {
   margin-top: 12px;
   width: 100%;
+  padding: 12px 14px;
+}
+
+.fleet-msg-stream-panel--page-bottom .panel-title {
+  font-size: 14px;
+}
+
+.fleet-msg-stream-panel--page-bottom .panel-subtitle {
+  font-size: 11px;
+}
+
+.fleet-msg-stream-panel--page-bottom .fleet-stream-inner {
+  gap: 8px;
+}
+
+.fleet-msg-stream-panel--page-bottom .fleet-stream-lane {
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+}
+
+.fleet-msg-stream-panel--page-bottom .fleet-stream-lane-label {
+  font-size: 10px;
+  padding-top: 8px;
+}
+
+.fleet-msg-stream-panel--page-bottom .fleet-stream-lane-track {
+  min-height: 44px;
+}
+
+.fleet-msg-stream-panel--page-bottom .fleet-stream-pill {
+  font-size: 10px;
+  line-height: 1.35;
+  min-width: 96px;
+  max-width: 240px;
+  padding: 4px 8px;
+}
+
+.fleet-msg-stream-panel--page-bottom .fleet-stream-axis-track {
+  height: 28px;
+}
+
+.fleet-msg-stream-panel--page-bottom .fleet-stream-axis-tick {
+  font-size: 10px;
 }
 
 .red-fleet-showcase {

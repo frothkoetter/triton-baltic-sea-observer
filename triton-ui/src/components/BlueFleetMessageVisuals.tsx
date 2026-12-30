@@ -75,15 +75,15 @@ export function BlueFleetChronologicalStream({ rows }: Props) {
   const spanLabel = timeSpanLabel(stream.tMin, stream.tMax);
 
   return (
-    <section className="panel fleet-msg-panel fleet-msg-stream-panel fleet-msg-stream-panel--page-bottom fleet-msg-stream-panel--dense">
-      <header className="fleet-msg-head fleet-msg-head--compact">
+    <section className="panel fleet-msg-panel fleet-msg-stream-panel fleet-msg-stream-panel--page-bottom">
+      <header className="fleet-msg-head">
         <h2 className="panel-title">Chronological message stream</h2>
         <p className="panel-subtitle">
           n={messages.length} · {spanLabel} · {Math.round(stream.spanMinutes)} min ·{" "}
           {stream.ratePerMin.toFixed(1)} msg/min
         </p>
       </header>
-      <FleetMessageStream stream={stream} messages={messages} dense />
+      <FleetMessageStream stream={stream} messages={messages} />
     </section>
   );
 }
@@ -353,7 +353,7 @@ function FleetCommMatrix({ matrix }: { matrix: ReturnType<typeof buildCommMatrix
 
 const STREAM_PILL_MIN_PX = 68;
 const STREAM_TRACK_PAD_PX = 20;
-const STREAM_LANE_STEP_PX = 16;
+const STREAM_LANE_STEP_PX = 22;
 const STREAM_LABEL_COL_PX = 88;
 const STREAM_PX_PER_MIN = 6;
 const STREAM_MAX_TRACK_PX = 720;
