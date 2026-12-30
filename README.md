@@ -88,6 +88,7 @@ flowchart TB
 | **Agent console bridge** | [`cai-workbench/agent-console/`](./cai-workbench/agent-console/) | Python chat bridge wired from `triton-ui` **Agenten** tab. |
 | **CML agent tools** | [`cai-agent/`](./cai-agent/) | Reusable CrewAI tools: CDW SQL query, schema introspection, weather. |
 | **RAG corpus** | [`cai-rag/`](./cai-rag/) | Static reference corpora (maritime operations notes, sample airspace bulletins) for retrieval-augmented prompts. |
+| **CSS ops-text ingest** | [`css-analyse/`](./css-analyse/) | CML: Trino `marine_messages` + `social_media_messages` → OpenSearch `triton_ops_text` (768-d local or Azure embeddings, DLS fields). Ops: [`docs/CSS_AUTH_DLS_RUNBOOK.md`](./docs/CSS_AUTH_DLS_RUNBOOK.md). |
 | **Project docs** | [`docs/`](./docs/) | Cross-cutting plans: ontology business rules + Trino mapping, Mission Planning / SAP, CML CrewAI install notes. |
 | **CML env automation** | [`scripts/cml/`](./scripts/cml/) | Apply project environment variables via Cloudera AI API v2. |
 

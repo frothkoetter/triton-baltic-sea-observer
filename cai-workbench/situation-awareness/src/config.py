@@ -31,7 +31,11 @@ class Settings:
     )
     lagebild_table: str = field(default="lagebild")
     trino_catalog: str = field(
-        default_factory=lambda: os.environ.get("LAGEBILD_TRINO_CATALOG", "iceberg")
+        default_factory=lambda: (
+            os.environ.get("LAGEBILD_TRINO_CATALOG")
+            or os.environ.get("TRINO_CATALOG")
+            or "iceberg"
+        )
     )
     llm_base_url: str = field(
         default_factory=lambda: os.environ.get(
@@ -59,22 +63,42 @@ class Settings:
         default_factory=lambda: _env_bool("LAGEBILD_INSERT_SQL", False)
     )
     trino_host: str | None = field(
-        default_factory=lambda: os.environ.get("LAGEBILD_TRINO_HOST") or None
+        default_factory=lambda: (
+            os.environ.get("LAGEBILD_TRINO_HOST") or os.environ.get("TRINO_HOST") or None
+        )
     )
     trino_port: int = field(
-        default_factory=lambda: int(os.environ.get("LAGEBILD_TRINO_PORT", "443"))
+        default_factory=lambda: int(
+            os.environ.get("LAGEBILD_TRINO_PORT")
+            or os.environ.get("TRINO_PORT")
+            or "443"
+        )
     )
     trino_user: str | None = field(
-        default_factory=lambda: os.environ.get("LAGEBILD_TRINO_USER") or None
+        default_factory=lambda: (
+            os.environ.get("LAGEBILD_TRINO_USER") or os.environ.get("TRINO_USER") or None
+        )
     )
     trino_password: str | None = field(
-        default_factory=lambda: os.environ.get("LAGEBILD_TRINO_PASSWORD") or None
+        default_factory=lambda: (
+            os.environ.get("LAGEBILD_TRINO_PASSWORD")
+            or os.environ.get("TRINO_PASSWORD")
+            or None
+        )
     )
     trino_http_scheme: str = field(
-        default_factory=lambda: os.environ.get("LAGEBILD_TRINO_HTTP_SCHEME", "https")
+        default_factory=lambda: (
+            os.environ.get("LAGEBILD_TRINO_HTTP_SCHEME")
+            or os.environ.get("TRINO_HTTP_SCHEME")
+            or "https"
+        )
     )
     trino_schema: str = field(
-        default_factory=lambda: os.environ.get("LAGEBILD_TRINO_SCHEMA", "defense")
+        default_factory=lambda: (
+            os.environ.get("LAGEBILD_TRINO_SCHEMA")
+            or os.environ.get("TRINO_SCHEMA")
+            or "defense"
+        )
     )
     summary_table: str = field(
         default_factory=lambda: os.environ.get(

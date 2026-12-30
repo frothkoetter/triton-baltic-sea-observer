@@ -27,12 +27,8 @@ import {
   confidenceColor,
   type ScatterPoint,
 } from "../lib/buoy-analytics";
-import {
-  BLUE_FLEET_LABEL,
-  BLUE_FLEET_STAMMDATEN,
-  RED_FLEET_LABEL,
-  RED_FLEET_STAMMDATEN,
-} from "../lib/fleet-labels";
+import { BlueFleetGaugeStrip } from "../components/BlueFleetGaugeStrip";
+import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, RED_FLEET_STAMMDATEN } from "../lib/fleet-labels";
 import { setAppHash } from "../lib/app-nav-hash";
 import {
   analysenTabFromLocationHash,
@@ -342,7 +338,6 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
   const loadGen = useRef(0);
   const skipFilterAisLoad = useRef(true);
   const [fleetAnalytics, setFleetAnalytics] = useState<FleetAnalyticsPayload | null>(null);
-  const [fleetRegistry, setFleetRegistry] = useState<QueryResult | null>(null);
   const [ais, setAis] = useState<QueryResult | null>(null);
   const [aisAnalytics, setAisAnalytics] = useState<AisAnalyticsPayload | null>(null);
   const [sanctionedAnalytics, setSanctionedAnalytics] = useState<SanctionedAnalyticsPayload | null>(null);
@@ -355,7 +350,6 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
   const [dataQuality, setDataQuality] = useState<DataQualitySummary | null>(null);
   const [dataQualityLoading, setDataQualityLoading] = useState(false);
   const [dataQualityError, setDataQualityError] = useState<string | null>(null);
-
   const filterQs = aisAnalyticsQuery(filters);
 
   const buildAisJobs = (qs: string): LoadJob[] => [
@@ -381,12 +375,6 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
         label: `${BLUE_FLEET_LABEL} analytics`,
         run: () => fetchJson<FleetAnalyticsPayload>("/api/analyses/fleet-analytics"),
         apply: (r) => setFleetAnalytics(r as FleetAnalyticsPayload),
-      },
-      {
-        key: "fleet-registry",
-        label: `${BLUE_FLEET_LABEL} registry`,
-        run: () => fetchJson<QueryResult>("/api/analyses/fleet"),
-        apply: (r) => setFleetRegistry(r as QueryResult),
       },
       {
         key: "buoy-analytics",
@@ -567,45 +555,13 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             <code>message_from</code>) ⋈ <code>marine_vessel_status</code> (MMSI). Daten:{" "}
             {fleetAnalytics?.source ?? "…"}
             {fleetAnalytics?.fallbackReason ? ` — fallback (${fleetAnalytics.fallbackReason})` : ""}
-            {fleetRegistry?.deduped ? " · Stammdaten dedupliziert (MMSI)" : ""}
           </p>
-          <section className="panel" style={{ marginBottom: 12 }}>
-            <h2 className="panel-title">Stammdaten — {BLUE_FLEET_STAMMDATEN}</h2>
-            <p className="panel-subtitle">
-              Eine Zeile pro MMSI (Versorgungsschiffe/Tender u. a.). Quelle: {fleetRegistry?.source ?? "…"}
-            </p>
-            <DataTable
-              columns={["class", "name", "mmsi", "jahr_in_dienst", "besatzung"]}
-              rows={fleetRegistry?.rows ?? []}
-            />
-          </section>
-          <div className="analyses-grid">
-            <section className="panel">
-              <h2 className="panel-title">Operational status</h2>
-              <p className="panel-subtitle">Letzter marine_vessel_status pro MMSI</p>
-              <ChartPie data={chartRows(p?.operationalStatus?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">System status</h2>
-              <p className="panel-subtitle">AIS / Überwachungs-Subsystem</p>
-              <ChartPie data={chartRows(p?.systemStatus?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Destination (reported)</h2>
-              <p className="panel-subtitle">AIS-Zielhafen laut Statusmeldung</p>
-              <ChartBars data={chartRows(p?.destinations?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Nav status mix</h2>
-              <p className="panel-subtitle">AIS Navigationsstatus (letzte Meldung)</p>
-              <ChartPie
-                data={aggregate(p?.unitStatus?.rows ?? [], "nav_status").map((x) => ({
-                  name: x.name,
-                  value: x.value,
-                }))}
-              />
-            </section>
-          </div>
+          <BlueFleetGaugeStrip
+            operationalStatus={chartRows(p?.operationalStatus?.rows)}
+            systemStatus={chartRows(p?.systemStatus?.rows)}
+            destinations={chartRows(p?.destinations?.rows)}
+            navStatus={aggregate(p?.unitStatus?.rows ?? [], "nav_status")}
+          />
           <div className="analyses-grid">
             <section className="panel" style={{ gridColumn: "1 / -1" }}>
               <h2 className="panel-title">Flottenlage — Einheit + Meldungen + Status</h2>
@@ -1134,6 +1090,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
           })()}
         </div>
       )}
+
     </div>
   );
 }
@@ -1147,12 +1104,18 @@ function aggregate(rows: Record<string, unknown>[], key: string) {
   return [...map.entries()].map(([name, value]) => ({ name, value }));
 }
 
-function ChartBars({ data }: { data: { name: string; value: number }[] }) {
+function ChartBars({
+  data,
+  compact = false,
+}: {
+  data: { name: string; value: number }[];
+  compact?: boolean;
+}) {
   if (!data.length) {
     return <p className="panel-subtitle">Keine Daten</p>;
   }
   return (
-    <div style={{ height: 260 }}>
+    <div style={{ height: compact ? 200 : 260 }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data}>
           <XAxis dataKey="name" tick={{ fill: "#8B9CAB", fontSize: 11 }} interval={0} angle={-25} textAnchor="end" height={60} />

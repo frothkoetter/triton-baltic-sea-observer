@@ -124,8 +124,35 @@ def resolve_project_id(
 
 
 def env_for_api(env: dict[str, str]) -> str:
-    """Job/project environment maps are JSON strings in API v2."""
+    """Project/application PATCH: environment is a JSON string in API v2."""
     return json.dumps(env, ensure_ascii=False)
+
+
+def body_with_environment_for_write(
+    body: dict[str, Any],
+    *,
+    update: bool,
+) -> dict[str, Any]:
+    """
+    Jobs (and some Applications): POST create expects environment as a map;
+    PATCH update expects the same map JSON-encoded as a string.
+    """
+    out = dict(body)
+    env = out.get("environment")
+    if env is None:
+        return out
+    if update:
+        if isinstance(env, dict):
+            out["environment"] = env_for_api(env)
+        return out
+    if isinstance(env, str):
+        try:
+            parsed = json.loads(env)
+            if isinstance(parsed, dict):
+                out["environment"] = {str(k): str(v) for k, v in parsed.items()}
+        except json.JSONDecodeError:
+            pass
+    return out
 
 
 def fetch_project(

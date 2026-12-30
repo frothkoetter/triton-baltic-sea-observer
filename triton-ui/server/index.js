@@ -4,6 +4,20 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  countSocmintOpenSearch,
+  opensearchKnoxConfigured,
+  opensearchPublicConfig,
+  probeOpenSearchKnox,
+  searchSocmintOpenSearch,
+  searchSocmintSemanticOpenSearch,
+} from "./ops-text-opensearch.js";
+import {
+  embedQueryText,
+  embeddingPublicConfig,
+  probeEmbeddings,
+  warmupEmbeddings,
+} from "./ops-text-embeddings.js";
+import {
   getAis,
   getAisAnalytics,
   getAreaViolations,
@@ -422,6 +436,98 @@ app.get("/api/socmint/feed", async (_req, res) => {
   res.json(await getSocmintFeed());
 });
 
+app.get("/api/socmint/opensearch/config", (_req, res) => {
+  res.json({
+    ...opensearchPublicConfig(),
+    semantic: embeddingPublicConfig(),
+  });
+});
+
+app.get("/api/socmint/opensearch/semantic/probe", async (_req, res) => {
+  const result = await probeEmbeddings();
+  res.status(result.ok ? 200 : 503).json(result);
+});
+
+app.get("/api/socmint/opensearch/probe", async (_req, res) => {
+  const result = await probeOpenSearchKnox();
+  res.status(result.ok ? 200 : result.statusCode === 401 ? 401 : 502).json(result);
+});
+
+app.get("/api/socmint/opensearch/search", async (req, res) => {
+  if (!opensearchKnoxConfigured()) {
+    res.status(503).json({
+      ok: false,
+      error: "OpenSearch Knox not configured (OPENSEARCH_KNOX_URL, OPENSEARCH_KNOX_TOKEN)",
+    });
+    return;
+  }
+  const q = req.query ?? {};
+  try {
+    const payload = await searchSocmintOpenSearch({
+      q: q.q,
+      size: q.size,
+      from: q.from,
+      trustTag: q.trust,
+      platform: q.platform,
+    });
+    res.json(payload);
+  } catch (e) {
+    res.status(e.statusCode && e.statusCode >= 400 ? e.statusCode : 502).json({
+      ok: false,
+      error: String(e.message || e),
+    });
+  }
+});
+
+app.get("/api/socmint/opensearch/semantic/search", async (req, res) => {
+  if (!opensearchKnoxConfigured()) {
+    res.status(503).json({
+      ok: false,
+      error: "OpenSearch Knox not configured (OPENSEARCH_KNOX_URL, OPENSEARCH_KNOX_TOKEN)",
+    });
+    return;
+  }
+  const q = req.query ?? {};
+  try {
+    const payload = await searchSocmintSemanticOpenSearch(
+      {
+        q: q.q,
+        size: q.size,
+        from: q.from,
+        trustTag: q.trust,
+        platform: q.platform,
+      },
+      {
+        embedQuery: async (text) => embedQueryText(text),
+      }
+    );
+    res.json(payload);
+  } catch (e) {
+    res.status(502).json({
+      ok: false,
+      error: String(e.message || e),
+    });
+  }
+});
+
+app.get("/api/socmint/opensearch/count", async (_req, res) => {
+  if (!opensearchKnoxConfigured()) {
+    res.status(503).json({
+      ok: false,
+      error: "OpenSearch Knox not configured (OPENSEARCH_KNOX_URL, OPENSEARCH_KNOX_TOKEN)",
+    });
+    return;
+  }
+  try {
+    res.json(await countSocmintOpenSearch());
+  } catch (e) {
+    res.status(e.statusCode && e.statusCode >= 400 ? e.statusCode : 502).json({
+      ok: false,
+      error: String(e.message || e),
+    });
+  }
+});
+
 app.get("/api/fleet-positions", async (_req, res) => {
   res.json(await getFleetPositions());
 });
@@ -475,6 +581,11 @@ app.get("/api/analyses/violations", async (_req, res) => {
 
 app.get("/api/analyses/restricted-analytics", async (_req, res) => {
   res.json(await getRestrictedAnalytics());
+});
+
+app.get("/api/analyses/socmint-analytics", async (_req, res) => {
+  const { getSocmintAnalytics } = await import("./socmint-analytics.js");
+  res.json(await getSocmintAnalytics());
 });
 
 app.get("/api/analyses/vessel-outlier-analytics", async (_req, res) => {
@@ -778,4 +889,8 @@ const HOST =
 
 app.listen(PORT, HOST, () => {
   console.log(`Triton API listening on http://${HOST}:${PORT}`);
+  void warmupEmbeddings().then((w) => {
+    if (w.ok) console.log(`SOCMINT embedding warmup done in ${w.warmupMs}ms`);
+    else if (!w.skipped) console.warn("SOCMINT embedding warmup failed:", w.error);
+  });
 });

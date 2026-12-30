@@ -3,3 +3,9 @@ boto3>=1.28.0
 laspy>=2.5.0
 h5py>=3.8.0
 numpy>=1.24.0
+
+# SOCMINT Knox semantic search (#socmint): local 768-d query vectors via css-analyse/embeddings.py
+# (same model as css-analyse ingest — paraphrase-multilingual-mpnet-base-v2). CPU workers: prefer
+# pip install torch --index-url https://download.pytorch.org/whl/cpu before sentence-transformers.
+sentence-transformers>=3.0.0,<4
+torch>=2.2.0,<3

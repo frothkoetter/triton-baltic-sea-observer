@@ -1,0 +1,7 @@
+# SITREP PDF ingest (css_siterep_ingest.py) — includes ops requirements.
+-r requirements.txt
+# Align with CML pymupdf4llm / pymupdf-layout (require pymupdf==2.2)
+pymupdf>=2.2.0,<2.3
+
+# Azure embeddings for siterep if not using local (uncomment when needed)
+# openai>=1.58.0,<2

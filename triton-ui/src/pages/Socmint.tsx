@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchJson } from "../api";
-import { DataTable } from "../components/DataTable";
+import {
+  SocmintAnalyticsPanel,
+  type SocmintAnalyticsPayload,
+} from "../components/SocmintAnalyticsPanel";
+import { SocmintDisinfoSpotlight } from "../components/SocmintDisinfoSpotlight";
+import { SocmintLatestHits } from "../components/SocmintLatestHits";
+import { SocmintGaugeRow } from "../components/SocmintGaugeRow";
 import { SocmintMap } from "../components/SocmintMap";
 import {
   collapseGpsJammerByGeohash,
@@ -18,6 +24,7 @@ import {
   type SocmintDensityTile,
   type ThreatHotTile,
 } from "../lib/socmint";
+import { socmintAnalyticsFromMessages } from "../lib/socmintAnalyticsFromMessages";
 
 type FeedPayload = {
   ok?: boolean;
@@ -27,6 +34,35 @@ type FeedPayload = {
   densityTiles?: Record<string, unknown>[];
   gpsJammerEvents?: Record<string, unknown>[];
   gpsJammerSource?: string;
+};
+
+type OsSemanticConfig = {
+  semanticAvailable?: boolean;
+  dimension?: number;
+  provider?: string;
+  modelHint?: string;
+};
+
+type OsConfigPayload = {
+  configured?: boolean;
+  index?: string;
+  gatewayHost?: string;
+  semantic?: OsSemanticConfig;
+};
+
+type OsSearchMode = "fulltext" | "semantic";
+
+type OsSearchPayload = {
+  ok?: boolean;
+  source?: string;
+  total?: number;
+  messages?: Record<string, unknown>[];
+  error?: string;
+};
+
+type OsCountPayload = {
+  ok?: boolean;
+  count?: number;
 };
 
 const TRUST_FILTERS = [
@@ -56,6 +92,26 @@ export function SocmintPage() {
   });
   const [gpsJammingFilter, setGpsJammingFilter] = useState<GpsJammingFilter>("jamming");
   const [gpsMaxSignalIntegrity, setGpsMaxSignalIntegrity] = useState(1);
+  const [osConfigured, setOsConfigured] = useState(false);
+  const [osIndex, setOsIndex] = useState("triton_ops_text");
+  const [osGateway, setOsGateway] = useState("");
+  const [osTotal, setOsTotal] = useState<number | null>(null);
+  const [osQuery, setOsQuery] = useState("");
+  /** Debounced / Enter-applied query sent to Knox (avoids a stale slow response overwriting a newer search). */
+  const [osSearchQ, setOsSearchQ] = useState("");
+  const [osBusy, setOsBusy] = useState(false);
+  const [osError, setOsError] = useState("");
+  const [osMessages, setOsMessages] = useState<SocmintMessage[]>([]);
+  const [osSearchMode, setOsSearchMode] = useState<OsSearchMode>("fulltext");
+  const [osSemanticReady, setOsSemanticReady] = useState(false);
+  const [useOpenSearch, setUseOpenSearch] = useState(false);
+  const osSearchGen = useRef(0);
+  const osDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [analytics, setAnalytics] = useState<SocmintAnalyticsPayload | null>(null);
+
+  useEffect(() => {
+    void fetchJson<SocmintAnalyticsPayload>("/api/analyses/socmint-analytics").then(setAnalytics);
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -85,9 +141,89 @@ export function SocmintPage() {
     })();
   }, []);
 
+  useEffect(() => {
+    void (async () => {
+      const cfg = await fetchJson<OsConfigPayload>("/api/socmint/opensearch/config");
+      const on = Boolean(cfg.configured);
+      setOsConfigured(on);
+      setOsIndex(cfg.index ?? "triton_ops_text");
+      setOsGateway(cfg.gatewayHost ?? "");
+      setOsSemanticReady(Boolean(cfg.semantic?.semanticAvailable));
+      setUseOpenSearch(on);
+      if (!on) return;
+      const cnt = await fetchJson<OsCountPayload>("/api/socmint/opensearch/count");
+      if (cnt.ok) setOsTotal(cnt.count ?? null);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!useOpenSearch) return;
+    const trimmed = osQuery.trim();
+    if (osDebounceTimer.current) window.clearTimeout(osDebounceTimer.current);
+    osDebounceTimer.current = window.setTimeout(() => setOsSearchQ(trimmed), 400);
+    return () => {
+      if (osDebounceTimer.current) window.clearTimeout(osDebounceTimer.current);
+    };
+  }, [osQuery, useOpenSearch]);
+
+  useEffect(() => {
+    if (!osConfigured || !useOpenSearch) return;
+    const gen = ++osSearchGen.current;
+    void (async () => {
+      setOsBusy(true);
+      setOsError("");
+      try {
+        const params = new URLSearchParams();
+        if (osSearchQ) params.set("q", osSearchQ);
+        params.set("size", "100");
+        if (trustFilter !== "all") params.set("trust", trustFilter);
+        if (platformFilter) params.set("platform", platformFilter);
+        const searchPath =
+          osSearchMode === "semantic" && osSemanticReady
+            ? "/api/socmint/opensearch/semantic/search"
+            : "/api/socmint/opensearch/search";
+        const res = await fetchJson<OsSearchPayload>(
+          `${searchPath}?${params.toString()}`
+        );
+        if (gen !== osSearchGen.current) return;
+        if (!res.ok) {
+          setOsError(res.error ?? "OpenSearch search failed");
+          setOsMessages([]);
+          return;
+        }
+        setOsMessages(
+          (res.messages ?? [])
+            .map((r) => normalizeSocmintRow(r))
+            .filter((r): r is SocmintMessage => r != null)
+        );
+        if (typeof res.total === "number") setOsTotal(res.total);
+      } catch (e) {
+        if (gen !== osSearchGen.current) return;
+        setOsError(String(e));
+        setOsMessages([]);
+      } finally {
+        if (gen === osSearchGen.current) setOsBusy(false);
+      }
+    })();
+  }, [
+    osConfigured,
+    useOpenSearch,
+    osSearchQ,
+    trustFilter,
+    platformFilter,
+    osSearchMode,
+    osSemanticReady,
+  ]);
+
+  const applyOsSearchNow = () => {
+    if (osDebounceTimer.current) window.clearTimeout(osDebounceTimer.current);
+    setOsSearchQ(osQuery.trim());
+  };
+
   const platforms = useMemo(() => {
-    return [...new Set(messages.map((m) => m.platform ?? "x").filter(Boolean))].sort();
-  }, [messages]);
+    const base = useOpenSearch ? osMessages : messages;
+    return [...new Set(base.map((m) => m.platform ?? "x").filter(Boolean))].sort();
+  }, [messages, osMessages, useOpenSearch]);
 
   const filteredGpsJammer = useMemo(() => {
     const narrowed = filterGpsJammerEvents(gpsJammerEvents, {
@@ -103,13 +239,16 @@ export function SocmintPage() {
   );
 
   const filtered = useMemo(() => {
-    return messages.filter((m) => {
+    const base = useOpenSearch ? osMessages : messages;
+    return base.filter((m) => {
       if (iwOnly && !m.disinformation_flag) return false;
-      if (trustFilter !== "all" && m.trust_tag !== trustFilter) return false;
-      if (platformFilter && (m.platform ?? "x") !== platformFilter) return false;
+      if (!useOpenSearch && trustFilter !== "all" && m.trust_tag !== trustFilter) return false;
+      if (!useOpenSearch && platformFilter && (m.platform ?? "x") !== platformFilter) return false;
       return true;
     });
-  }, [messages, trustFilter, platformFilter, iwOnly]);
+  }, [messages, osMessages, useOpenSearch, trustFilter, platformFilter, iwOnly]);
+
+  const postSource = useOpenSearch ? "opensearch-knox" : source;
 
   const kpis = useMemo(() => {
     const n = filtered.length;
@@ -122,72 +261,157 @@ export function SocmintPage() {
     return { n, corroborated, disinfo, hotTiles, gpsJam };
   }, [filtered, threatTiles, filteredGpsJammer]);
 
-  const tableRows = useMemo(
-    () =>
-      filtered.map((m) => ({
-        ts: m.ts,
-        user: m.user_username,
-        platform: m.platform ?? "—",
-        trust: m.trust_tag ?? "—",
-        intel: m.intel_category ?? "—",
-        quadkey: m.quadkey ?? "—",
-        priority: m.priority ?? "—",
-        tweet: m.tweet.length > 90 ? `${m.tweet.slice(0, 90)}…` : m.tweet,
-      })),
-    [filtered]
-  );
+  const displayAnalytics = useMemo(() => {
+    if (useOpenSearch) {
+      return socmintAnalyticsFromMessages(filtered, {
+        openSearchIndexTotal: osTotal,
+        indexTotal: osTotal,
+        searchQuery: osSearchQ,
+        searchMode: osSearchMode,
+      });
+    }
+    return analytics;
+  }, [useOpenSearch, filtered, osTotal, osSearchQ, osSearchMode, analytics]);
 
   return (
     <div className="socmint-page">
-      <header className="panel-header">
-        <div>
-          <h1 className="panel-title">SOCMINT · Ostsee</h1>
-          <p className="panel-subtitle mono">
-            Quelle {source} · Posts {kpis.n} · bestätigt {kpis.corroborated} · IW {kpis.disinfo} ·
-            Hot tiles {kpis.hotTiles}
-            {layers.gpsJammer ? ` · GPS jammer ${kpis.gpsJam} (${gpsJammerSource})` : ""}
-          </p>
-        </div>
-        <div className="socmint-toolbar">
-          <label className="mono">
-            Trust
-            <select
-              value={trustFilter}
-              onChange={(e) => setTrustFilter(e.target.value)}
-              aria-label="Trust filter"
-            >
-              {TRUST_FILTERS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="mono">
-            Plattform
-            <select
-              value={platformFilter}
-              onChange={(e) => setPlatformFilter(e.target.value)}
-              aria-label="Platform filter"
-            >
-              <option value="">Alle</option>
-              {platforms.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="mono checkbox-inline">
-            <input
-              type="checkbox"
-              checked={iwOnly}
-              onChange={(e) => setIwOnly(e.target.checked)}
-            />
-            nur IW
-          </label>
-        </div>
-      </header>
+      <section className="socmint-live-section panel">
+        <header className="panel-header socmint-live-header">
+          <div>
+            <h2 className="panel-title">Live-Lage · Karte</h2>
+            <p className="panel-subtitle mono">
+              Feed, OpenSearch und Layer — Latest hits und Karte
+            </p>
+          </div>
+          <div className="socmint-toolbar">
+            {osConfigured ? (
+              <label className="mono checkbox-inline">
+                <input
+                  type="checkbox"
+                  checked={useOpenSearch}
+                  onChange={(e) => setUseOpenSearch(e.target.checked)}
+                />
+                OpenSearch (Knox)
+              </label>
+            ) : null}
+            {useOpenSearch ? (
+              <form
+                className="mono socmint-os-search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  applyOsSearchNow();
+                }}
+              >
+                {osSemanticReady ? (
+                  <label className="mono" style={{ marginRight: 8 }}>
+                    Modus
+                    <select
+                      value={osSearchMode}
+                      onChange={(e) => setOsSearchMode(e.target.value as OsSearchMode)}
+                      aria-label="OpenSearch Suchmodus"
+                      style={{ marginLeft: 4 }}
+                    >
+                      <option value="fulltext">Volltext</option>
+                      <option value="semantic">Semantisch (768 lokal)</option>
+                    </select>
+                  </label>
+                ) : null}
+                <label htmlFor="socmint-os-q">
+                  {osSearchMode === "semantic" && osSemanticReady ? "Semantik" : "Volltext"}
+                </label>
+                <input
+                  id="socmint-os-q"
+                  type="search"
+                  value={osQuery}
+                  onChange={(e) => setOsQuery(e.target.value)}
+                  placeholder={
+                    osSearchMode === "semantic" && osSemanticReady
+                      ? "Russische Desinformation Hafen…"
+                      : "Bornholm, Desinformation…"
+                  }
+                  aria-label={
+                    osSearchMode === "semantic" && osSemanticReady
+                      ? "SOCMINT semantische Suche"
+                      : "SOCMINT Volltextsuche"
+                  }
+                  style={{ marginLeft: 6, minWidth: 160 }}
+                />
+                <button type="submit" className="linkish-btn" disabled={osBusy}>
+                  Suchen
+                </button>
+              </form>
+            ) : null}
+            <label className="mono">
+              Trust
+              <select
+                value={trustFilter}
+                onChange={(e) => setTrustFilter(e.target.value)}
+                aria-label="Trust filter"
+              >
+                {TRUST_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mono">
+              Plattform
+              <select
+                value={platformFilter}
+                onChange={(e) => setPlatformFilter(e.target.value)}
+                aria-label="Platform filter"
+              >
+                <option value="">Alle</option>
+                {platforms.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mono checkbox-inline">
+              <input
+                type="checkbox"
+                checked={iwOnly}
+                onChange={(e) => setIwOnly(e.target.checked)}
+              />
+              nur IW
+            </label>
+          </div>
+        </header>
+
+        <SocmintGaugeRow
+          postCount={kpis.n}
+          corroborated={kpis.corroborated}
+          disinfo={kpis.disinfo}
+          indexTotal={useOpenSearch ? osTotal : null}
+          totalRetweets={
+            useOpenSearch
+              ? null
+              : Number(displayAnalytics?.panels?.kpi?.rows?.[0]?.total_retweets ?? 0)
+          }
+          avgEngagement={
+            useOpenSearch
+              ? null
+              : Number(displayAnalytics?.panels?.kpi?.rows?.[0]?.avg_engagement ?? 0)
+          }
+        />
+
+      <SocmintLatestHits
+        messages={filtered}
+        selectedUsername={selected?.user_username}
+        selectedTs={selected?.ts}
+        onSelect={setSelected}
+        busy={osBusy}
+        useOpenSearch={useOpenSearch}
+        searchQuery={osSearchQ}
+        searchMode={osSearchMode}
+      />
+
+      {selected ? (
+        <motionDetail selected={selected} />
+      ) : null}
 
       <div className="socmint-layer-toggles mono">
         {(
@@ -242,7 +466,7 @@ export function SocmintPage() {
         </div>
       ) : null}
 
-      <div className="socmint-layout">
+      <div className="socmint-layout socmint-layout-map-only">
         <div className="socmint-map-panel">
           <SocmintMap
             messages={filtered}
@@ -258,24 +482,41 @@ export function SocmintPage() {
             onSelectMessage={setSelected}
           />
         </div>
-        <aside className="socmint-detail-panel">
-          {selected ? (
-            <motionDetail selected={selected} />
-          ) : (
-            <p className="text-muted">Post auf der Karte oder in der Tabelle wählen.</p>
-          )}
-          <DataTable
-            columns={["ts", "user", "platform", "trust", "intel", "quadkey", "priority", "tweet"]}
-            rows={tableRows}
-            onRowClick={(row) => {
-              const hit = filtered.find(
-                (m) => m.user_username === row.user && m.ts === row.ts
-              );
-              if (hit) setSelected(hit);
-            }}
-          />
-        </aside>
       </div>
+      </section>
+
+      <header className="panel-header socmint-summary-header">
+        <div>
+          <h1 className="panel-title">SOCMINT · Ostsee</h1>
+          <p className="panel-subtitle mono">
+            Quelle {postSource}
+            {osConfigured
+              ? ` · CSS ${osIndex}@${osGateway}${osTotal != null ? ` (${osTotal} socmint)` : ""}`
+              : ""}
+            · Posts {kpis.n} · bestätigt {kpis.corroborated} · IW {kpis.disinfo} · Hot tiles{" "}
+            {kpis.hotTiles}
+            {layers.gpsJammer ? ` · GPS jammer ${kpis.gpsJam} (${gpsJammerSource})` : ""}
+            {useOpenSearch && osSearchQ
+              ? osSearchMode === "semantic" && osSemanticReady
+                ? ` · Semantik „${osSearchQ}"`
+                : ` · Volltext „${osSearchQ}"`
+              : ""}
+            {osBusy ? " · Index…" : ""}
+            {osError ? ` · ${osError}` : ""}
+          </p>
+        </div>
+      </header>
+
+      <SocmintAnalyticsPanel
+        data={displayAnalytics}
+        openSearchLive={useOpenSearch}
+        searchQuery={osSearchQ}
+        searchMode={osSearchMode}
+        hitCount={filtered.length}
+        indexTotal={osTotal}
+      />
+
+      <SocmintDisinfoSpotlight data={displayAnalytics} />
     </div>
   );
 }

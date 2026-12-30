@@ -31,6 +31,7 @@ if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
 from cml_v2_common import (
+    body_with_environment_for_write,
     fetch_project,
     http_json,
     project_engine_type,
@@ -128,7 +129,8 @@ def _create_application(
     base: str, token: str, project_id: str, body: dict[str, Any], *, ca_cert: str | None
 ) -> dict[str, Any]:
     url = f"{base}/api/v2/projects/{project_id}/applications"
-    return http_json("POST", url, token, body, ca_cert=ca_cert)
+    payload = body_with_environment_for_write(body, update=False)
+    return http_json("POST", url, token, payload, ca_cert=ca_cert)
 
 
 def _update_application(
@@ -141,7 +143,8 @@ def _update_application(
     ca_cert: str | None,
 ) -> dict[str, Any]:
     url = f"{base}/api/v2/projects/{project_id}/applications/{application_id}"
-    return http_json("PATCH", url, token, body, ca_cert=ca_cert)
+    payload = body_with_environment_for_write(body, update=True)
+    return http_json("PATCH", url, token, payload, ca_cert=ca_cert)
 
 
 def _restart_application(
