@@ -28,6 +28,8 @@ import {
   type ScatterPoint,
 } from "../lib/buoy-analytics";
 import { BlueFleetGaugeStrip } from "../components/BlueFleetGaugeStrip";
+import { BlueFleetMessageVisuals } from "../components/BlueFleetMessageVisuals";
+import type { FleetMessageRow } from "../lib/fleet-message-analytics";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, RED_FLEET_STAMMDATEN } from "../lib/fleet-labels";
 import { setAppHash } from "../lib/app-nav-hash";
 import {
@@ -556,32 +558,13 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             {fleetAnalytics?.source ?? "…"}
             {fleetAnalytics?.fallbackReason ? ` — fallback (${fleetAnalytics.fallbackReason})` : ""}
           </p>
-          <div className="analyses-grid fleet-stanag-grid">
-            <section className="panel">
-              <h2 className="panel-title">STANAG outbound (message_from)</h2>
-              <p className="panel-subtitle">Surveillance reports gesendet pro Einheit</p>
-              <ChartBars data={chartRows(p?.messagesFrom?.rows)} compact />
-              <FleetStanagEmptyHint
-                rows={p?.messagesFrom?.rows}
-                hint={fleetAnalytics?.stanagDiagnostics?.hint}
-              />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">STANAG Empfänger (message_to)</h2>
-              <p className="panel-subtitle">Zieladresse aus maritime_surveillance_reports</p>
-              <ChartBars data={chartRows(p?.messagesTo?.rows)} compact />
-              <FleetStanagEmptyHint
-                rows={p?.messagesTo?.rows}
-                hint={fleetAnalytics?.stanagDiagnostics?.hint}
-              />
-            </section>
-          </div>
           <BlueFleetGaugeStrip
             operationalStatus={chartRows(p?.operationalStatus?.rows)}
             systemStatus={chartRows(p?.systemStatus?.rows)}
             destinations={chartRows(p?.destinations?.rows)}
             navStatus={aggregate(p?.unitStatus?.rows ?? [], "nav_status")}
           />
+          <BlueFleetMessageVisuals rows={(p?.recentMessages?.rows ?? []) as FleetMessageRow[]} />
           <div className="analyses-grid">
             <section className="panel" style={{ gridColumn: "1 / -1" }}>
               <h2 className="panel-title">Flottenlage — Einheit + Meldungen + Status</h2>
@@ -1122,22 +1105,6 @@ function aggregate(rows: Record<string, unknown>[], key: string) {
     map.set(k, (map.get(k) ?? 0) + 1);
   }
   return [...map.entries()].map(([name, value]) => ({ name, value }));
-}
-
-function FleetStanagEmptyHint({
-  rows,
-  hint,
-}: {
-  rows?: Record<string, unknown>[];
-  hint?: string;
-}) {
-  if (rows?.length) return null;
-  if (!hint) return null;
-  return (
-    <p className="panel-subtitle" style={{ marginTop: 8, maxWidth: "42rem" }}>
-      {hint}
-    </p>
-  );
 }
 
 function ChartBars({

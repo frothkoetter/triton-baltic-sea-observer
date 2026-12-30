@@ -995,6 +995,7 @@ export const PREDEFINED = {
       ms.message_from,
       ms.message_to,
       ms.message_dtg,
+      ms.message_timestamp,
       ms.message_subject
     FROM defense.marine_messages ms
     INNER JOIN ${GERMAN_FLEET_UNIQUE} fl ON ${fleetMessageFromJoin("ms", "fl")}

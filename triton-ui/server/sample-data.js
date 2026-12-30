@@ -2,6 +2,7 @@
 
 import buoyAnalyticsPanels from "./data/buoy-analytics-sample.json" with { type: "json" };
 import rusFleetAnalyticsPanels from "./data/rus-fleet-analytics-sample.json" with { type: "json" };
+import { fleetMessageDemoRows } from "./fleet-message-demo-rows.js";
 
 export const meta = {
   source: "sample",
@@ -1108,18 +1109,17 @@ export const fleetAnalytics = {
       ],
     },
     recentMessages: {
-      columns: ["unit_name", "unit_class", "message_id", "message_from", "message_to", "message_dtg", "message_subject"],
-      rows: [
-        {
-          unit_name: "FGS Sachsen",
-          unit_class: "Fregatten",
-          message_id: "SR-DEMO-1",
-          message_from: "FGS Sachsen",
-          message_to: "NAVAL COMMAND",
-          message_dtg: "151200ZNOV25",
-          message_subject: "SITREP",
-        },
+      columns: [
+        "unit_name",
+        "unit_class",
+        "message_id",
+        "message_from",
+        "message_to",
+        "message_dtg",
+        "message_timestamp",
+        "message_subject",
       ],
+      rows: fleetMessageDemoRows,
     },
   },
 };
