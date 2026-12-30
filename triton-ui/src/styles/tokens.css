@@ -1692,6 +1692,13 @@ button.kpi.kpi--link:hover {
   grid-column: 1 / -1;
 }
 
+.red-fleet-outlier-stack {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .red-fleet-outlier-panel {
   padding: 12px;
 }
@@ -1705,6 +1712,35 @@ button.kpi.kpi--link:hover {
 
 .red-fleet-outlier-plot {
   min-width: 0;
+}
+
+.red-fleet-outlier-plot--hover {
+  position: relative;
+}
+
+.red-fleet-outlier-tooltip {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  max-width: 252px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 16, 24, 0.96);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--text-primary, #e6edf3);
+}
+
+.red-fleet-outlier-tooltip-line:first-child {
+  font-weight: 600;
+  color: #f0f4f8;
+  margin-bottom: 2px;
+}
+
+.red-fleet-outlier-hit {
+  cursor: crosshair;
 }
 
 .red-fleet-outlier-svg {
@@ -1787,6 +1823,17 @@ button.kpi.kpi--link:hover {
 
 .red-fleet-outlier-drivers {
   margin-bottom: 12px;
+}
+
+.red-fleet-outlier-rank-item {
+  cursor: default;
+  border-radius: 4px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+}
+
+.red-fleet-outlier-rank-item:hover {
+  background: rgba(100, 181, 246, 0.08);
 }
 
 .red-fleet-outlier-rank {
