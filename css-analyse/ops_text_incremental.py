@@ -37,6 +37,12 @@ def _parse_os_max(value: Any) -> datetime | None:
         return None
 
 
+def _kerberos_host_watermark_search() -> bool:
+    host = (os.environ.get("OPENSEARCH_HOST") or "").strip()
+    auth = (os.environ.get("OPENSEARCH_AUTH") or "kerberos").lower()
+    return bool(host) and auth == "kerberos"
+
+
 def read_index_max_message_timestamp(client: "OpenSearch", index: str) -> datetime | None:
     """Latest message_timestamp in index (UTC), or None if empty / field missing."""
     from opensearchpy.exceptions import (
@@ -50,18 +56,22 @@ def read_index_max_message_timestamp(client: "OpenSearch", index: str) -> dateti
         "aggs": {"max_ts": {"max": {"field": "message_timestamp"}}},
     }
     try:
-        resp = client.search(index=index, body=body, ignore_unavailable=True)
-    except NotFoundError:
-        return None
-    except AuthenticationException:
-        if (os.environ.get("OPENSEARCH_AUTH") or "kerberos").lower() == "kerberos" and (
-            os.environ.get("OPENSEARCH_HOST") or ""
-        ).strip():
+        if _kerberos_host_watermark_search():
             from opensearch_client import kerberos_requests_search
 
             resp = kerberos_requests_search(index, body)
         else:
-            raise
+            resp = client.search(index=index, body=body, ignore_unavailable=True)
+    except NotFoundError:
+        return None
+    except AuthenticationException as exc:
+        raise RuntimeError(
+            "OpenSearch HTTP 401 on watermark search. For CML ingest use "
+            "OPENSEARCH_HOST + OPENSEARCH_AUTH=kerberos (not Knox JWT on the project env). "
+            "Remove OPENSEARCH_KNOX_* from the CML *project* when OPENSEARCH_HOST is set — "
+            "Knox belongs on the triton-ui Application only. "
+            "See css-analyse/README.md."
+        ) from exc
     except AuthorizationException as exc:
         raise RuntimeError(
             f"OpenSearch denied read on index {index!r} (HTTP 403). Kerberos auth succeeded "

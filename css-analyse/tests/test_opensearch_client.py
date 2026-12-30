@@ -43,9 +43,14 @@ class OpenSearchEnvTest(unittest.TestCase):
                     os.environ.pop(k, None)
             os.environ["OPENSEARCH_HOST"] = "css-master0.example"
             os.environ["OPENSEARCH_KNOX_URL"] = "https://gw/cdp-proxy-api/opensearch/"
+            os.environ["OPENSEARCH_KNOX_USER"] = "u"
+            os.environ["OPENSEARCH_KNOX_PASSWORD"] = "p"
+            os.environ["OPENSEARCH_KNOX_AUTH"] = "basic"
             sync_opensearch_env_aliases()
             self.assertEqual(os.environ["OPENSEARCH_HOST"], "css-master0.example")
             self.assertNotIn("OPENSEARCH_URL", os.environ)
+            self.assertNotIn("OPENSEARCH_USER", os.environ)
+            self.assertNotIn("OPENSEARCH_AUTH", os.environ)
         finally:
             for k in list(os.environ):
                 if k.startswith("OPENSEARCH"):
