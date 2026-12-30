@@ -43,6 +43,7 @@ import {
 import { RedFleetShowcaseVisuals } from "../components/RedFleetShowcaseVisuals";
 import { AisOutlierShowcaseVisuals } from "../components/AisOutlierShowcaseVisuals";
 import { SanctionedShowcaseVisuals } from "../components/SanctionedShowcaseVisuals";
+import { AisFleetShowcaseVisuals } from "../components/AisFleetShowcaseVisuals";
 import type { FleetMessageRow } from "../lib/fleet-message-analytics";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, RED_FLEET_STAMMDATEN } from "../lib/fleet-labels";
 import { setAppHash } from "../lib/app-nav-hash";
@@ -542,7 +543,14 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
     [outlierKpi, op?.byType?.rows, op?.topMmsi?.rows, op?.recent?.rows, op?.hourly?.rows]
   );
   const ap = aisAnalytics?.panels;
-  const aisKpi = ap?.kpi?.rows?.[0];
+  const aisShowcaseInput = useMemo(
+    () => ({
+      panels: ap,
+      snapshotRows: ais?.rows,
+      source: aisAnalytics?.source,
+    }),
+    [ap, ais?.rows, aisAnalytics?.source]
+  );
   const filterSummary = [
     filters.flags.length ? `Flag: ${filters.flags.join(", ")}` : "",
     filters.vesselTypes.length ? `Typ: ${filters.vesselTypes.join(", ")}` : "",
@@ -765,73 +773,16 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
 
       {tab === "ais" && (
         <div className="analyses-ais">
-          <p className="kpi-source-line mono" style={{ marginTop: 0 }}>
-            Letzte AIS-Position pro MMSI (<code>ais_events_ice</code> LEFT JOIN <code>ships</code>).
-            Ohne Treffer in <code>ships</code> → Flagge „Unknown (kein ships-Eintrag)“ (z. B. NSB-Simulator
-            ohne <code className="mono">ships_nsb_trade_1000.sql</code> in Trino). Quelle:{" "}
-            {aisAnalytics?.source ?? "…"}
-            {filterSummary ? ` · Filter: ${filterSummary}` : " · Kein Filter aktiv"}
-            {aisAnalytics?.fallbackReason ? ` — fallback (${aisAnalytics.fallbackReason})` : ""}
-          </p>
-          <div className="kpi-row">
-            <div className="kpi">
-              <div className="kpi-value">{Number(aisKpi?.total_ships ?? 0)}</div>
-              <div className="kpi-label">Schiffe (unique MMSI)</div>
-            </div>
-            <div className="kpi">
-              <div className="kpi-value mono" style={{ fontSize: 22 }}>
-                {Number(aisKpi?.avg_sog ?? 0).toFixed(1)}
-              </div>
-              <div className="kpi-label">Ø SOG (kn)</div>
-            </div>
-            <div className="kpi">
-              <div className="kpi-value mono" style={{ fontSize: 22 }}>
-                {Number(aisKpi?.underway_count ?? 0)}
-              </div>
-              <div className="kpi-label">Underway (SOG ≥ 0,5)</div>
-            </div>
-            <div className="kpi" title="MMSI ohne passenden Eintrag in defense.ships">
-              <div className="kpi-value mono" style={{ fontSize: 22 }}>
-                {Number(aisKpi?.ohne_ships_eintrag ?? 0)}
-              </div>
-              <div className="kpi-label">Ohne ships-Eintrag</div>
-            </div>
-          </div>
-          <div className="analyses-grid analyses-ais-grid">
-            <section className="panel">
-              <h2 className="panel-title">Schiffe nach Flagge</h2>
-              <p className="panel-subtitle">Anzahl Einheiten pro Flaggenstaat</p>
-              <ChartBars data={chartRows(ap?.byFlag?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Schiffe nach Typ</h2>
-              <p className="panel-subtitle">vessel_type aus ships</p>
-              <ChartPie data={chartRows(ap?.byType?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Top Zielhäfen</h2>
-              <p className="panel-subtitle">AIS Destination (letzte Meldung)</p>
-              <ChartBars data={chartRows(ap?.topDestinations?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Navigationsstatus</h2>
-              <p className="panel-subtitle">AIS status</p>
-              <ChartPie data={chartRows(ap?.byStatus?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Geschwindigkeit</h2>
-              <p className="panel-subtitle">SOG-Bänder (letzte Position)</p>
-              <ChartBars data={chartRows(ap?.bySpeedBand?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Ø SOG nach Flagge</h2>
-              <p className="panel-subtitle">Durchschnittliche SOG pro Flaggenstaat</p>
-              <ChartBars data={chartRows(ap?.avgSogByFlag?.rows)} />
-            </section>
-          </div>
+          <AisFleetShowcaseVisuals
+            {...aisShowcaseInput}
+            fallbackReason={aisAnalytics?.fallbackReason}
+            filterSummary={filterSummary}
+          />
           <section className="panel" style={{ marginTop: 8 }}>
-            <h2 className="panel-title">AIS Snapshot (gefiltert)</h2>
-            <p className="panel-subtitle">Entspricht Filter Rail — max. 500 Zeilen</p>
+            <h2 className="panel-title">AIS snapshot (gefiltert)</h2>
+            <p className="panel-subtitle mono">
+              Letzte AIS-Position pro MMSI (<code>ais_events_ice</code> ⋈ <code>ships</code>) · max. 500 Zeilen
+            </p>
             <DataTable columns={ais?.columns ?? []} rows={(ais?.rows ?? []).slice(0, 120)} />
           </section>
         </div>
