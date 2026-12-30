@@ -3751,6 +3751,50 @@ button.kpi.kpi--link:hover {
   align-items: flex-end;
 }
 
+.socmint-os-search-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: min(100%, 520px);
+}
+
+.socmint-search-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.socmint-search-examples-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.socmint-search-chip {
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: inherit;
+  cursor: pointer;
+}
+
+.socmint-search-chip:hover:not(:disabled) {
+  border-color: var(--accent-amber, #ffb020);
+}
+
+.socmint-search-chip--active {
+  border-color: var(--accent-amber, #ffb020);
+  background: rgba(255, 176, 32, 0.12);
+}
+
+.socmint-search-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .socmint-toolbar select {
   margin-left: 6px;
   background: var(--bg-elevated);
