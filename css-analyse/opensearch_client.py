@@ -58,8 +58,12 @@ def sync_opensearch_env_aliases() -> None:
     """Map triton-ui / Knox env names onto OPENSEARCH_* for ingest jobs."""
     host = (os.environ.get("OPENSEARCH_HOST") or "").strip()
     knox_url = (os.environ.get("OPENSEARCH_KNOX_URL") or "").strip()
-    # css-analyse on CML uses CSS master + kerberos; Knox stays on triton-ui Application only.
-    if knox_url and not host and not (os.environ.get("OPENSEARCH_URL") or "").strip():
+    # CML ingest targets CSS master :9200 + Kerberos. Application Knox vars on the *project*
+    # env must not override OPENSEARCH_AUTH or credentials (causes 401 after kinit).
+    if host:
+        return
+    # css-analyse without OPENSEARCH_HOST may use Knox URL on OPENSEARCH_URL (non-default).
+    if knox_url and not (os.environ.get("OPENSEARCH_URL") or "").strip():
         os.environ["OPENSEARCH_URL"] = knox_url
     for src, dst in (
         ("OPENSEARCH_KNOX_USER", "OPENSEARCH_USER"),
