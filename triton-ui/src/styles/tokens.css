@@ -1049,6 +1049,76 @@ button.kpi.kpi--link:hover {
   margin-top: 2px;
 }
 
+.fleet-gauge-row {
+  margin-bottom: 12px;
+}
+
+.fleet-gauge-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 16px 20px;
+}
+
+.fleet-mini-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fleet-mini-gauge-head {
+  text-align: center;
+  width: 100%;
+}
+
+.fleet-mini-gauge-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #e6edf3);
+}
+
+.fleet-mini-gauge-sub {
+  display: block;
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.fleet-mini-gauge-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.fleet-mini-gauge-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid var(--border-subtle, #2a3540);
+  padding: 3px 0;
+}
+
+.fleet-mini-gauge-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 72%;
+}
+
+.fleet-mini-gauge-val {
+  color: var(--text-primary, #e6edf3);
+}
+
+.fleet-stanag-grid {
+  margin-bottom: 12px;
+}
+
 .socmint-analytics .socmint-gauge-row {
   margin-bottom: 4px;
 }
