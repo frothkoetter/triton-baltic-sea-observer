@@ -1338,12 +1338,17 @@ button.kpi.kpi--link:hover {
   background: var(--bg-elevated);
 }
 
+.fleet-stream-scroll {
+  overflow-x: auto;
+  overflow-y: visible;
+  max-width: 100%;
+  padding-bottom: 4px;
+}
+
 .fleet-stream {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 420px;
-  overflow: auto;
 }
 
 .fleet-stream-lane {
@@ -1368,8 +1373,8 @@ button.kpi.kpi--link:hover {
 .fleet-stream-lane-track {
   position: relative;
   min-height: 88px;
-  overflow-x: auto;
-  overflow-y: visible;
+  flex-shrink: 0;
+  overflow: visible;
   border-left: 1px solid var(--border-subtle);
   background: repeating-linear-gradient(
     90deg,
@@ -1476,9 +1481,8 @@ button.kpi.kpi--link:hover {
   grid-column: span 1;
 }
 
-.fleet-msg-stream-panel,
-.fleet-msg-c2-panel {
-  grid-column: span 1;
+.fleet-msg-stream-panel {
+  grid-column: 1 / -1;
 }
 
 .socmint-analytics .socmint-gauge-row {
