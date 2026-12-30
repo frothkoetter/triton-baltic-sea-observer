@@ -1,4 +1,5 @@
 *.local.env
+triton-project.env.local
 *cml-secrets*
 .env.cml.local
 __pycache__/

@@ -10,9 +10,11 @@ Usage:
   export CML_HOST='https://ml-xxxx.cloudera.site'
 
   python3 scripts/cml/set_project_environment.py \\
-    --project triton-baltic-sea-observer \\
+    --project css-analyse \\
     --env-file scripts/cml/triton-project.env.local \\
     --dry-run
+
+  # Or set CML_PROJECT_NAME=css-analyse in the env file (not pushed to CML).
 
 Secrets belong in the local env file only (never commit *.local.env).
 """
@@ -158,7 +160,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cml-host", default=os.environ.get("CML_HOST", ""))
     parser.add_argument("--api-key", default=os.environ.get("CML_API_KEY", ""))
-    parser.add_argument("--project", help="Project name (exact or search substring)")
+    parser.add_argument(
+        "--project",
+        default=os.environ.get("CML_PROJECT_NAME", ""),
+        help="Project name (exact or search substring); default: CML_PROJECT_NAME env",
+    )
     parser.add_argument("--project-id", help="Project UUID (skips name lookup)")
     parser.add_argument(
         "--env-file",
@@ -189,13 +195,23 @@ def main() -> int:
     base = strip_host(args.cml_host)
     token = args.api_key.strip()
     updates = _parse_dotenv(args.env_file.resolve())
+    file_project = updates.pop("CML_PROJECT_NAME", "").strip()
+    project_name = (args.project or file_project or "").strip()
+    if not args.project_id and not project_name:
+        print(
+            "Set --project, export CML_PROJECT_NAME, or add CML_PROJECT_NAME=<workbench project> "
+            "to the env file (that key is not sent to CML).",
+            file=sys.stderr,
+        )
+        return 2
+
     if not updates:
         print("No variables in env file", file=sys.stderr)
         return 2
 
     ca = args.ca_cert.strip() or None
     pid, pname = resolve_project_id(
-        base, token, project_id=args.project_id, project_name=args.project, ca_cert=ca
+        base, token, project_id=args.project_id, project_name=project_name or None, ca_cert=ca
     )
 
     print(f"Project: {pname} ({pid})")
