@@ -8,6 +8,7 @@ Operational runbook aligned with **Cloudera Runtime — Working with Cloudera Se
 |-------|------|
 | Knox JWT / PAM, `authinfo` | [`nifi-flow/docs/CSS_USER_AUTH_PBC.md`](../nifi-flow/docs/CSS_USER_AUTH_PBC.md) |
 | DLS testing, `ranger_role`, profile search | [`nifi-flow/docs/DLS_SECURITY_CSS_TESTING.md`](../nifi-flow/docs/DLS_SECURITY_CSS_TESTING.md) |
+| DLS by **`security_level`** (range policies, Query DSL) | [`TRITON_OPS_TEXT_DLS_SECURITY_LEVEL.md`](./TRITON_OPS_TEXT_DLS_SECURITY_LEVEL.md) |
 | Ingest + labeling | [`css-analyse/README.md`](../css-analyse/README.md), [`css-analyse/security_labeling.py`](../css-analyse/security_labeling.py) |
 | Application env (Knox) | [`scripts/cml/triton-application-dcs.env.example`](../scripts/cml/triton-application-dcs.env.example) |
 
@@ -90,6 +91,16 @@ On **Document Level Security** for index `triton_ops_text`, one rule for group `
 ```
 
 Add roles for higher clearances in separate rules or combined `terms` lists. Multiple matching filters are combined with **OR** (Cloudera docs).
+
+### Ranger DLS policy (clearance range on `security_level`)
+
+Alternative to role `terms`: **read-down** by ingested integer **1–6** (`security_level` ≤ user max). One Document filter per Ranger group, e.g. confidential analysts (`M = 3`):
+
+```json
+{"range": {"security_level": {"lte": 3}}}
+```
+
+Persona table, strict mode (`exists`), and combined `bool` with `ranger_role`: [`TRITON_OPS_TEXT_DLS_SECURITY_LEVEL.md`](./TRITON_OPS_TEXT_DLS_SECURITY_LEVEL.md).
 
 ### Phase 1 vs strict
 

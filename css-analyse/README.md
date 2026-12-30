@@ -121,7 +121,7 @@ Tests: `python3 tests/test_security_labeling.py`
 ### Ranger DLS (operations)
 
 1. Grant index **read** on `triton_ops_text` for the Knox/workload principal (DLS alone does not grant access).
-2. Add **Document Level Security** rules with `terms` on `ranger_role` (roles from `security_labeling.py`).
+2. Add **Document Level Security** rules with `terms` on `ranger_role` (roles from `security_labeling.py`), or **range** on `security_level` — [`docs/TRITON_OPS_TEXT_DLS_SECURITY_LEVEL.md`](../docs/TRITON_OPS_TEXT_DLS_SECURITY_LEVEL.md).
 3. **Strict mode:** after backfill, documents without `ranger_role` stay visible in Phase 1 — re-ingest or accept until policies tighten.
 
 Full steps: [`docs/CSS_AUTH_DLS_RUNBOOK.md`](../docs/CSS_AUTH_DLS_RUNBOOK.md).
