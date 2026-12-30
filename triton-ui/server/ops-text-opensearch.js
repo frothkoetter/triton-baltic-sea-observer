@@ -291,16 +291,20 @@ export async function searchSocmintSemanticOpenSearch(
 
   let queryVector = vector;
   let embeddingBackend;
+  let embedMs = 0;
   if (!queryVector) {
     if (typeof embedQuery !== "function") {
       throw new Error("embedQuery required for semantic search");
     }
+    const tEmbed = performance.now();
     const embedded = await embedQuery(queryText);
+    embedMs = Math.round(performance.now() - tEmbed);
     queryVector = embedded.vector;
     embeddingBackend = embedded.backend;
   }
 
   const index = indexName();
+  const tOs = performance.now();
   const body = buildSocmintKnnSearchBody({
     vector: queryVector,
     size,
@@ -309,6 +313,7 @@ export async function searchSocmintSemanticOpenSearch(
     platform,
   });
   const { data } = await opensearchRequest("POST", `${index}/_search`, body);
+  const opensearchRoundTripMs = Math.round(performance.now() - tOs);
   const { messages, total, tookMs } = hitsToSocmintMessages(data);
   return {
     ok: true,
@@ -317,6 +322,8 @@ export async function searchSocmintSemanticOpenSearch(
     total,
     messages,
     tookMs,
+    embedMs,
+    opensearchRoundTripMs,
     query: queryText,
     embeddingBackend,
   };
