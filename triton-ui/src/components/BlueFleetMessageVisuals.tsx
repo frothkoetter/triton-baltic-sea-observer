@@ -1,4 +1,12 @@
-import { useMemo } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { FleetMessageRow } from "../lib/fleet-message-analytics";
 import {
   SUBJECT_META,
@@ -11,7 +19,85 @@ import {
   timeSpanLabel,
   type MessageSubjectCode,
   STREAM_LANES,
+  type StreamItem,
+  type StreamLaneId,
 } from "../lib/fleet-message-analytics";
+
+type StreamTipState = { x: number; y: number; lines: string[] };
+
+type StreamTipCtx = {
+  showTip: (e: React.MouseEvent, lines: string[]) => void;
+  hideTip: () => void;
+};
+
+const FleetStreamTipContext = createContext<StreamTipCtx | null>(null);
+
+function useFleetStreamTip(): StreamTipCtx {
+  const ctx = useContext(FleetStreamTipContext);
+  if (!ctx) throw new Error("useFleetStreamTip outside FleetMessageStreamTooltip");
+  return ctx;
+}
+
+function FleetMessageStreamTooltip({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<StreamTipState | null>(null);
+
+  const showTip = useCallback((e: React.MouseEvent, lines: string[]) => {
+    const el = ref.current;
+    if (!el || !lines.length) return;
+    const box = el.getBoundingClientRect();
+    const pad = 12;
+    let x = e.clientX - box.left + pad;
+    let y = e.clientY - box.top + pad;
+    const maxW = 260;
+    const estH = lines.length * 15 + 12;
+    if (x + maxW > box.width) x = e.clientX - box.left - maxW - pad;
+    if (y + estH > box.height) y = e.clientY - box.top - estH - pad;
+    setTip({ x: Math.max(4, x), y: Math.max(4, y), lines });
+  }, []);
+
+  const hideTip = useCallback(() => setTip(null), []);
+
+  return (
+    <FleetStreamTipContext.Provider value={{ showTip, hideTip }}>
+      <div ref={ref} className="fleet-stream-tooltip-wrap" onMouseLeave={hideTip}>
+        {children}
+        {tip ? (
+          <div className="fleet-stream-tooltip" style={{ left: tip.x, top: tip.y }} role="tooltip">
+            {tip.lines.map((line, i) => (
+              <div key={`${line}-${i}`} className="fleet-stream-tooltip-line">
+                {line}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </FleetStreamTipContext.Provider>
+  );
+}
+
+function streamPillTipLines(m: StreamItem): string[] {
+  const meta = SUBJECT_META[m.subject];
+  const zulu = m.ts ? formatZulu(m.ts) : null;
+  const lines = [
+    m.unitName,
+    `${m.unitClass} · ${meta.short}`,
+    meta.label,
+    `From ${m.from} → ${m.to}`,
+    `Destination: ${m.destLabel} (${m.destBucket === "peer" ? "peer-to-peer" : "command"})`,
+    `DTG ${m.dtgLabel}${zulu ? ` · ${zulu}` : ""}`,
+  ];
+  return lines;
+}
+
+function streamLaneTipLines(laneId: StreamLaneId, count: number): string[] {
+  const lane = STREAM_LANES.find((l) => l.id === laneId);
+  return [
+    lane?.label ?? laneId,
+    `${count} message${count === 1 ? "" : "s"} on this lane`,
+    "Hover pills for sender, subject, and routing detail",
+  ];
+}
 
 type Props = {
   rows: FleetMessageRow[] | undefined;
@@ -75,15 +161,15 @@ export function BlueFleetChronologicalStream({ rows }: Props) {
   const spanLabel = timeSpanLabel(stream.tMin, stream.tMax);
 
   return (
-    <section className="panel fleet-msg-panel fleet-msg-stream-panel fleet-msg-stream-panel--page-bottom fleet-msg-stream-panel--dense">
-      <header className="fleet-msg-head fleet-msg-head--compact">
+    <section className="panel fleet-msg-panel fleet-msg-stream-panel fleet-msg-stream-panel--page-bottom">
+      <header className="fleet-msg-head">
         <h2 className="panel-title">Chronological message stream</h2>
         <p className="panel-subtitle">
           n={messages.length} · {spanLabel} · {Math.round(stream.spanMinutes)} min ·{" "}
           {stream.ratePerMin.toFixed(1)} msg/min
         </p>
       </header>
-      <FleetMessageStream stream={stream} messages={messages} dense />
+      <FleetMessageStream stream={stream} messages={messages} />
     </section>
   );
 }
@@ -353,7 +439,7 @@ function FleetCommMatrix({ matrix }: { matrix: ReturnType<typeof buildCommMatrix
 
 const STREAM_PILL_MIN_PX = 68;
 const STREAM_TRACK_PAD_PX = 20;
-const STREAM_LANE_STEP_PX = 16;
+const STREAM_LANE_STEP_PX = 22;
 const STREAM_LABEL_COL_PX = 88;
 const STREAM_PX_PER_MIN = 6;
 const STREAM_MAX_TRACK_PX = 720;
@@ -414,16 +500,59 @@ function FleetMessageStream({
   const activeLanes = STREAM_LANES.filter((lane) => (laneCounts.get(lane.id) ?? 0) > 0);
 
   return (
-    <div className="fleet-stream-scroll">
-      <div className="fleet-stream-inner" style={{ minWidth: trackMinWidth }}>
-        {(dense ? activeLanes : STREAM_LANES).map((lane) => {
+    <FleetMessageStreamTooltip>
+      <div className="fleet-stream-scroll">
+        <div className="fleet-stream-inner" style={{ minWidth: trackMinWidth }}>
+          <FleetStreamLanes
+            dense={dense}
+            activeLanes={activeLanes}
+            stream={stream}
+            laneCounts={laneCounts}
+            timeTicks={timeTicks}
+            innerWidth={innerWidth}
+            xForFrac={xForFrac}
+          />
+        </div>
+      </div>
+    </FleetMessageStreamTooltip>
+  );
+}
+
+function FleetStreamLanes({
+  dense,
+  activeLanes,
+  stream,
+  laneCounts,
+  timeTicks,
+  innerWidth,
+  xForFrac,
+}: {
+  dense: boolean;
+  activeLanes: (typeof STREAM_LANES)[number][];
+  stream: ReturnType<typeof buildMessageStream>;
+  laneCounts: Map<string, number>;
+  timeTicks: { frac: number; label: string }[];
+  innerWidth: number;
+  xForFrac: (frac: number) => number;
+}) {
+  const { showTip, hideTip } = useFleetStreamTip();
+
+  return (
+    <>
+      {(dense ? activeLanes : STREAM_LANES).map((lane) => {
           const laneItems = stream.items.filter((m) => m.lane === lane.id);
           const count = laneCounts.get(lane.id) ?? 0;
           if (dense && count === 0) return null;
           const trackHeight = Math.max(dense ? 22 : 40, 6 + count * STREAM_LANE_STEP_PX);
+          const laneTip = streamLaneTipLines(lane.id, count);
           return (
             <div key={lane.id} className="fleet-stream-lane">
-              <div className="fleet-stream-lane-label">
+              <div
+                className="fleet-stream-lane-label fleet-stream-hit"
+                onMouseEnter={(e) => showTip(e, laneTip)}
+                onMouseMove={(e) => showTip(e, laneTip)}
+                onMouseLeave={hideTip}
+              >
                 {lane.label}
                 {count > 0 ? <span className="mono fleet-stream-lane-count"> · {count}</span> : null}
               </div>
@@ -455,23 +584,22 @@ function FleetMessageStream({
             </div>
           );
         })}
-        <div className="fleet-stream-lane fleet-stream-time-axis">
-          <div className="fleet-stream-lane-label">Timeline (Z)</div>
-          <div className="fleet-stream-axis-track" style={{ width: innerWidth }}>
-            {timeTicks.map((tick) => (
-              <span
-                key={tick.frac}
-                className="fleet-stream-axis-tick"
-                style={{ left: xForFrac(tick.frac) }}
-              >
-                <span className="fleet-stream-axis-mark" aria-hidden />
-                <span className="mono">{tick.label}</span>
-              </span>
-            ))}
-          </div>
+      <div className="fleet-stream-lane fleet-stream-time-axis">
+        <div className="fleet-stream-lane-label">Timeline (Z)</div>
+        <div className="fleet-stream-axis-track" style={{ width: innerWidth }}>
+          {timeTicks.map((tick) => (
+            <span
+              key={tick.frac}
+              className="fleet-stream-axis-tick"
+              style={{ left: xForFrac(tick.frac) }}
+            >
+              <span className="fleet-stream-axis-mark" aria-hidden />
+              <span className="mono">{tick.label}</span>
+            </span>
+          ))}
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -486,14 +614,20 @@ function StreamPill({
   top: number;
   dense?: boolean;
 }) {
+  const { showTip, hideTip } = useFleetStreamTip();
   const color = SUBJECT_META[m.subject].color;
   const ts = m.ts ? formatZulu(m.ts) : m.dtgLabel.slice(0, 5);
-  const route = `${m.from} → ${m.to}`;
+  const tipLines = streamPillTipLines(m);
+  const bindTip = {
+    onMouseEnter: (e: React.MouseEvent) => showTip(e, tipLines),
+    onMouseMove: (e: React.MouseEvent) => showTip(e, tipLines),
+    onMouseLeave: hideTip,
+  };
   return (
     <div
-      className={`fleet-stream-pill${dense ? " fleet-stream-pill--dense" : ""}`}
+      className={`fleet-stream-pill fleet-stream-hit${dense ? " fleet-stream-pill--dense" : ""}`}
       style={{ left: leftPx, top, borderColor: color, background: `${color}22` }}
-      title={route}
+      {...bindTip}
     >
       {dense ? (
         <span className="fleet-stream-pill-line mono">
