@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildSocmintKnnSearchBody,
   buildSocmintIndexFilters,
+  computeSocmintKnnK,
   mapOpsDocToSocmintRow,
 } from "./ops-text-opensearch.js";
 import {
@@ -51,6 +52,19 @@ test("buildSocmintKnnSearchBody wraps 768 knn with socmint filters", () => {
   assert.equal(buildSocmintIndexFilters({}).length, 1);
   assert.equal(body.query.bool.must[0].knn.vector_embedding.vector.length, 768);
   assert.ok(body.query.bool.must[0].knn.vector_embedding.k >= 20);
+});
+
+test("computeSocmintKnnK honors OPENSEARCH_KNN_DLS_K_FACTOR", () => {
+  const prev = process.env.OPENSEARCH_KNN_DLS_K_FACTOR;
+  try {
+    assert.equal(computeSocmintKnnK(20, 0), 20);
+    process.env.OPENSEARCH_KNN_DLS_K_FACTOR = "3";
+    assert.equal(computeSocmintKnnK(20, 0), 60);
+    assert.equal(computeSocmintKnnK(20, 10), 90);
+  } finally {
+    if (prev === undefined) delete process.env.OPENSEARCH_KNN_DLS_K_FACTOR;
+    else process.env.OPENSEARCH_KNN_DLS_K_FACTOR = prev;
+  }
 });
 
 test("buildKnoxAuthHeaders bearer strips Bearer prefix", () => {

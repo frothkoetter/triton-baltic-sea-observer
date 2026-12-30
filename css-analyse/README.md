@@ -13,7 +13,7 @@ CML jobs to index **Iceberg** message tables into **Cloudera Semantic Search** (
 - **`vector_embedding`** — `knn_vector`, dimension **768** (same default as NiFi **PutCssVector**)
 - **`security_level`** — integer **1–6** (inferred from text markings)
 - **`released_to`** — release string (`NATO_UNCLASSIFIED_TRAINING`, `REL_TO_…`, …)
-- **`ranger_role`** — keyword list for Knox DLS (map in Ranger to user roles)
+- **`ranger_role`** — keyword list for Knox DLS (map in Ranger to user roles; see [`docs/CSS_AUTH_DLS_RUNBOOK.md`](../docs/CSS_AUTH_DLS_RUNBOOK.md))
 - **`source_type`** — `socmint` | `surveillance`
 
 Doctrine PDFs stay in **`triton_ttyd_nato_rag`**; this index is live/sim message text only.
@@ -117,6 +117,14 @@ One-time: `bash css-analyse/cdsw-build.sh`. Project env: `TRINO_*` + `OPENSEARCH
 Optional after a large reindex on the OpenSearch master: `POST …/triton_ops_text/_forcemerge?max_num_segments=1`
 
 Tests: `python3 tests/test_security_labeling.py`
+
+### Ranger DLS (operations)
+
+1. Grant index **read** on `triton_ops_text` for the Knox/workload principal (DLS alone does not grant access).
+2. Add **Document Level Security** rules with `terms` on `ranger_role` (roles from `security_labeling.py`).
+3. **Strict mode:** after backfill, documents without `ranger_role` stay visible in Phase 1 — re-ingest or accept until policies tighten.
+
+Full steps: [`docs/CSS_AUTH_DLS_RUNBOOK.md`](../docs/CSS_AUTH_DLS_RUNBOOK.md).
 
 **Security levels:** SOCMINT stays **1** unless explicit markings. **Surveillance/STANAG** uses **2–6** from `report_class` (POSREP→2, SITREP/SOCINT→3, FRAGO/WMSG→4) plus ops keywords (submarine, EMCON, ROE, …). Re-run `ops_text_ingest.py` to refresh labels in OpenSearch.
 
