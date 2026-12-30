@@ -4610,6 +4610,478 @@ body.lagebild-map-fs-active {
   flex-wrap: wrap;
 }
 
+.ais-fleet-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ais-fleet-hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, rgba(13, 40, 64, 0.55), rgba(10, 16, 26, 0.92));
+}
+
+.ais-fleet-hero-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.ais-fleet-hero-sub,
+.ais-fleet-hero-snap {
+  margin: 6px 0 0;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.ais-fleet-hero-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  min-width: min(100%, 520px);
+}
+
+.ais-fleet-kpi {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.ais-fleet-kpi-label {
+  display: block;
+  font-size: 8px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ais-fleet-kpi-val {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.ais-fleet-kpi-foot {
+  font-size: 8px;
+  color: #66bb6a;
+}
+
+.ais-fleet-kpi--cyan .ais-fleet-kpi-val {
+  color: #4dd0e1;
+}
+
+.ais-fleet-kpi--alert .ais-fleet-kpi-val {
+  color: #ef9a9a;
+}
+
+.ais-fleet-section-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ais-fleet-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ais-fleet-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.15);
+  min-height: 120px;
+}
+
+.ais-fleet-card-title {
+  margin: 0 0 8px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ais-fleet-hbars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 9px;
+}
+
+.ais-fleet-hbars li {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.ais-fleet-bar-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.ais-fleet-bar-track span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #4fc3f7, #26c6da);
+}
+
+.ais-fleet-band--open .ais-fleet-bar-track span {
+  background: linear-gradient(90deg, #26c6da, #4dd0e1);
+}
+
+.ais-fleet-band--coastal .ais-fleet-bar-track span {
+  background: linear-gradient(90deg, #ffb74d, #ff9800);
+}
+
+.ais-fleet-band--slow .ais-fleet-bar-track span {
+  background: linear-gradient(90deg, #ef5350, #e53935);
+}
+
+.ais-fleet-band--static .ais-fleet-bar-track span {
+  background: #ec407a;
+}
+
+.ais-fleet-donut-wrap {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ais-fleet-donut {
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+}
+
+.ais-fleet-type-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ais-fleet-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+
+.ais-fleet-dest-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ais-fleet-nav-layout,
+.ais-fleet-sankey-layout,
+.ais-fleet-ports-layout,
+.ais-fleet-kin-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+  gap: 10px;
+  align-items: start;
+}
+
+.ais-fleet-nav-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ais-fleet-crosstab {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8px;
+}
+
+.ais-fleet-crosstab th,
+.ais-fleet-crosstab td {
+  border: 1px solid var(--border-subtle);
+  padding: 4px;
+  text-align: center;
+}
+
+.ais-fleet-crosstab td:first-child {
+  text-align: left;
+}
+
+.ais-fleet-status--engine .ais-fleet-bar-track span {
+  background: #4dd0e1;
+}
+
+.ais-fleet-status--underway .ais-fleet-bar-track span {
+  background: #26a69a;
+}
+
+.ais-fleet-compass {
+  width: 100%;
+  max-width: 220px;
+  margin: 0 auto;
+  display: block;
+}
+
+.ais-fleet-compass-bg {
+  fill: rgba(10, 20, 30, 0.6);
+  stroke: var(--border-subtle);
+}
+
+.ais-fleet-compass-grid {
+  stroke: rgba(77, 163, 255, 0.12);
+}
+
+.ais-fleet-compass-lobe {
+  fill-opacity: 0.45;
+}
+
+.ais-fleet-compass-lobe--ne {
+  fill: #4dd0e1;
+}
+
+.ais-fleet-compass-lobe--sw {
+  fill: #ff9800;
+}
+
+.ais-fleet-compass-label {
+  fill: #8b9cab;
+  font-size: 8px;
+}
+
+.ais-fleet-aside {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.12);
+  font-size: 9px;
+}
+
+.ais-fleet-aside-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 8px;
+}
+
+.ais-fleet-aside-sub {
+  margin: 8px 0 4px;
+  font-size: 8px;
+  color: var(--text-muted);
+}
+
+.ais-fleet-aside-hint {
+  margin: 0 0 6px;
+  font-size: 8px;
+  color: var(--text-muted);
+}
+
+.ais-fleet-aside-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ais-fleet-aside-row--cyan span:last-child {
+  color: #4dd0e1;
+}
+
+.ais-fleet-aside-row--alert span:last-child {
+  color: #ef9a9a;
+}
+
+.ais-fleet-insights {
+  margin: 0;
+  padding-left: 14px;
+  font-size: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ais-fleet-sankey {
+  width: 100%;
+  min-height: 280px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.ais-fleet-sankey-label {
+  fill: #e6edf3;
+  font-size: 7px;
+}
+
+.ais-fleet-sankey-n {
+  fill: #8b9cab;
+  font-size: 6px;
+}
+
+.ais-fleet-sankey-node {
+  fill: rgba(55, 71, 79, 0.8);
+  stroke: var(--border-subtle);
+}
+
+.ais-fleet-port-stacks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ais-fleet-port-stacks li {
+  display: grid;
+  grid-template-columns: 16px minmax(80px, 1fr) 1.4fr auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.ais-fleet-stack-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--border-subtle);
+}
+
+.ais-fleet-flag {
+  opacity: 0.7;
+  font-size: 8px;
+}
+
+.ais-fleet-recent-calls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 9px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ais-fleet-recent-calls li {
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ais-fleet-sog-chart {
+  width: 100%;
+  height: auto;
+}
+
+.ais-fleet-sog-zone--static {
+  fill: rgba(229, 57, 53, 0.15);
+}
+
+.ais-fleet-sog-zone--slow {
+  fill: rgba(255, 152, 0, 0.12);
+}
+
+.ais-fleet-sog-zone--coastal {
+  fill: rgba(255, 193, 7, 0.1);
+}
+
+.ais-fleet-sog-zone--open {
+  fill: rgba(38, 198, 218, 0.08);
+}
+
+.ais-fleet-sog-line {
+  fill: none;
+  stroke: #4dd0e1;
+  stroke-width: 2;
+}
+
+.ais-fleet-chart-axis {
+  fill: #8b9cab;
+  font-size: 8px;
+}
+
+.ais-fleet-boxplots {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 8px;
+}
+
+.ais-fleet-box {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 6px;
+  align-items: center;
+}
+
+.ais-fleet-box-track {
+  position: relative;
+  height: 10px;
+  background: var(--border-subtle);
+  border-radius: 3px;
+}
+
+.ais-fleet-box-whisker {
+  position: absolute;
+  top: 4px;
+  height: 2px;
+  background: #78909c;
+}
+
+.ais-fleet-box-iqr {
+  position: absolute;
+  top: 1px;
+  height: 8px;
+  background: rgba(77, 208, 225, 0.45);
+  border: 1px solid #4dd0e1;
+}
+
+.ais-fleet-alert {
+  margin-top: 8px;
+  padding: 6px;
+  border-radius: 4px;
+  background: rgba(229, 57, 53, 0.15);
+  border: 1px solid rgba(229, 57, 53, 0.45);
+  color: #ef9a9a;
+  font-size: 8px;
+}
+
+@media (max-width: 960px) {
+  .ais-fleet-overview-grid,
+  .ais-fleet-nav-layout,
+  .ais-fleet-ports-layout,
+  .ais-fleet-kin-layout,
+  .ais-fleet-sankey-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ais-fleet-recent-calls {
+    grid-template-columns: 1fr;
+  }
+}
+
 .analyses-ais-grid .panel {
   min-height: 300px;
 }
