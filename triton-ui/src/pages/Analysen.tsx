@@ -28,7 +28,10 @@ import {
   type ScatterPoint,
 } from "../lib/buoy-analytics";
 import { BlueFleetGaugeStrip } from "../components/BlueFleetGaugeStrip";
-import { BlueFleetMessageVisuals } from "../components/BlueFleetMessageVisuals";
+import {
+  BlueFleetChronologicalStream,
+  BlueFleetMessageVisuals,
+} from "../components/BlueFleetMessageVisuals";
 import { RedFleetShowcaseVisuals } from "../components/RedFleetShowcaseVisuals";
 import type { FleetMessageRow } from "../lib/fleet-message-analytics";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, RED_FLEET_STAMMDATEN } from "../lib/fleet-labels";
@@ -585,6 +588,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
               />
             </section>
           </div>
+          <BlueFleetChronologicalStream rows={(p?.recentMessages?.rows ?? []) as FleetMessageRow[]} />
         </div>
       )}
 

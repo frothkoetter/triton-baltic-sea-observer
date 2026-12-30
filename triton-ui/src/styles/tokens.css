@@ -1119,8 +1119,7 @@ button.kpi.kpi--link:hover {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-areas:
-    "sankey matrix"
-    "stream stream";
+    "sankey matrix";
   gap: 8px;
   margin-bottom: 12px;
   font-size: 11px;
@@ -1174,14 +1173,12 @@ button.kpi.kpi--link:hover {
 
 .fleet-sankey-svg-wrap {
   width: 100%;
-  max-width: 280px;
 }
 
 .fleet-sankey {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 130px;
+  height: 168px;
   background: linear-gradient(180deg, rgba(20, 27, 34, 0.5), transparent);
   border-radius: 4px;
 }
@@ -1544,8 +1541,9 @@ button.kpi.kpi--link:hover {
   grid-area: matrix;
 }
 
-.fleet-msg-stream-panel {
-  grid-area: stream;
+.fleet-msg-stream-panel--page-bottom {
+  margin-top: 12px;
+  width: 100%;
 }
 
 .red-fleet-showcase {
