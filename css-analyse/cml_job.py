@@ -24,22 +24,6 @@ def _package_root() -> Path:
     raise RuntimeError("css-analyse not found — job script must be css-analyse/cml_job.py")
 
 
-def _sync_trino_env_from_lagebild() -> None:
-    mapping = {
-        "LAGEBILD_TRINO_USER": "TRINO_USER",
-        "LAGEBILD_TRINO_PASSWORD": "TRINO_PASSWORD",
-        "LAGEBILD_TRINO_HOST": "TRINO_HOST",
-        "LAGEBILD_TRINO_PORT": "TRINO_PORT",
-        "LAGEBILD_TRINO_CATALOG": "TRINO_CATALOG",
-        "LAGEBILD_TRINO_SCHEMA": "TRINO_SCHEMA",
-        "LAGEBILD_TRINO_HTTP_SCHEME": "TRINO_HTTP_SCHEME",
-    }
-    for src, dst in mapping.items():
-        val = os.environ.get(src, "").strip()
-        if val and not os.environ.get(dst, "").strip():
-            os.environ[dst] = val
-
-
 def _in_jupyter_kernel() -> bool:
     return (
         "ipykernel" in sys.modules
@@ -58,7 +42,9 @@ def _run() -> int:
     root = _package_root()
     os.chdir(root)
     sys.path.insert(0, str(root))
-    _sync_trino_env_from_lagebild()
+    from trino_env import prepare_trino_env
+
+    prepare_trino_env()
     from kerberos_ticket import ensure_opensearch_kerberos_ticket
     from opensearch_client import sync_opensearch_env_aliases
 

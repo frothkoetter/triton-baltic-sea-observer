@@ -122,6 +122,9 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"document_id schema version: {DOC_ID_SCHEMA_VERSION}")
 
+    from trino_env import prepare_trino_env
+
+    prepare_trino_env()
     sync_opensearch_env_aliases()
     ensure_opensearch_kerberos_ticket()
 

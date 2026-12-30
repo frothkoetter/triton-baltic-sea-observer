@@ -18,6 +18,9 @@ from trino.auth import BasicAuthentication
 
 
 def trino_connect():
+    from trino_env import prepare_trino_env
+
+    prepare_trino_env()
     host = os.environ["TRINO_HOST"].strip()
     port = int(os.environ.get("TRINO_PORT", "443"))
     user = os.environ["TRINO_USER"].strip()
