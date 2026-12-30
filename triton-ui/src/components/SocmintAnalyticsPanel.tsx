@@ -54,6 +54,7 @@ type Props = {
   /** Knox Volltext hit set — different source line than Trino 72h window. */
   openSearchLive?: boolean;
   searchQuery?: string;
+  searchMode?: "fulltext" | "semantic";
   hitCount?: number;
   indexTotal?: number | null;
 };
@@ -63,6 +64,7 @@ export function SocmintAnalyticsPanel({
   data,
   openSearchLive,
   searchQuery,
+  searchMode = "fulltext",
   hitCount,
   indexTotal,
 }: Props) {
@@ -75,7 +77,11 @@ export function SocmintAnalyticsPanel({
         {openSearchLive ? (
           <>
             CSS <code>triton_ops_text</code>
-            {searchQuery ? ` · Volltext „${searchQuery}"` : " · aktuelle Treffer"}
+            {searchQuery
+              ? searchMode === "semantic"
+                ? ` · Semantik „${searchQuery}"`
+                : ` · Volltext „${searchQuery}"`
+              : " · aktuelle Treffer"}
             {hitCount != null ? ` · ${hitCount} Posts in Ansicht` : ""}
             {indexTotal != null ? ` · Index socmint≈${indexTotal}` : ""}
           </>

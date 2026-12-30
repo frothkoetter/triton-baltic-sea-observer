@@ -30,6 +30,7 @@ export function socmintAnalyticsFromMessages(
   opts: {
     openSearchIndexTotal?: number | null;
     searchQuery?: string;
+    searchMode?: "fulltext" | "semantic";
     indexTotal?: number | null;
   }
 ): SocmintAnalyticsPayload {

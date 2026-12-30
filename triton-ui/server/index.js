@@ -9,7 +9,13 @@ import {
   opensearchPublicConfig,
   probeOpenSearchKnox,
   searchSocmintOpenSearch,
+  searchSocmintSemanticOpenSearch,
 } from "./ops-text-opensearch.js";
+import {
+  embedQueryText,
+  embeddingPublicConfig,
+  probeEmbeddings,
+} from "./ops-text-embeddings.js";
 import {
   getAis,
   getAisAnalytics,
@@ -430,7 +436,15 @@ app.get("/api/socmint/feed", async (_req, res) => {
 });
 
 app.get("/api/socmint/opensearch/config", (_req, res) => {
-  res.json(opensearchPublicConfig());
+  res.json({
+    ...opensearchPublicConfig(),
+    semantic: embeddingPublicConfig(),
+  });
+});
+
+app.get("/api/socmint/opensearch/semantic/probe", (_req, res) => {
+  const result = probeEmbeddings();
+  res.status(result.ok ? 200 : 503).json(result);
 });
 
 app.get("/api/socmint/opensearch/probe", async (_req, res) => {
@@ -458,6 +472,37 @@ app.get("/api/socmint/opensearch/search", async (req, res) => {
     res.json(payload);
   } catch (e) {
     res.status(e.statusCode && e.statusCode >= 400 ? e.statusCode : 502).json({
+      ok: false,
+      error: String(e.message || e),
+    });
+  }
+});
+
+app.get("/api/socmint/opensearch/semantic/search", async (req, res) => {
+  if (!opensearchKnoxConfigured()) {
+    res.status(503).json({
+      ok: false,
+      error: "OpenSearch Knox not configured (OPENSEARCH_KNOX_URL, OPENSEARCH_KNOX_TOKEN)",
+    });
+    return;
+  }
+  const q = req.query ?? {};
+  try {
+    const payload = await searchSocmintSemanticOpenSearch(
+      {
+        q: q.q,
+        size: q.size,
+        from: q.from,
+        trustTag: q.trust,
+        platform: q.platform,
+      },
+      {
+        embedQuery: async (text) => embedQueryText(text),
+      }
+    );
+    res.json(payload);
+  } catch (e) {
+    res.status(502).json({
       ok: false,
       error: String(e.message || e),
     });

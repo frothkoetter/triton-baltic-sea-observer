@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapOpsDocToSocmintRow } from "./ops-text-opensearch.js";
+import {
+  buildSocmintKnnSearchBody,
+  buildSocmintIndexFilters,
+  mapOpsDocToSocmintRow,
+} from "./ops-text-opensearch.js";
 import {
   knoxAuthMode,
   knoxBearerToken,
@@ -32,6 +36,21 @@ test("mapOpsDocToSocmintRow maps CSS ingest shape to SOCMINT row", () => {
 
 test("mapOpsDocToSocmintRow rejects missing geo", () => {
   assert.equal(mapOpsDocToSocmintRow({ text: "x" }, "id"), null);
+});
+
+test("buildSocmintKnnSearchBody wraps 768 knn with socmint filters", () => {
+  const vec = Array.from({ length: 768 }, (_, i) => i / 768);
+  const body = buildSocmintKnnSearchBody({
+    vector: vec,
+    size: 20,
+    trustTag: "SENSOR_CORROBORATED",
+    platform: "x",
+  });
+  assert.equal(body.size, 20);
+  assert.equal(body.query.bool.filter.length, 3);
+  assert.equal(buildSocmintIndexFilters({}).length, 1);
+  assert.equal(body.query.bool.must[0].knn.vector_embedding.vector.length, 768);
+  assert.ok(body.query.bool.must[0].knn.vector_embedding.k >= 20);
 });
 
 test("buildKnoxAuthHeaders bearer strips Bearer prefix", () => {
