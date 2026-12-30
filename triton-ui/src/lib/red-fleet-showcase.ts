@@ -232,7 +232,7 @@ export function formatRedFleetBaseLabel(homeBase: string): string {
   return `${s} Base`;
 }
 
-function titleCategory(category: string): string {
+export function titleCategory(category: string): string {
   if (!category) return "Other";
   return category
     .split(" ")

@@ -27,6 +27,7 @@ import {
   RUS_CATEGORY_COLORS,
 } from "../lib/red-fleet-showcase";
 import { RedFleetDeploymentFlow } from "./RedFleetDeploymentFlow";
+import { RedFleetKinematicOutliers } from "./RedFleetKinematicOutliers";
 
 const TOOLTIP = {
   contentStyle: { background: "#1C2630", border: "1px solid #2A3540", color: "#E6EDF3" },
@@ -78,6 +79,8 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
       <section className="panel red-fleet-showcase-panel red-fleet-showcase-wide red-fleet-deploy-panel">
         <RedFleetDeploymentFlow flow={view.deploymentFlow} />
       </section>
+
+      <RedFleetKinematicOutliers units={view.units} />
 
       <section className="panel red-fleet-showcase-panel red-fleet-showcase-wide">
         <h3 className="red-fleet-panel-title">Speed &amp; activity matrix — 24h kinematics</h3>
