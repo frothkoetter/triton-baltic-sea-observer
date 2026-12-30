@@ -1,0 +1,352 @@
+/** Red Fleet operational showcase — derived from rus_fleet registry + unit disposition. */
+
+export type RusRegistryRow = Record<string, unknown>;
+export type RusUnitRow = Record<string, unknown>;
+
+export type RedFleetUnit = {
+  mmsi: string;
+  name: string;
+  unitClass: string;
+  homeBase: string;
+  category: string;
+  missionState: string;
+  crew: number;
+  yearInService: number;
+  distHomeKm: number;
+  maxSog24h: number;
+  avgSog24h: number;
+  activity: string;
+};
+
+export const RUS_CATEGORY_COLORS: Record<string, string> = {
+  corvette: "#4FC3F7",
+  "landing ship": "#FF9800",
+  submarine: "#66BB6A",
+  support: "#F06292",
+  patrol: "#FFD54F",
+  frigate: "#42A5F5",
+  minesweeper: "#26A69A",
+  other: "#8B9CAB",
+};
+
+export const RUS_BASE_COLORS: Record<string, string> = {
+  Baltiysk: "#26C6DA",
+  Kronstadt: "#66BB6A",
+  Primorsk: "#AB47BC",
+  "Vistula Lagoon": "#FFCA28",
+};
+
+const MISSION_ELIGIBLE = /eligible/i;
+const CURRENT_YEAR = 2026;
+
+export function normalizeRusCategory(raw: string): string {
+  const s = raw.toLowerCase().trim();
+  if (s.includes("corvette")) return "corvette";
+  if (s.includes("landing")) return "landing ship";
+  if (s.includes("submarine")) return "submarine";
+  if (s.includes("support")) return "support";
+  if (s.includes("patrol")) return "patrol";
+  if (s.includes("frigate")) return "frigate";
+  if (s.includes("minesweep") || s.includes("sonya")) return "minesweeper";
+  return s || "other";
+}
+
+function num(v: unknown, fallback = 0): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function str(v: unknown, fallback = ""): string {
+  return v == null ? fallback : String(v).trim();
+}
+
+export function mergeRedFleetUnits(
+  registry: RusRegistryRow[],
+  disposition: RusUnitRow[]
+): RedFleetUnit[] {
+  const byMmsi = new Map(registry.map((r) => [str(r.mmsi), r]));
+  const rows = disposition.length ? disposition : registry;
+  return rows.map((d) => {
+    const mmsi = str(d.mmsi ?? d.MMSI);
+    const reg = byMmsi.get(mmsi);
+    const name = str(d.unit_name ?? d.name ?? reg?.name);
+    const unitClass = str(d.unit_class ?? d.class ?? reg?.class);
+    const homeBase = str(d.home_base ?? reg?.home_base, "—");
+    const category = normalizeRusCategory(str(d.vessel_category ?? reg?.vessel_category, "other"));
+    const missionState = str(
+      reg?.default_mission_state ?? d.default_mission_state,
+      "Home Standby"
+    );
+    return {
+      mmsi,
+      name,
+      unitClass,
+      homeBase,
+      category,
+      missionState,
+      crew: num(reg?.besatzung ?? d.besatzung, 0),
+      yearInService: num(reg?.jahr_in_dienst ?? d.jahr_in_dienst, 0),
+      distHomeKm: num(d.dist_home_km),
+      maxSog24h: num(d.max_sog_24h),
+      avgSog24h: num(d.avg_sog_24h),
+      activity: str(d.activity, "Transit"),
+    };
+  });
+}
+
+export type CountEntry = { id: string; label: string; count: number; color?: string };
+
+export type ProjectClassBar = {
+  projectLabel: string;
+  category: string;
+  color: string;
+  units: { name: string; crew: number }[];
+};
+
+export type SankeyLink = { source: string; target: string; value: number };
+
+export type RadarSeries = {
+  category: string;
+  color: string;
+  metrics: { axis: string; value: number }[];
+};
+
+export type SpeedPoint = {
+  name: string;
+  category: string;
+  distKm: number;
+  maxSog: number;
+  avgSog: number;
+  color: string;
+};
+
+export type SogBucket = { label: string; count: number; names: string[] };
+
+export type RedFleetShowcaseView = {
+  units: RedFleetUnit[];
+  totalUnits: number;
+  totalCrew: number;
+  transitPct: number;
+  restrictedCount: number;
+  missionEligible: number;
+  missionStandby: number;
+  projectBars: ProjectClassBar[];
+  baseMix: CountEntry[];
+  categoryMix: CountEntry[];
+  deploymentSankey: {
+    bases: CountEntry[];
+    categories: CountEntry[];
+    missions: CountEntry[];
+    links01: SankeyLink[];
+    links12: SankeyLink[];
+  };
+  radarSeries: RadarSeries[];
+  speedPoints: SpeedPoint[];
+  sogBuckets: SogBucket[];
+  topTransit: { name: string; maxSog: number }[];
+  crewByCategory: { category: string; color: string; units: { name: string; crew: number }[] }[];
+  commissioning: { year: number; name: string; category: string; color: string }[];
+};
+
+const RADAR_AXES = [
+  "Operational speed",
+  "Crew complement",
+  "Service years",
+  "Base proximity",
+  "Mission eligibility",
+] as const;
+
+function countBy<T>(items: T[], keyFn: (t: T) => string): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const item of items) {
+    const k = keyFn(item);
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+}
+
+function entriesFromMap(
+  totals: Map<string, number>,
+  labelFn?: (id: string) => string,
+  colorFn?: (id: string) => string | undefined
+): CountEntry[] {
+  return [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, count]) => ({
+      id,
+      label: labelFn?.(id) ?? id,
+      count,
+      color: colorFn?.(id),
+    }));
+}
+
+function buildSankeyLinks(
+  units: RedFleetUnit[],
+  a: (u: RedFleetUnit) => string,
+  b: (u: RedFleetUnit) => string
+): SankeyLink[] {
+  const m = new Map<string, number>();
+  for (const u of units) {
+    const key = `${a(u)}\0${b(u)}`;
+    m.set(key, (m.get(key) ?? 0) + 1);
+  }
+  return [...m.entries()].map(([key, value]) => {
+    const [source, target] = key.split("\0");
+    return { source, target, value };
+  });
+}
+
+function sogBuckets(units: RedFleetUnit[]): SogBucket[] {
+  const defs: { label: string; min: number; max: number }[] = [
+    { label: "25+ kn", min: 25, max: Infinity },
+    { label: "20–25 kn", min: 20, max: 25 },
+    { label: "15–20 kn", min: 15, max: 20 },
+    { label: "10–15 kn", min: 10, max: 15 },
+    { label: "<10 kn", min: 0, max: 10 },
+  ];
+  return defs.map(({ label, min, max }) => {
+    const matched = units.filter((u) => u.maxSog24h >= min && u.maxSog24h < max);
+    return { label, count: matched.length, names: matched.map((u) => u.name) };
+  });
+}
+
+export function buildRedFleetShowcase(
+  registry: RusRegistryRow[],
+  disposition: RusUnitRow[],
+  restrictedCount = 0
+): RedFleetShowcaseView {
+  const units = mergeRedFleetUnits(registry, disposition);
+  const totalUnits = units.length;
+  const totalCrew = units.reduce((s, u) => s + u.crew, 0);
+  const transit = units.filter((u) => u.activity === "Transit" || u.maxSog24h >= 4).length;
+  const transitPct = totalUnits ? Math.round((transit / totalUnits) * 100) : 0;
+  const missionEligible = units.filter((u) => MISSION_ELIGIBLE.test(u.missionState)).length;
+  const missionStandby = totalUnits - missionEligible;
+
+  const byProject = new Map<string, RedFleetUnit[]>();
+  for (const u of units) {
+    const key = u.unitClass || "Unknown";
+    const list = byProject.get(key) ?? [];
+    list.push(u);
+    byProject.set(key, list);
+  }
+  const projectBars: ProjectClassBar[] = [...byProject.entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([projectLabel, list]) => {
+      const category = list[0]?.category ?? "other";
+      return {
+        projectLabel,
+        category,
+        color: RUS_CATEGORY_COLORS[category] ?? RUS_CATEGORY_COLORS.other,
+        units: list.map((u) => ({ name: u.name, crew: u.crew || 1 })),
+      };
+    });
+
+  const baseTotals = countBy(units, (u) => u.homeBase);
+  const categoryTotals = countBy(units, (u) => u.category);
+  const missionTotals = countBy(units, (u) =>
+    MISSION_ELIGIBLE.test(u.missionState) ? "Eligible Mission" : "Home Standby"
+  );
+
+  const baseMix = entriesFromMap(
+    baseTotals,
+    undefined,
+    (id) => RUS_BASE_COLORS[id] ?? "#5C6BC0"
+  );
+  const categoryMix = entriesFromMap(
+    categoryTotals,
+    (id) => id.charAt(0).toUpperCase() + id.slice(1),
+    (id) => RUS_CATEGORY_COLORS[id] ?? RUS_CATEGORY_COLORS.other
+  );
+  const missions = entriesFromMap(missionTotals, undefined, (id) =>
+    id === "Eligible Mission" ? "#26C6DA" : "#FF9800"
+  );
+
+  const deploymentSankey = {
+    bases: baseMix,
+    categories: categoryMix,
+    missions,
+    links01: buildSankeyLinks(units, (u) => u.homeBase, (u) => u.category),
+    links12: buildSankeyLinks(units, (u) => u.category, (u) =>
+      MISSION_ELIGIBLE.test(u.missionState) ? "Eligible Mission" : "Home Standby"
+    ),
+  };
+
+  const categories = [...new Set(units.map((u) => u.category))];
+  const maxSog = Math.max(...units.map((u) => u.maxSog24h), 1);
+  const maxCrew = Math.max(...units.map((u) => u.crew), 1);
+  const maxDist = Math.max(...units.map((u) => u.distHomeKm), 1);
+
+  const radarSeries: RadarSeries[] = categories.map((category) => {
+    const group = units.filter((u) => u.category === category);
+    const avgSog = group.reduce((s, u) => s + u.maxSog24h, 0) / group.length;
+    const avgCrew = group.reduce((s, u) => s + u.crew, 0) / group.length;
+    const avgAge = group.reduce((s, u) => s + (CURRENT_YEAR - u.yearInService), 0) / group.length;
+    const avgDist = group.reduce((s, u) => s + u.distHomeKm, 0) / group.length;
+    const elig = group.filter((u) => MISSION_ELIGIBLE.test(u.missionState)).length / group.length;
+    const metrics = [
+      { axis: RADAR_AXES[0], value: Math.min(100, (avgSog / maxSog) * 100) },
+      { axis: RADAR_AXES[1], value: Math.min(100, (avgCrew / maxCrew) * 100) },
+      { axis: RADAR_AXES[2], value: Math.min(100, (avgAge / 50) * 100) },
+      { axis: RADAR_AXES[3], value: Math.min(100, 100 - (avgDist / maxDist) * 100) },
+      { axis: RADAR_AXES[4], value: elig * 100 },
+    ];
+    return {
+      category,
+      color: RUS_CATEGORY_COLORS[category] ?? RUS_CATEGORY_COLORS.other,
+      metrics,
+    };
+  });
+
+  const speedPoints: SpeedPoint[] = units.map((u) => ({
+    name: u.name,
+    category: u.category,
+    distKm: u.distHomeKm,
+    maxSog: u.maxSog24h,
+    avgSog: u.avgSog24h,
+    color: RUS_CATEGORY_COLORS[u.category] ?? RUS_CATEGORY_COLORS.other,
+  }));
+
+  const topTransit = [...units]
+    .sort((a, b) => b.maxSog24h - a.maxSog24h)
+    .slice(0, 10)
+    .map((u) => ({ name: u.name, maxSog: u.maxSog24h }));
+
+  const crewByCategory = categories.map((category) => ({
+    category,
+    color: RUS_CATEGORY_COLORS[category] ?? RUS_CATEGORY_COLORS.other,
+    units: units
+      .filter((u) => u.category === category)
+      .map((u) => ({ name: u.name, crew: u.crew || 1 })),
+  }));
+
+  const commissioning = units
+    .filter((u) => u.yearInService > 1970)
+    .map((u) => ({
+      year: u.yearInService,
+      name: u.name,
+      category: u.category,
+      color: RUS_CATEGORY_COLORS[u.category] ?? RUS_CATEGORY_COLORS.other,
+    }))
+  .sort((a, b) => a.year - b.year);
+
+  return {
+    units,
+    totalUnits,
+    totalCrew,
+    transitPct,
+    restrictedCount,
+    missionEligible,
+    missionStandby,
+    projectBars,
+    baseMix,
+    categoryMix,
+    deploymentSankey,
+    radarSeries,
+    speedPoints,
+    sogBuckets: sogBuckets(units),
+    topTransit,
+    crewByCategory,
+    commissioning,
+  };
+}

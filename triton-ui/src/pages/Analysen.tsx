@@ -29,6 +29,7 @@ import {
 } from "../lib/buoy-analytics";
 import { BlueFleetGaugeStrip } from "../components/BlueFleetGaugeStrip";
 import { BlueFleetMessageVisuals } from "../components/BlueFleetMessageVisuals";
+import { RedFleetShowcaseVisuals } from "../components/RedFleetShowcaseVisuals";
 import type { FleetMessageRow } from "../lib/fleet-message-analytics";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, RED_FLEET_STAMMDATEN } from "../lib/fleet-labels";
 import { setAppHash } from "../lib/app-nav-hash";
@@ -640,6 +641,12 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             {rusFleetAnalytics?.fallbackReason ? ` — fallback (${rusFleetAnalytics.fallbackReason})` : ""}
             {rusFleetRegistry?.deduped ? " · Stammdaten dedupliziert (MMSI)" : ""}
           </p>
+          <RedFleetShowcaseVisuals
+            registry={rusFleetRegistry?.rows ?? []}
+            disposition={rusUnits}
+            restrictedCount={rusKpis.inRestricted}
+            sourceLabel={rusFleetAnalytics?.source ?? undefined}
+          />
           <section className="panel" style={{ marginBottom: 12 }}>
             <h2 className="panel-title">Stammdaten — {RED_FLEET_STAMMDATEN}</h2>
             <p className="panel-subtitle">
