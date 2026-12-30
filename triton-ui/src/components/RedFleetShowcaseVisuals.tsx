@@ -386,15 +386,23 @@ function CrewCategoryBars({
     <div className="red-fleet-crew-bars">
       {groups.map((g) => {
         const crewSum = g.units.reduce((s, u) => s + u.crew, 0);
+        const widthPct =
+          totalCrew > 0 ? Math.max(5, Math.min(100, (crewSum / totalCrew) * 100)) : 0;
+        const sharePct = totalCrew > 0 ? ((crewSum / totalCrew) * 100).toFixed(1) : "0";
         return (
           <div key={g.category} className="red-fleet-crew-row">
             <div className="red-fleet-crew-head">
               <span style={{ color: g.color }}>{g.category}</span>
               <span className="mono">
-                {g.units.length} units · {crewSum} crew
+                {g.units.length} units · {crewSum} crew ({sharePct}%)
               </span>
             </div>
-            <div className="red-fleet-crew-track">
+            <div className="red-fleet-crew-track-wrap">
+              <div
+                className="red-fleet-crew-track"
+                style={{ width: `${widthPct}%` }}
+                title={`${crewSum} crew · ${sharePct}% of fleet`}
+              >
               {g.units.map((u) => (
                 <span
                   key={u.name}
@@ -405,6 +413,7 @@ function CrewCategoryBars({
                   <span className="mono">{u.crew}</span>
                 </span>
               ))}
+              </div>
             </div>
           </div>
         );
