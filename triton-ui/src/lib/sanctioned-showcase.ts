@@ -63,10 +63,65 @@ export type SanctionedShowcaseView = {
 
 const BALTIC = { latMin: 53.8, latMax: 59.8, lonMin: 10.6, lonMax: 22.5 };
 
+/** Wider extent for sanctions geo map (includes Gulf of Finland east). */
+export const SANCTIONS_MAP_EXTENT = { latMin: 53.5, latMax: 60.4, lonMin: 10.5, lonMax: 30.5 };
+
+export const BALTIC_PORT_COORDS: Record<string, { lat: number; lon: number; country: string }> = {
+  Ventspils: { lat: 57.39, lon: 21.56, country: "LV" },
+  Liepāja: { lat: 56.51, lon: 21.01, country: "LV" },
+  Liepaja: { lat: 56.51, lon: 21.01, country: "LV" },
+  Bolderāja: { lat: 57.03, lon: 24.05, country: "LV" },
+  Bolderaja: { lat: 57.03, lon: 24.05, country: "LV" },
+  Helsinki: { lat: 60.17, lon: 24.96, country: "FI" },
+  Rostock: { lat: 54.09, lon: 12.13, country: "DE" },
+  Primorsk: { lat: 60.35, lon: 28.74, country: "RU" },
+  Gdynia: { lat: 54.53, lon: 18.55, country: "PL" },
+  Sassnitz: { lat: 54.51, lon: 13.64, country: "DE" },
+  Turku: { lat: 60.45, lon: 22.27, country: "FI" },
+  "St. Petersburg": { lat: 59.93, lon: 30.2, country: "RU" },
+  "Gdańsk": { lat: 54.35, lon: 18.66, country: "PL" },
+  Gdansk: { lat: 54.35, lon: 18.66, country: "PL" },
+  Ustka: { lat: 54.58, lon: 16.86, country: "PL" },
+  Paldiski: { lat: 59.35, lon: 24.08, country: "EE" },
+  Stralsund: { lat: 54.31, lon: 13.09, country: "DE" },
+  Nynäshamn: { lat: 58.91, lon: 17.95, country: "SE" },
+  Nynashamn: { lat: 58.91, lon: 17.95, country: "SE" },
+  Mariehamn: { lat: 60.1, lon: 19.94, country: "AX" },
+};
+
+export function lookupBalticPort(portName: string): { lat: number; lon: number; country: string } | null {
+  const direct = BALTIC_PORT_COORDS[portName];
+  if (direct) return direct;
+  const norm = portName.trim().toLowerCase();
+  for (const [name, geo] of Object.entries(BALTIC_PORT_COORDS)) {
+    if (name.toLowerCase() === norm) return geo;
+  }
+  return null;
+}
+
 export function balticPlot(lat: number, lon: number): { plotX: number; plotY: number } {
   const x = ((lon - BALTIC.lonMin) / (BALTIC.lonMax - BALTIC.lonMin)) * 100;
   const y = (1 - (lat - BALTIC.latMin) / (BALTIC.latMax - BALTIC.latMin)) * 100;
   return { plotX: Math.min(100, Math.max(0, x)), plotY: Math.min(100, Math.max(0, y)) };
+}
+
+export function sanctionsMapPlot(lat: number, lon: number): { plotX: number; plotY: number } {
+  const m = SANCTIONS_MAP_EXTENT;
+  const x = ((lon - m.lonMin) / (m.lonMax - m.lonMin)) * 100;
+  const y = (1 - (lat - m.latMin) / (m.latMax - m.latMin)) * 100;
+  return { plotX: Math.min(100, Math.max(0, x)), plotY: Math.min(100, Math.max(0, y)) };
+}
+
+const SVG_MAP = { w: 520, h: 300, pad: { l: 28, t: 28, r: 16, b: 22 } };
+
+export function sanctionsMapSvgPoint(lat: number, lon: number): { x: number; y: number } {
+  const { plotX, plotY } = sanctionsMapPlot(lat, lon);
+  const innerW = SVG_MAP.w - SVG_MAP.pad.l - SVG_MAP.pad.r;
+  const innerH = SVG_MAP.h - SVG_MAP.pad.t - SVG_MAP.pad.b;
+  return {
+    x: SVG_MAP.pad.l + (plotX / 100) * innerW,
+    y: SVG_MAP.pad.t + (plotY / 100) * innerH,
+  };
 }
 
 function str(v: unknown, fb = "—"): string {

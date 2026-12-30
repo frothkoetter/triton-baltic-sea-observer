@@ -2310,8 +2310,33 @@ button.kpi.kpi--link:hover {
 }
 
 .sanctions-map-bg {
-  fill: rgba(10, 16, 26, 0.9);
+  fill: #060a10;
   stroke: var(--border-subtle);
+}
+
+.sanctions-map-sea {
+  stroke: rgba(77, 163, 255, 0.15);
+  stroke-width: 1;
+}
+
+.sanctions-map-land {
+  fill: rgba(42, 53, 64, 0.92);
+  stroke: rgba(139, 156, 171, 0.35);
+  stroke-width: 0.75;
+}
+
+.sanctions-map-land--dim {
+  fill: rgba(35, 45, 56, 0.85);
+}
+
+.sanctions-map-grid {
+  stroke: rgba(77, 163, 255, 0.08);
+  stroke-width: 0.5;
+}
+
+.sanctions-map-graticule {
+  fill: rgba(139, 156, 171, 0.65);
+  font-size: 7px;
 }
 
 .sanctions-map-title,
@@ -2320,10 +2345,27 @@ button.kpi.kpi--link:hover {
   font-size: 9px;
 }
 
+.sanctions-vessel-label {
+  fill: #c5d4e0;
+  font-size: 7.5px;
+}
+
 .sanctions-track {
   stroke: #4dd0e1;
   stroke-opacity: 0.35;
   stroke-width: 1;
+}
+
+.sanctions-track--dest {
+  stroke: #26c6da;
+  stroke-opacity: 0.5;
+  stroke-dasharray: 4 3;
+  stroke-width: 1.25;
+}
+
+.sanctions-active-halo {
+  fill: rgba(77, 208, 225, 0.22);
+  stroke: none;
 }
 
 .sanctions-active-dot {
@@ -2334,8 +2376,24 @@ button.kpi.kpi--link:hover {
 
 .sanctions-heat {
   fill: #ff9800;
-  fill-opacity: 0.35;
+  fill-opacity: 0.45;
   stroke: #ffb74d;
+  stroke-width: 0.75;
+}
+
+.sanctions-heat--critical {
+  fill: #ff5252;
+  fill-opacity: 0.5;
+  stroke: #ff8a80;
+}
+
+.sanctions-heat--moderate {
+  fill: #ff9800;
+}
+
+.sanctions-heat--low {
+  fill: #ffb74d;
+  fill-opacity: 0.35;
 }
 
 .sanctions-route-layout {
