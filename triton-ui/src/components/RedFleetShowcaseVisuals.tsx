@@ -80,8 +80,6 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
         <RedFleetDeploymentFlow flow={view.deploymentFlow} />
       </section>
 
-      <RedFleetKinematicOutliers units={view.units} />
-
       <section className="panel red-fleet-showcase-panel red-fleet-showcase-wide">
         <h3 className="red-fleet-panel-title">Speed &amp; activity matrix — 24h kinematics</h3>
         <p className="red-fleet-panel-sub">Distance from home base vs max SOG</p>
@@ -194,6 +192,10 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
         <h3 className="red-fleet-panel-title">Fleet composition — categories, projects &amp; crew</h3>
         <CrewCategoryBars groups={view.crewByCategory} totalCrew={view.totalCrew} />
       </section>
+
+      <div className="red-fleet-outlier-stack">
+        <RedFleetKinematicOutliers units={view.units} />
+      </div>
     </div>
   );
 }
