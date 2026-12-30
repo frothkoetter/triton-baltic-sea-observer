@@ -1623,6 +1623,11 @@ button.kpi.kpi--link:hover {
   gap: 10px;
 }
 
+.red-fleet-radar-wrap {
+  width: 100%;
+  min-height: 220px;
+}
+
 @media (max-width: 1100px) {
   .red-fleet-overview-grid {
     grid-template-columns: 1fr;

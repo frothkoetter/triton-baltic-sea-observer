@@ -212,15 +212,6 @@ function RedFleetSankeySvg({
         role="img"
         aria-label="Deployment Sankey links"
       >
-        <defs>
-          <filter id="red-fleet-sankey-glow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="2" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
         {links01.map((l) => {
           const totalS = baseTotals.get(l.source) ?? 1;
           const totalT = categoryTotals.get(l.target) ?? 1;
@@ -236,7 +227,6 @@ function RedFleetSankeySvg({
               d={linkPath(x0 + colW, yA, x1, yB, Math.max(thick * 0.9, 1.5))}
               fill={color}
               fillOpacity={0.55}
-              filter="url(#red-fleet-sankey-glow)"
             />
           );
         })}
@@ -255,7 +245,6 @@ function RedFleetSankeySvg({
               d={linkPath(x1 + colW, yA, x2, yB, Math.max(thick * 0.9, 1.5))}
               fill={color}
               fillOpacity={0.5}
-              filter="url(#red-fleet-sankey-glow)"
             />
           );
         })}

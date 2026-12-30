@@ -32,6 +32,13 @@ const TOOLTIP = {
   contentStyle: { background: "#1C2630", border: "1px solid #2A3540", color: "#E6EDF3" },
 };
 
+const CHART_CONTAINER_PROPS = { debounce: 80, minWidth: 0, minHeight: 0 } as const;
+
+function finiteNum(v: unknown, fallback = 0): number {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 type Props = {
   registry: RusRegistryRow[];
   disposition: RusUnitRow[];
@@ -77,7 +84,7 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
         <p className="red-fleet-panel-sub">Distance from home base vs max SOG</p>
         <div className="red-fleet-speed-layout">
           <div className="red-fleet-scatter-wrap">
-            <ResponsiveContainer width="100%" height={280}>
+            <ResponsiveContainer width="100%" height={280} {...CHART_CONTAINER_PROPS}>
               <ScatterChart margin={{ top: 12, right: 16, bottom: 8, left: 8 }}>
                 <CartesianGrid stroke="#2A3540" strokeDasharray="3 3" />
                 <XAxis
@@ -109,14 +116,21 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
                 <Tooltip
                   {...TOOLTIP}
                   formatter={(v: number, name: string, item) => {
-                    const row = item?.payload as { maxSog?: number; distKm?: number; isDistOutlier?: boolean };
+                    const row = item?.payload as {
+                      maxSog?: number;
+                      distKm?: number;
+                      isDistOutlier?: boolean;
+                    };
                     if (name === "Max SOG" || name === "maxSog") {
-                      return [`${(row?.maxSog ?? v).toFixed(1)} kn`, "24h max SOG"];
+                      return [`${finiteNum(row?.maxSog ?? v).toFixed(1)} kn`, "24h max SOG"];
                     }
                     if (row?.isDistOutlier && row.distKm != null) {
-                      return [`${row.distKm.toFixed(0)} km (long-range, off-scale)`, "Distance"];
+                      return [
+                        `${finiteNum(row.distKm).toFixed(0)} km (long-range, off-scale)`,
+                        "Distance",
+                      ];
                     }
-                    return [`${v.toFixed(0)} km`, "Distance"];
+                    return [`${finiteNum(v).toFixed(0)} km`, "Distance"];
                   }}
                   labelFormatter={(_, payload) =>
                     payload?.[0]?.payload ? `${payload[0].payload.name} (${payload[0].payload.category})` : ""
@@ -125,7 +139,7 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
                 <Scatter data={view.speedScatter.points} fill="#4FC3F7">
                   {view.speedScatter.points.map((p) => (
                     <Cell
-                      key={p.name}
+                      key={`${p.mmsi ?? p.name}-${p.plotDistKm}`}
                       fill={p.color}
                       fillOpacity={p.isDistOutlier ? 1 : 0.85}
                       stroke={p.isDistOutlier ? "#E6EDF3" : undefined}
@@ -230,7 +244,7 @@ function MotionOverviewGrid({ view }: { view: RedFleetShowcaseView }) {
           {view.missionEligible} eligible · {view.missionStandby} home standby
         </p>
         <div className="red-fleet-radar-wrap">
-          <ResponsiveContainer width="100%" height={220}>
+          <ResponsiveContainer width="100%" height={220} {...CHART_CONTAINER_PROPS}>
             <RadarChart data={radarData} outerRadius="70%">
               <PolarGrid stroke="#2A3540" />
               <PolarAngleAxis dataKey="axis" tick={{ fill: "#8B9CAB", fontSize: 8 }} />
@@ -256,7 +270,7 @@ function MotionOverviewGrid({ view }: { view: RedFleetShowcaseView }) {
       <section className="panel red-fleet-showcase-panel">
         <h3 className="red-fleet-panel-title">Base complement &amp; dispersal</h3>
         <p className="red-fleet-panel-sub mono">n={view.totalUnits}</p>
-        <ResponsiveContainer width="100%" height={200}>
+        <ResponsiveContainer width="100%" height={200} {...CHART_CONTAINER_PROPS}>
           <PieChart>
             <Pie
               data={view.baseMix}
