@@ -104,11 +104,11 @@ function FleetSankey({
   links12,
 }: ReturnType<typeof buildSankeyFlows>) {
   const height = 200;
-  const width = 100;
-  const colW = 14;
-  const x0 = 4;
-  const x1 = 42;
-  const x2 = 80;
+  const width = 360;
+  const colW = 22;
+  const x0 = 16;
+  const x1 = 142;
+  const x2 = 268;
 
   const classNodes = stackNodes(classTotals, height, (id) => ({
     label: id,
@@ -159,7 +159,7 @@ function FleetSankey({
         <svg
           className="fleet-sankey"
           viewBox={`0 0 ${width} ${height}`}
-          preserveAspectRatio="xMinYMid meet"
+          preserveAspectRatio="none"
           role="img"
           aria-label="Sankey message flow"
         >

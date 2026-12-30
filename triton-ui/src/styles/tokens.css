@@ -1174,14 +1174,12 @@ button.kpi.kpi--link:hover {
 
 .fleet-sankey-svg-wrap {
   width: 100%;
-  max-width: 280px;
 }
 
 .fleet-sankey {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 130px;
+  height: 168px;
   background: linear-gradient(180deg, rgba(20, 27, 34, 0.5), transparent);
   border-radius: 4px;
 }
