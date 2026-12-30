@@ -4794,6 +4794,104 @@ body.lagebild-map-fs-active {
   gap: 4px;
 }
 
+.ais-fleet-nav-section {
+  background: linear-gradient(180deg, rgba(8, 14, 22, 0.4), rgba(10, 16, 26, 0.15));
+}
+
+.ais-fleet-nav-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.ais-fleet-nav-bars .ais-fleet-nav-status-label {
+  font-size: 8px;
+  line-height: 1.25;
+}
+
+.ais-fleet-nav-bars li {
+  grid-template-columns: minmax(88px, 1.1fr) 1fr auto;
+}
+
+.ais-fleet-bar-track--nav span {
+  box-shadow: 0 0 10px rgba(77, 208, 225, 0.35);
+}
+
+.ais-fleet-status--engine .ais-fleet-bar-track--nav span {
+  background: linear-gradient(90deg, #00e5ff, #4dd0e1);
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.55);
+}
+
+.ais-fleet-status--underway .ais-fleet-bar-track--nav span {
+  background: linear-gradient(90deg, #26a69a, #4db6ac);
+  box-shadow: 0 0 8px rgba(38, 166, 154, 0.4);
+}
+
+.ais-fleet-status--moored .ais-fleet-bar-track--nav span {
+  background: #ff9800;
+  box-shadow: 0 0 8px rgba(255, 152, 0, 0.45);
+}
+
+.ais-fleet-status--anchor .ais-fleet-bar-track--nav span {
+  background: #ef5350;
+}
+
+.ais-fleet-status--nuc .ais-fleet-bar-track--nav span {
+  background: #546e7a;
+  width: 2% !important;
+}
+
+.ais-fleet-nav-status-val {
+  font-size: 8px;
+  max-width: 92px;
+  text-align: right;
+}
+
+.ais-fleet-card-kicker {
+  margin: -4px 0 6px;
+  font-size: 7px;
+  color: var(--text-muted);
+}
+
+.ais-fleet-crosstab .ais-fleet-ct--highlight {
+  background: rgba(0, 229, 255, 0.12);
+  color: #80deea;
+}
+
+.ais-fleet-crosstab .ais-fleet-ct--coastal {
+  background: rgba(255, 183, 77, 0.08);
+}
+
+.ais-fleet-crosstab .ais-fleet-ct--static {
+  background: rgba(236, 64, 122, 0.1);
+}
+
+.ais-fleet-compass-corridor {
+  fill: #b0bec5;
+  font-size: 7px;
+}
+
+.ais-fleet-compass-lobe--ne-dim {
+  fill: #4dd0e1;
+  fill-opacity: 0.22;
+}
+
+.ais-fleet-compass-lobe--east {
+  fill: #26c6da;
+  fill-opacity: 0.18;
+}
+
+.ais-fleet-nav-metrics {
+  margin-top: 10px;
+}
+
+.ais-fleet-nav-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 4px 12px;
+}
+
 .ais-fleet-nav-layout,
 .ais-fleet-sankey-layout,
 .ais-fleet-ports-layout,
@@ -5066,6 +5164,12 @@ body.lagebild-map-fs-active {
   border: 1px solid rgba(229, 57, 53, 0.45);
   color: #ef9a9a;
   font-size: 8px;
+}
+
+@media (max-width: 1100px) {
+  .ais-fleet-nav-trio {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 960px) {

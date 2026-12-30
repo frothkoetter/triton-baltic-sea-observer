@@ -166,90 +166,128 @@ function FleetOverviewPanels({ view }: { view: AisFleetShowcaseView }) {
   );
 }
 
+function crossTabCell(count: number, rowTotal: number): string {
+  if (!count) return "—";
+  const pct = rowTotal > 0 ? Math.round((count / rowTotal) * 1000) / 10 : 0;
+  return `${count} (${pct}%)`;
+}
+
 function NavigationPanel({ view }: { view: AisFleetShowcaseView }) {
   const nav = view.navigation;
   const maxStatus = Math.max(1, ...nav.statuses.map((s) => s.count));
 
   return (
-    <section className="panel ais-fleet-section">
-      <h3 className="ais-fleet-section-title">AIS navigation status &amp; operational movement</h3>
-      <div className="ais-fleet-nav-layout">
-        <MotionCard title="Navigation status breakdown">
-          <ul className="ais-fleet-hbars">
+    <section className="panel ais-fleet-section ais-fleet-nav-section">
+      <h3 className="ais-fleet-section-title">
+        Navigation status breakdown · underway vs. static fleet analytics · n={view.fleetSize.toLocaleString("en-GB")} vessels
+      </h3>
+      <div className="ais-fleet-nav-trio">
+        <MotionCard title="AIS navigation status breakdown">
+          <ul className="ais-fleet-hbars ais-fleet-nav-bars">
             {nav.statuses.map((s) => (
               <li key={s.label} className={`ais-fleet-status--${s.tone}`}>
-                <span>{s.label}</span>
-                <div className="ais-fleet-bar-track">
+                <span className="ais-fleet-nav-status-label">{s.label}</span>
+                <div className="ais-fleet-bar-track ais-fleet-bar-track--nav">
                   <span style={{ width: `${(s.count / maxStatus) * 100}%` }} />
                 </div>
-                <span className="mono">
-                  {s.count} ({s.pct}%)
+                <span className="mono ais-fleet-nav-status-val">
+                  {s.count > 0 ? (
+                    <>
+                      {s.count} ({s.pct}%)
+                    </>
+                  ) : (
+                    <>
+                      &lt;1% ({s.count} vessels / normal operating fleet)
+                    </>
+                  )}
                 </span>
               </li>
             ))}
           </ul>
         </MotionCard>
         <MotionCard title="Status vs. speed band cross-tabulation">
+          <p className="ais-fleet-card-kicker mono">SOG (Speed Over Ground) bands</p>
           <table className="ais-fleet-crosstab mono">
             <thead>
               <tr>
                 <th>Navigation status</th>
-                <th>Open Sea</th>
-                <th>Coastal</th>
-                <th>Slow</th>
-                <th>Static</th>
+                <th>Open Sea (&gt;12 kn)</th>
+                <th>Coastal (4–12 kn)</th>
+                <th>Slow (&lt;4 kn)</th>
+                <th>Static (0–0.5 kn)</th>
               </tr>
             </thead>
             <tbody>
-              {nav.crossTab.map((row) => (
-                <tr key={row.status} className={`ais-fleet-status--${row.tone}`}>
-                  <td>{row.status}</td>
-                  <td>{row.openSea || "—"}</td>
-                  <td>{row.coastal || "—"}</td>
-                  <td>{row.slow || "—"}</td>
-                  <td>{row.static || "—"}</td>
-                </tr>
-              ))}
+              {nav.crossTab.map((row) => {
+                const rowTotal = row.openSea + row.coastal + row.slow + row.static;
+                return (
+                  <tr key={row.status} className={`ais-fleet-status--${row.tone}`}>
+                    <td>{row.status}</td>
+                    <td className={row.openSea ? "ais-fleet-ct--highlight" : undefined}>
+                      {crossTabCell(row.openSea, rowTotal)}
+                    </td>
+                    <td className={row.coastal ? "ais-fleet-ct--coastal" : undefined}>{crossTabCell(row.coastal, rowTotal)}</td>
+                    <td>{crossTabCell(row.slow, rowTotal)}</td>
+                    <td className={row.static ? "ais-fleet-ct--static" : undefined}>{crossTabCell(row.static, rowTotal)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </MotionCard>
-        <MotionCard title="Course distribution — heading roses">
-          <svg viewBox="0 0 220 220" className="ais-fleet-compass" role="img" aria-label="Heading distribution">
-            <circle cx={110} cy={110} r={96} className="ais-fleet-compass-bg" />
-            {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+        <MotionCard title="Course distribution / compass rose heading roses">
+          <svg viewBox="0 0 240 240" className="ais-fleet-compass" role="img" aria-label="Heading distribution">
+            <circle cx={120} cy={120} r={98} className="ais-fleet-compass-bg" />
+            {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => {
               const rad = ((deg - 90) * Math.PI) / 180;
               return (
                 <line
                   key={deg}
-                  x1={110}
-                  y1={110}
-                  x2={110 + Math.cos(rad) * 96}
-                  y2={110 + Math.sin(rad) * 96}
+                  x1={120}
+                  y1={120}
+                  x2={120 + Math.cos(rad) * 98}
+                  y2={120 + Math.sin(rad) * 98}
                   className="ais-fleet-compass-grid"
                 />
               );
             })}
-            <path d="M 110 110 L 170 55 L 110 35 Z" className="ais-fleet-compass-lobe ais-fleet-compass-lobe--ne" />
-            <path d="M 110 110 L 50 165 L 110 185 Z" className="ais-fleet-compass-lobe ais-fleet-compass-lobe--sw" />
-            <text x={158} y={48} className="ais-fleet-compass-label">
-              55° NE
+            <path
+              d="M 120 120 L 188 62 A 98 98 0 0 0 152 28 Z"
+              className="ais-fleet-compass-lobe ais-fleet-compass-lobe--ne"
+            />
+            <path
+              d="M 120 120 L 52 178 A 98 98 0 0 0 88 212 Z"
+              className="ais-fleet-compass-lobe ais-fleet-compass-lobe--sw"
+            />
+            <path d="M 120 120 L 120 22 A 98 98 0 0 0 95 32 Z" className="ais-fleet-compass-lobe ais-fleet-compass-lobe--ne-dim" />
+            <path d="M 120 120 L 208 120 A 98 98 0 0 0 198 95 Z" className="ais-fleet-compass-lobe ais-fleet-compass-lobe--east" />
+            <text x={168} y={44} className="ais-fleet-compass-corridor">
+              Gulf of Finland
             </text>
-            <text x={42} y={178} className="ais-fleet-compass-label">
-              225° SW
+            <text x={158} y={56} className="ais-fleet-compass-corridor">
+              Tallinn / Helsinki
+            </text>
+            <text x={28} y={198} className="ais-fleet-compass-corridor">
+              Denmark / Germany
+            </text>
+            <text x={38} y={210} className="ais-fleet-compass-corridor">
+              Travemünde
             </text>
           </svg>
         </MotionCard>
-        <aside className="ais-fleet-aside">
-          <p className="ais-fleet-aside-title">Operational status metrics</p>
+      </div>
+      <aside className="ais-fleet-aside ais-fleet-nav-metrics">
+        <p className="ais-fleet-aside-title">Operational status metrics</p>
+        <div className="ais-fleet-nav-metrics-grid">
           <AsideRow label="Underway fleet" value={`${nav.underwayFleet} (${view.underwayPct}%)`} tone="cyan" />
           <AsideRow label="Static fleet" value={`${nav.staticFleet} (${view.mooredPct}%)`} tone="alert" />
           <AsideRow label="Dominant status" value={`${nav.dominantStatus} (${nav.dominantPct}%)`} />
           <AsideRow label="Outbound (SW / 225°)" value={`${nav.courseAlignment.outboundPct}%`} />
           <AsideRow label="Inbound (NE / 55°)" value={`${nav.courseAlignment.inboundPct}%`} />
-          <AsideRow label="Transit (N/S)" value={`${nav.courseAlignment.transitPct}%`} />
+          <AsideRow label="Transit (N/S / 180° / 330°)" value={`${nav.courseAlignment.transitPct}%`} />
           <AsideRow label="Status discrepancy rate" value={`${nav.discrepancyPct}%`} />
-        </aside>
-      </div>
+        </div>
+      </aside>
     </section>
   );
 }
