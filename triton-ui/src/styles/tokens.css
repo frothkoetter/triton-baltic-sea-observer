@@ -1358,6 +1358,35 @@ button.kpi.kpi--link:hover {
   background: var(--bg-elevated);
 }
 
+.fleet-stream-tooltip-wrap {
+  position: relative;
+}
+
+.fleet-stream-tooltip {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  max-width: 280px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 16, 24, 0.96);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text-primary, #e6edf3);
+}
+
+.fleet-stream-tooltip-line:first-child {
+  font-weight: 600;
+  color: #f0f4f8;
+  margin-bottom: 2px;
+}
+
+.fleet-stream-hit {
+  cursor: crosshair;
+}
+
 .fleet-stream-scroll {
   overflow-x: auto;
   overflow-y: visible;
