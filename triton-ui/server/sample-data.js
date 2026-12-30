@@ -3,6 +3,11 @@
 import buoyAnalyticsPanels from "./data/buoy-analytics-sample.json" with { type: "json" };
 import rusFleetAnalyticsPanels from "./data/rus-fleet-analytics-sample.json" with { type: "json" };
 import { fleetMessageDemoRows } from "./fleet-message-demo-rows.js";
+import {
+  demoSanctionsList,
+  demoSanctionedDestHistory,
+  demoSanctionedAisPositions,
+} from "./sanctioned-analytics-demo-samples.js";
 
 export const meta = {
   source: "sample",
@@ -580,7 +585,10 @@ export function samplePositionTrackRows() {
   return rows;
 }
 
+const _sanctionedAisLive = demoSanctionedAisPositions();
+
 export const aisShips = [
+  ..._sanctionedAisLive,
   { mmsi: 123456007, ship_name: "Blue Horizon", vessel_type: "Container", flag: "Singapore", latitude: 54.52, longitude: 18.54, speed: 12.4, course: 285, event_timestamp: "2025-10-15T08:12:00Z", status: "Underway using engine", destination: "Gdańsk" },
   { mmsi: 123456014, ship_name: "Maritime Queen", vessel_type: "Naval", flag: "United States", latitude: 54.09, longitude: 12.14, speed: 8.1, course: 45, event_timestamp: "2025-10-15T08:10:00Z", status: "Underway using engine", destination: "Kiel" },
   { mmsi: 123456040, ship_name: "Sea Eagle", vessel_type: "Tug", flag: "Germany", latitude: 54.32, longitude: 10.12, speed: 5.2, course: 120, event_timestamp: "2025-10-15T08:08:00Z", status: "Underway using engine", destination: "Rostock" },
@@ -599,24 +607,10 @@ export const fleet = [
   { class: "Minenjäger", name: "FGS Dillingen", hull_number: "M1065", year_commissioned: 1990, crew_size: 38 },
 ];
 
-export const sanctions = [
-  { Name: "HS ATLANTICA", MMSI: 636022401, Type: "Crude Oil Tanker", Flag: "Liberia", Sanction_Reason: "Blocked under E.O. 14024", Linked_To: "Hennesea Holdings Limited" },
-  { Name: "Andromeda Star", MMSI: 273800007, IMO: 9402471, Type: "Crude Oil Tanker", Flag: "Russia", Sanction_Reason: "EU Annex XIII / irregular shipping practices", Linked_To: "EU" },
-  { Name: "Lady R", MMSI: 273800012, IMO: 9161003, Type: "Crude Oil Tanker", Flag: "Russia", Sanction_Reason: "Defense sector goods transport", Linked_To: "EU" },
-  { Name: "ARISTO", MMSI: 123456011, Type: "Chemical/Products Tanker", Flag: "Liberia", Sanction_Reason: "Blocked under E.O. 14024", Linked_To: "Hennesea Holdings Limited" },
-];
+export const sanctions = demoSanctionsList();
 
 /** Synthetic AIS destination reports for sanctioned MMSI (offline analytics). */
-export const sanctionedAisDestHistory = [
-  { mmsi: 636022401, destination: "Primorsk" },
-  { mmsi: 636022401, destination: "Primorsk" },
-  { mmsi: 636022401, destination: "Gdańsk" },
-  { mmsi: 636022401, destination: "Gdańsk" },
-  { mmsi: 636022401, destination: "Klaipėda" },
-  { mmsi: 123456011, destination: "Rotterdam" },
-  { mmsi: 123456011, destination: "Gdańsk" },
-  { mmsi: 123456011, destination: "Gdańsk" },
-];
+export const sanctionedAisDestHistory = demoSanctionedDestHistory();
 
 export const areaViolations = [
   { mmsi: 636022401, area_id: "DE-Firing-Bornholm-Bight", flag: "Liberia", violation_time: "2025-10-14T22:15:00Z", ship_name: "HS ATLANTICA" },
