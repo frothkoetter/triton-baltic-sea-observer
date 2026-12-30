@@ -1,0 +1,479 @@
+/** Analysen AIS Outliers — mockup-style views from vessel_outlier analytics panels. */
+
+export type OutlierCategory =
+  | "rendezvous"
+  | "pipeline"
+  | "maneuvering"
+  | "misreported"
+  | "loitering";
+
+export const OUTLIER_CATEGORY_META: Record<
+  OutlierCategory,
+  { label: string; short: string; color: string }
+> = {
+  rendezvous: { label: "Rendezvous (STS candidate)", short: "STS", color: "#4dd0e1" },
+  pipeline: { label: "Pipeline corridor crossing", short: "Pipeline", color: "#ff9800" },
+  maneuvering: { label: "Inconsistent maneuvering", short: "Maneuver", color: "#a1887f" },
+  misreported: { label: "Misreported status (high speed)", short: "Velocity", color: "#ce93d8" },
+  loitering: { label: "Loitering & fishing drift", short: "Loiter", color: "#66bb6a" },
+};
+
+export type AisOutlierEvent = {
+  mmsi: string;
+  shipName: string;
+  lat: number;
+  lon: number;
+  speed: number;
+  status: string;
+  type: string;
+  category: OutlierCategory;
+  severity: number;
+  reason: string;
+  ts: Date | null;
+};
+
+export type AnalyticsRow = Record<string, unknown>;
+
+export type AisOutlierShowcaseInput = {
+  kpi?: AnalyticsRow;
+  byType?: AnalyticsRow[];
+  topMmsi?: AnalyticsRow[];
+  recent?: AnalyticsRow[];
+  hourly?: AnalyticsRow[];
+};
+
+export type HourlyStackBucket = {
+  hourLabel: string;
+  hourStart: number;
+  total: number;
+  byCategory: Record<OutlierCategory, number>;
+  highSeverity: number;
+};
+
+export type LoiteringPin = {
+  mmsi: string;
+  shipName: string;
+  lat: number;
+  lon: number;
+  speed: number;
+  status: string;
+  dwellMin: number;
+  plotX: number;
+  plotY: number;
+};
+
+export type VelocityPoint = {
+  label: string;
+  sog: number;
+  lat: number;
+  lon: number;
+  status: string;
+};
+
+export type VelocityCompareRow = {
+  mmsi: string;
+  shipName: string;
+  sog: number;
+  baselineP99: number;
+  exceedance: number;
+};
+
+export type PipelineVessel = {
+  shipName: string;
+  mmsi: string;
+  events: number;
+  crossings: number;
+  minSog: number;
+};
+
+export type StsCluster = {
+  id: string;
+  title: string;
+  lat: number;
+  lon: number;
+  nodes: { mmsi: string; shipName: string; sog: number; status: string }[];
+};
+
+export type AisOutlierShowcaseView = {
+  events: AisOutlierEvent[];
+  totalEvents: number;
+  uniqueMmsi: number;
+  highSeverity: number;
+  hourly: HourlyStackBucket[];
+  peakHour: { label: string; count: number } | null;
+  loitering: {
+    pins: LoiteringPin[];
+    totalEvents: number;
+    peakDwellMin: number;
+    oneTilePct: number;
+  };
+  velocity: {
+    focusName: string;
+    focusMmsi: string;
+    points: VelocityPoint[];
+    compare: VelocityCompareRow[];
+    extremeOver40: number;
+    baselineExceedances: number;
+  };
+  pipeline: {
+    totalEvents: number;
+    highSeverity: number;
+    vessels: PipelineVessel[];
+  };
+  sts: {
+    totalEvents: number;
+    highSeverity: number;
+    closestM: number;
+    clusters: StsCluster[];
+    topVessels: { shipName: string; events: number; maxSeverity: number }[];
+  };
+};
+
+const BALTIC = { latMin: 53.8, latMax: 59.6, lonMin: 10.6, lonMax: 20.4 };
+
+export function normalizeOutlierCategory(outlierType: string): OutlierCategory {
+  const t = outlierType.toLowerCase();
+  if (t.includes("rendezvous")) return "rendezvous";
+  if (t.includes("pipeline")) return "pipeline";
+  if (t.includes("maneuver")) return "maneuvering";
+  if (t.includes("loiter")) return "loitering";
+  if (
+    t.includes("misreported") ||
+    t.includes("teleport") ||
+    t.includes("dark vessel")
+  ) {
+    return "misreported";
+  }
+  return "maneuvering";
+}
+
+export function balticPlot(lat: number, lon: number): { plotX: number; plotY: number } {
+  const x =
+    ((lon - BALTIC.lonMin) / (BALTIC.lonMax - BALTIC.lonMin)) * 100;
+  const y =
+    (1 - (lat - BALTIC.latMin) / (BALTIC.latMax - BALTIC.latMin)) * 100;
+  return {
+    plotX: Math.min(100, Math.max(0, x)),
+    plotY: Math.min(100, Math.max(0, y)),
+  };
+}
+
+function num(v: unknown, fallback = 0): number {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function str(v: unknown, fallback = "—"): string {
+  if (v == null || v === "") return fallback;
+  return String(v);
+}
+
+function parseTs(v: unknown): Date | null {
+  if (v == null) return null;
+  const t = Date.parse(String(v));
+  return Number.isFinite(t) ? new Date(t) : null;
+}
+
+function parseDwellMin(reason: string): number {
+  const m = reason.match(/(\d+)\s*min/i);
+  return m ? Number(m[1]) : 224;
+}
+
+function parseBaseline(reason: string, speed: number): number | null {
+  const m = reason.match(/P99[^0-9]*(\d+(?:\.\d+)?)\s*kn/i);
+  if (m) return Number(m[1]);
+  const m2 = reason.match(/baseline[^0-9]*(\d+(?:\.\d+)?)/i);
+  if (m2) return Number(m2[1]);
+  return null;
+}
+
+function parseStsDistanceM(reason: string): number {
+  const m = reason.match(/(\d+)\s*m\s*from/i);
+  return m ? Number(m[1]) : 320;
+}
+
+export function parseOutlierEvents(recent: AnalyticsRow[] | undefined): AisOutlierEvent[] {
+  if (!recent?.length) return [];
+  return recent.map((r) => {
+    const type = str(r.outlier_type, "Unknown");
+    return {
+      mmsi: str(r.mmsi),
+      shipName: str(r.ship_name, str(r.mmsi)),
+      lat: num(r.latitude),
+      lon: num(r.longitude),
+      speed: num(r.speed),
+      status: str(r.status, "—"),
+      type,
+      category: normalizeOutlierCategory(type),
+      severity: num(r.severity_level),
+      reason: str(r.reason, ""),
+      ts: parseTs(r.event_timestamp),
+    };
+  });
+}
+
+function emptyCategories(): Record<OutlierCategory, number> {
+  return {
+    rendezvous: 0,
+    pipeline: 0,
+    maneuvering: 0,
+    misreported: 0,
+    loitering: 0,
+  };
+}
+
+function buildHourlyStack(events: AisOutlierEvent[]): HourlyStackBucket[] {
+  const buckets = new Map<number, HourlyStackBucket>();
+  for (const e of events) {
+    if (!e.ts) continue;
+    const h = new Date(e.ts);
+    h.setUTCMinutes(0, 0, 0);
+    const start = h.getTime();
+    let b = buckets.get(start);
+    if (!b) {
+      b = {
+        hourLabel: h.toISOString().slice(11, 16) + "Z",
+        hourStart: start,
+        total: 0,
+        byCategory: emptyCategories(),
+        highSeverity: 0,
+      };
+      buckets.set(start, b);
+    }
+    b.total += 1;
+    b.byCategory[e.category] += 1;
+    if (e.severity >= 70) b.highSeverity += 1;
+  }
+  return [...buckets.values()].sort((a, b) => a.hourStart - b.hourStart);
+}
+
+function buildLoitering(events: AisOutlierEvent[]) {
+  const loiter = events.filter((e) => e.category === "loitering");
+  const byMmsi = new Map<string, AisOutlierEvent[]>();
+  for (const e of loiter) {
+    const list = byMmsi.get(e.mmsi) ?? [];
+    list.push(e);
+    byMmsi.set(e.mmsi, list);
+  }
+  const oneTile = [...byMmsi.values()].filter((list) => list.length === 1).length;
+  const pins: LoiteringPin[] = loiter.slice(0, 12).map((e) => {
+    const { plotX, plotY } = balticPlot(e.lat, e.lon);
+    return {
+      mmsi: e.mmsi,
+      shipName: e.shipName,
+      lat: e.lat,
+      lon: e.lon,
+      speed: e.speed,
+      status: e.status,
+      dwellMin: parseDwellMin(e.reason),
+      plotX,
+      plotY,
+    };
+  });
+  const peakDwell = pins.reduce((m, p) => Math.max(m, p.dwellMin), 0);
+  return {
+    pins,
+    totalEvents: loiter.length,
+    peakDwellMin: peakDwell,
+    oneTilePct: loiter.length
+      ? Math.round((oneTile / byMmsi.size) * 1000) / 10
+      : 0,
+  };
+}
+
+function buildVelocity(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined) {
+  const velocity = events.filter((e) => e.category === "misreported");
+  const byMmsi = new Map<string, AisOutlierEvent[]>();
+  for (const e of velocity) {
+    const list = byMmsi.get(e.mmsi) ?? [];
+    list.push(e);
+    byMmsi.set(e.mmsi, list);
+  }
+  let focusMmsi = "";
+  let maxSog = 0;
+  for (const [mmsi, list] of byMmsi) {
+    const peak = Math.max(...list.map((x) => x.speed));
+    if (peak > maxSog) {
+      maxSog = peak;
+      focusMmsi = mmsi;
+    }
+  }
+  const focusList = (byMmsi.get(focusMmsi) ?? [])
+    .filter((e) => e.ts)
+    .sort((a, b) => (a.ts!.getTime() - b.ts!.getTime()));
+  const points: VelocityPoint[] = focusList.slice(0, 12).map((e, i) => ({
+    label: e.ts!.toISOString().slice(11, 16),
+    sog: e.speed,
+    lat: e.lat,
+    lon: e.lon,
+    status: e.status,
+  }));
+  const focusName = focusList[0]?.shipName ?? "—";
+
+  const compareMap = new Map<string, VelocityCompareRow>();
+  for (const e of velocity) {
+    const baseline = parseBaseline(e.reason, e.speed) ?? Math.max(7, e.speed * 0.65);
+    const cur = compareMap.get(e.mmsi);
+    if (!cur || e.speed > cur.sog) {
+      compareMap.set(e.mmsi, {
+        mmsi: e.mmsi,
+        shipName: e.shipName,
+        sog: e.speed,
+        baselineP99: baseline,
+        exceedance: Math.max(0, e.speed - baseline),
+      });
+    }
+  }
+  let compare = [...compareMap.values()].sort((a, b) => b.sog - a.sog).slice(0, 4);
+
+  return {
+    focusName,
+    focusMmsi,
+    points,
+    compare,
+    extremeOver40: velocity.filter((e) => e.speed > 40).length,
+    baselineExceedances: velocity.filter((e) => parseBaseline(e.reason, e.speed) != null).length,
+  };
+}
+
+function buildPipeline(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined) {
+  const pipe = events.filter((e) => e.category === "pipeline");
+  const byShip = new Map<string, PipelineVessel>();
+  for (const e of pipe) {
+    const key = e.mmsi;
+    const cur = byShip.get(key) ?? {
+      shipName: e.shipName,
+      mmsi: e.mmsi,
+      events: 0,
+      crossings: 0,
+      minSog: e.speed,
+    };
+    cur.events += 1;
+    if (e.type.toLowerCase().includes("crossing")) cur.crossings += 1;
+    cur.minSog = Math.min(cur.minSog, e.speed);
+    byShip.set(key, cur);
+  }
+  let vessels = [...byShip.values()].sort((a, b) => b.events - a.events).slice(0, 5);
+  if (!vessels.length && topMmsi?.length) {
+    vessels = topMmsi.slice(0, 4).map((r) => ({
+      shipName: str(r.ship_name),
+      mmsi: str(r.mmsi),
+      events: num(r.event_count),
+      crossings: Math.min(6, Math.ceil(num(r.event_count) / 2)),
+      minSog: 8,
+    }));
+  }
+  return {
+    totalEvents: pipe.length,
+    highSeverity: pipe.filter((e) => e.severity >= 70).length,
+    vessels,
+  };
+}
+
+function buildSts(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined) {
+  const sts = events.filter((e) => e.category === "rendezvous");
+  const cellKey = (lat: number, lon: number) =>
+    `${lat.toFixed(2)}:${lon.toFixed(2)}`;
+  const cells = new Map<string, AisOutlierEvent[]>();
+  for (const e of sts) {
+    const k = cellKey(e.lat, e.lon);
+    const list = cells.get(k) ?? [];
+    list.push(e);
+    cells.set(k, list);
+  }
+  const clusters: StsCluster[] = [...cells.entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 2)
+    .map(([key, list], idx) => {
+      const nodeMap = new Map<string, { mmsi: string; shipName: string; sog: number; status: string }>();
+      for (const e of list) {
+        if (!nodeMap.has(e.mmsi)) {
+          nodeMap.set(e.mmsi, {
+            mmsi: e.mmsi,
+            shipName: e.shipName,
+            sog: e.speed,
+            status: e.status,
+          });
+        }
+      }
+      const lat = list[0]!.lat;
+      const lon = list[0]!.lon;
+      return {
+        id: key,
+        title:
+          idx === 0
+            ? `STS cluster (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`
+            : `Gulf / littoral STS (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`,
+        lat,
+        lon,
+        nodes: [...nodeMap.values()].slice(0, 7),
+      };
+    });
+
+  const shipCounts = new Map<string, { events: number; maxSeverity: number }>();
+  for (const e of sts) {
+    const cur = shipCounts.get(e.shipName) ?? { events: 0, maxSeverity: 0 };
+    cur.events += 1;
+    cur.maxSeverity = Math.max(cur.maxSeverity, e.severity);
+    shipCounts.set(e.shipName, cur);
+  }
+  let topVessels = [...shipCounts.entries()]
+    .map(([shipName, s]) => ({ shipName, ...s }))
+    .sort((a, b) => b.events - a.events)
+    .slice(0, 6);
+  if (!topVessels.length && topMmsi?.length) {
+    topVessels = topMmsi.slice(0, 6).map((r) => ({
+      shipName: str(r.ship_name),
+      events: num(r.event_count),
+      maxSeverity: num(r.max_severity),
+    }));
+  }
+
+  const closestM = sts.reduce(
+    (m, e) => Math.min(m, parseStsDistanceM(e.reason)),
+    9999
+  );
+
+  return {
+    totalEvents: sts.length,
+    highSeverity: sts.filter((e) => e.severity >= 70).length,
+    closestM: closestM < 9000 ? closestM : 80,
+    clusters,
+    topVessels,
+  };
+}
+
+export function buildAisOutlierShowcase(input: AisOutlierShowcaseInput): AisOutlierShowcaseView | null {
+  const events = parseOutlierEvents(input.recent);
+  if (!events.length) return null;
+
+  const kpi = input.kpi ?? {};
+  const totalEvents = num(kpi.total_events, events.length);
+  const uniqueMmsi = num(kpi.unique_mmsi, new Set(events.map((e) => e.mmsi)).size);
+  const highSeverity = num(
+    kpi.high_severity,
+    events.filter((e) => e.severity >= 70).length
+  );
+
+  const hourly = buildHourlyStack(events);
+  const peakHour =
+    hourly.length > 0
+      ? hourly.reduce((best, h) => (h.total > best.count ? { label: h.hourLabel, count: h.total } : best), {
+          label: hourly[0]!.hourLabel,
+          count: hourly[0]!.total,
+        })
+      : null;
+
+  return {
+    events,
+    totalEvents,
+    uniqueMmsi,
+    highSeverity,
+    hourly,
+    peakHour,
+    loitering: buildLoitering(events),
+    velocity: buildVelocity(events, input.topMmsi),
+    pipeline: buildPipeline(events, input.topMmsi),
+    sts: buildSts(events, input.topMmsi),
+  };
+}

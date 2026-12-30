@@ -3,6 +3,7 @@
 import buoyAnalyticsPanels from "./data/buoy-analytics-sample.json" with { type: "json" };
 import rusFleetAnalyticsPanels from "./data/rus-fleet-analytics-sample.json" with { type: "json" };
 import { fleetMessageDemoRows } from "./fleet-message-demo-rows.js";
+import { demoVesselOutlierRows } from "./ais-outlier-demo-samples.js";
 
 export const meta = {
   source: "sample",
@@ -462,44 +463,7 @@ export const gpsJammerEvents = [
   },
 ];
 
-export const vesselOutliers = [
-  {
-    mmsi: 211234567,
-    event_timestamp: "2026-11-17T18:12:00Z",
-    latitude: 54.71,
-    longitude: 13.08,
-    speed: 0.8,
-    course: 182,
-    status: "Under way",
-    outlier_type: "Rendezvous",
-    reason: "STS candidate: 320 m from MMSI 211234568, both SOG < 4 kn",
-    severity_level: 60,
-  },
-  {
-    mmsi: 273445566,
-    event_timestamp: "2026-11-17T17:40:00Z",
-    latitude: 55.38,
-    longitude: 18.79,
-    speed: 22.1,
-    course: 91,
-    status: "Under way",
-    outlier_type: "MMSI Teleportation",
-    reason: "Implied hop speed 89 kn over 1.2 nm in 3.0 min",
-    severity_level: 80,
-  },
-  {
-    mmsi: 636022401,
-    event_timestamp: "2026-11-17T16:05:00Z",
-    latitude: 55.97,
-    longitude: 17.78,
-    speed: 12.0,
-    course: 210,
-    status: "Moored",
-    outlier_type: "Misreported Status",
-    reason: 'Status "Moored" with SOG 12.0 kn',
-    severity_level: 55,
-  },
-];
+export const vesselOutliers = demoVesselOutlierRows();
 
 function demoTrackPoints(lat, lon, n = 8, dLat = 0.08, dLon = 0.12) {
   const rows = [];
