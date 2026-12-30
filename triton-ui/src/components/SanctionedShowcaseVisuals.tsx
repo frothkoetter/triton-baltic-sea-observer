@@ -2,6 +2,7 @@ import { type ReactNode, useMemo } from "react";
 import {
   buildSanctionedShowcase,
   lookupBalticPort,
+  sanctionsMapFlowArc,
   sanctionsMapSvgPoint,
   type SanctionedShowcaseInput,
   type SanctionedShowcaseView,
@@ -48,7 +49,7 @@ export function SanctionedShowcaseVisuals({ kpi, registry, destinationHistory, t
 
       <section className="panel sanctions-showcase-panel sanctions-showcase-wide">
         <h3 className="sanctions-panel-title">Port-to-port transit flow</h3>
-        <RouteSankey view={view} />
+        <RouteFlowMap view={view} />
       </section>
 
       <section className="panel sanctions-showcase-panel sanctions-showcase-wide">
@@ -221,90 +222,199 @@ function GeoMap({ view, maxPort }: { view: SanctionedShowcaseView; maxPort: numb
   );
 }
 
-function RouteSankey({ view }: { view: SanctionedShowcaseView }) {
-  const flows = view.routes.slice(0, 8);
+function RouteFlowMap({ view }: { view: SanctionedShowcaseView }) {
+  const flows = view.routes.slice(0, 10);
+  const mappable = flows
+    .map((f) => {
+      const a = lookupBalticPort(f.from);
+      const b = lookupBalticPort(f.to);
+      if (!a || !b) return null;
+      return { ...f, a, b };
+    })
+    .filter(Boolean) as Array<{
+    from: string;
+    to: string;
+    value: number;
+    a: { lat: number; lon: number };
+    b: { lat: number; lon: number };
+  }>;
   const max = Math.max(1, ...flows.map((f) => f.value));
+  const totalObserved = flows.reduce((s, f) => s + f.value, 0) || 1;
+
+  const portLoad = new Map<string, number>();
+  for (const f of mappable) {
+    portLoad.set(f.from, (portLoad.get(f.from) ?? 0) + f.value);
+    portLoad.set(f.to, (portLoad.get(f.to) ?? 0) + f.value);
+  }
+
   return (
-    <div className="sanctions-route-layout">
-      <svg viewBox="0 0 640 220" className="sanctions-svg">
-        {flows.map((f, i) => {
-          const y = 24 + i * 22;
-          const w = 40 + (f.value / max) * 320;
+    <div className="sanctions-route-layout sanctions-route-layout--map">
+      <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="sanctions-svg sanctions-route-map" role="img" aria-label="Baltic port-to-port transit corridors">
+        <rect width={MAP_W} height={MAP_H} className="sanctions-map-bg" />
+        <BalticBasinMapLayer />
+        <text x={MAP_W / 2} y={18} textAnchor="middle" className="sanctions-map-title">
+          Observable transit corridors (AIS destination pairs)
+        </text>
+        <defs>
+          <marker id="sanctions-flow-arrow" viewBox="0 0 6 6" refX={5} refY={3} markerWidth={5} markerHeight={5} orient="auto">
+            <path d="M 0 0 L 6 3 L 0 6 Z" className="sanctions-flow-arrowhead" />
+          </marker>
+        </defs>
+        {mappable.map((f, i) => {
+          const p0 = sanctionsMapSvgPoint(f.a.lat, f.a.lon);
+          const p1 = sanctionsMapSvgPoint(f.b.lat, f.b.lon);
+          const d = sanctionsMapFlowArc(p0, p1, 0.18 + (i % 3) * 0.04);
+          const w = 1.5 + (f.value / max) * 7;
+          const mx = (p0.x + p1.x) / 2;
+          const my = (p0.y + p1.y) / 2 - 6;
           return (
-            <g key={`${f.from}-${f.to}`}>
-              <text x={8} y={y + 4} className="sanctions-flow-label">
-                {f.from}
-              </text>
-              <path d={`M 120 ${y} C 260 ${y - 10}, 380 ${y + 10}, ${120 + w} ${y}`} className="sanctions-flow-path" />
-              <text x={480} y={y + 4} className="sanctions-flow-label">
-                {f.to}
-              </text>
-              <text x={600} y={y + 4} className="sanctions-flow-n mono">
+            <g key={`${f.from}-${f.to}`} className="sanctions-flow-arc">
+              <path
+                d={d}
+                className="sanctions-flow-path sanctions-flow-path--geo"
+                strokeWidth={w}
+                markerEnd="url(#sanctions-flow-arrow)"
+                opacity={0.35 + (f.value / max) * 0.55}
+              />
+              <text x={mx} y={my - 4} textAnchor="middle" className="sanctions-flow-n-badge mono">
                 n={f.value}
+              </text>
+              <title>
+                {f.from} → {f.to}: {f.value} paired destination reports ({Math.round((f.value / totalObserved) * 100)}% of top corridors)
+              </title>
+            </g>
+          );
+        })}
+        {[...portLoad.entries()].map(([port, load]) => {
+          const geo = lookupBalticPort(port);
+          if (!geo) return null;
+          const { x, y } = sanctionsMapSvgPoint(geo.lat, geo.lon);
+          const r = 4 + (load / max) * 5;
+          return (
+            <g key={`node-${port}`}>
+              <circle cx={x} cy={y} r={r + 2} className="sanctions-flow-node-halo" />
+              <circle cx={x} cy={y} r={r} className="sanctions-flow-node" />
+              <text x={x} y={y + r + 9} textAnchor="middle" className="sanctions-map-label">
+                {port}
               </text>
             </g>
           );
         })}
       </svg>
-      <ol className="sanctions-route-rank">
-        {view.routes.slice(0, 10).map((r, i) => (
-          <li key={r.from + r.to}>
-            <span className="sanctions-route-num">{i + 1}</span>
-            <span>
-              {r.from} → {r.to}
-            </span>
-            <span className="mono">n={r.value}</span>
-          </li>
-        ))}
-      </ol>
+      <aside className="sanctions-flow-aside">
+        <p className="sanctions-aside-title">Corridor intensity</p>
+        <p className="sanctions-flow-aside-hint mono">
+          {mappable.length}/{flows.length} legs geocoded · {totalObserved.toLocaleString("en-GB")} paired reports (top {flows.length})
+        </p>
+        <ol className="sanctions-flow-rank">
+          {flows.map((r, i) => {
+            const geoOk = lookupBalticPort(r.from) && lookupBalticPort(r.to);
+            const pct = Math.round((r.value / totalObserved) * 1000) / 10;
+            return (
+              <li key={r.from + r.to} className={geoOk ? "" : "sanctions-flow-rank--muted"}>
+                <span className="sanctions-route-num">{i + 1}</span>
+                <span className="sanctions-flow-rank-label">
+                  {r.from} → {r.to}
+                </span>
+                <span className="mono sanctions-flow-rank-meta">
+                  n={r.value} · {pct}%
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        {flows.length > mappable.length ? (
+          <p className="sanctions-flow-aside-hint">Unmappable legs omitted from map (add port coords).</p>
+        ) : null}
+      </aside>
     </div>
   );
 }
 
 function ReportingGrid({ view }: { view: SanctionedShowcaseView }) {
   const activePct = view.activePct;
+  const darkPct = view.darkPct;
+  const chronic = view.gapBuckets.find((b) => b.label.includes("180"))?.count ?? 0;
+  const dark30 = view.gapBuckets.find((b) => b.label.includes(">30 d") && !b.label.includes("180"))?.count ?? 0;
+
   return (
-    <div className="sanctions-reporting-layout">
-      <div className="sanctions-reporting-active">
-        <p className="sanctions-aside-title">
-          Active AIS ({activePct}% · {view.activeVessels.length} vessels)
-        </p>
-        {view.activeVessels.map((v) => (
-          <div key={v.mmsi} className="sanctions-active-card">
-            <strong>{v.name}</strong>
-            <span className="mono">MMSI {v.mmsi}</span>
-            <span>{v.vesselType}</span>
-            <span>→ {v.destination}</span>
+    <div className="sanctions-reporting-wrap">
+      <div className="sanctions-reporting-summary">
+        <div className="sanctions-reporting-stack" role="img" aria-label={`${activePct}% active AIS, ${darkPct}% dark`}>
+          <span className="sanctions-reporting-stack-active" style={{ width: `${activePct}%` }} title={`Active ${activePct}%`} />
+          <span className="sanctions-reporting-stack-dark" style={{ width: `${darkPct}%` }} title={`Dark ${darkPct}%`} />
+        </div>
+        <div className="sanctions-reporting-kpis mono">
+          <span>
+            <strong className="sanctions-reporting-kpi-active">{view.activeVessels.length}</strong> reporting
+          </span>
+          <span>
+            <strong className="sanctions-reporting-kpi-dark">{view.darkCount}</strong> dark
+          </span>
+          <span>
+            <strong>{chronic}</strong> chronic (&gt;180d)
+          </span>
+        </div>
+      </div>
+      <div className="sanctions-reporting-layout">
+        <div className="sanctions-reporting-active">
+          <p className="sanctions-aside-title">
+            Active AIS ({activePct}% · {view.activeVessels.length} vessels)
+          </p>
+          <div className="sanctions-reporting-mini-map">
+            <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="sanctions-svg sanctions-reporting-map" aria-hidden>
+              <rect width={MAP_W} height={MAP_H} className="sanctions-map-bg" />
+              <BalticBasinMapLayer />
+              {view.activeVessels.map((v) => {
+                const lat = v.lat ?? lookupBalticPort(v.destination)?.lat;
+                const lon = v.lon ?? lookupBalticPort(v.destination)?.lon;
+                if (lat == null || lon == null) return null;
+                const { x, y } = sanctionsMapSvgPoint(lat, lon);
+                return <circle key={v.mmsi} cx={x} cy={y} r={6} className="sanctions-active-dot" />;
+              })}
+            </svg>
           </div>
-        ))}
-      </div>
-      <div className="sanctions-donut-wrap">
-        <svg viewBox="0 0 120 120" className="sanctions-donut">
-          <circle cx={60} cy={60} r={48} className="sanctions-donut-bg" />
-          <circle
-            cx={60}
-            cy={60}
-            r={48}
-            className="sanctions-donut-active"
-            strokeDasharray={`${(activePct / 100) * 301} 301`}
-          />
-          <text x={60} y={58} textAnchor="middle" className="sanctions-donut-label">
-            {view.darkPct}%
-          </text>
-          <text x={60} y={72} textAnchor="middle" className="sanctions-donut-sub">
-            ghost
-          </text>
-        </svg>
-      </div>
-      <div className="sanctions-dark-grid">
-        <p className="sanctions-aside-title">Dark / non-reporting ({view.darkCount})</p>
-        <div className="sanctions-dark-tiles">
-          {view.darkVessels.slice(0, 24).map((v) => (
-            <div key={v.mmsi} className="sanctions-dark-tile">
-              <span>{v.name}</span>
-              <span className="sanctions-dark-badge">NO AIS</span>
+          {view.activeVessels.map((v) => (
+            <div key={v.mmsi} className="sanctions-active-card">
+              <strong>{v.name}</strong>
+              <span className="mono">MMSI {v.mmsi}</span>
+              <span>{v.vesselType}</span>
+              <span>→ {v.destination}</span>
             </div>
           ))}
+        </div>
+        <div className="sanctions-donut-wrap">
+          <svg viewBox="0 0 140 140" className="sanctions-donut">
+            <circle cx={70} cy={70} r={52} className="sanctions-donut-bg" />
+            <circle
+              cx={70}
+              cy={70}
+              r={52}
+              className="sanctions-donut-active"
+              strokeDasharray={`${(activePct / 100) * 327} 327`}
+            />
+            <text x={70} y={66} textAnchor="middle" className="sanctions-donut-label">
+              {darkPct}%
+            </text>
+            <text x={70} y={82} textAnchor="middle" className="sanctions-donut-sub">
+              ghost fleet
+            </text>
+            <text x={70} y={98} textAnchor="middle" className="sanctions-donut-foot mono">
+              {dark30} silent &gt;30d
+            </text>
+          </svg>
+        </div>
+        <div className="sanctions-dark-grid">
+          <p className="sanctions-aside-title">Dark / non-reporting ({view.darkCount})</p>
+          <div className="sanctions-dark-tiles">
+            {view.darkVessels.slice(0, 42).map((v) => (
+              <div key={v.mmsi} className="sanctions-dark-tile">
+                <span>{v.name}</span>
+                <span className="sanctions-dark-badge">NO AIS</span>
+              </div>
+            ))}
+          </div>
+          {view.darkCount > 42 ? <p className="sanctions-dark-more mono">+{view.darkCount - 42} additional dark MMSI in registry</p> : null}
         </div>
       </div>
     </div>

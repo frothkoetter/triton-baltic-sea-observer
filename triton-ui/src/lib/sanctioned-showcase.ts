@@ -87,6 +87,7 @@ export const BALTIC_PORT_COORDS: Record<string, { lat: number; lon: number; coun
   Nynäshamn: { lat: 58.91, lon: 17.95, country: "SE" },
   Nynashamn: { lat: 58.91, lon: 17.95, country: "SE" },
   Mariehamn: { lat: 60.1, lon: 19.94, country: "AX" },
+  Tallinn: { lat: 59.45, lon: 24.75, country: "EE" },
 };
 
 export function lookupBalticPort(portName: string): { lat: number; lon: number; country: string } | null {
@@ -122,6 +123,29 @@ export function sanctionsMapSvgPoint(lat: number, lon: number): { x: number; y: 
     x: SVG_MAP.pad.l + (plotX / 100) * innerW,
     y: SVG_MAP.pad.t + (plotY / 100) * innerH,
   };
+}
+
+/** Quadratic arc between map points (bow offsets perpendicular to chord). */
+export function sanctionsMapFlowArc(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  bow = 0.22
+): string {
+  const mx = (from.x + to.x) / 2;
+  const my = (from.y + to.y) / 2;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const bend = len * bow;
+  const cx = mx + (-dy / len) * bend;
+  const cy = my + (dx / len) * bend;
+  return `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`;
+}
+
+export function parseRouteLegName(name: string): { from: string; to: string } {
+  const parts = name.split(/\s*(?:→|->|—|–)\s*/).map((s) => s.trim());
+  if (parts.length >= 2) return { from: parts[0], to: parts[1] };
+  return { from: name, to: name };
 }
 
 function str(v: unknown, fb = "—"): string {
@@ -214,12 +238,8 @@ export function buildSanctionedShowcase(input: SanctionedShowcaseInput): Sanctio
 
   const routes: RouteFlow[] = (input.topRoutes ?? []).map((r) => {
     const name = str(r.name);
-    const parts = name.split("→").map((s) => s.trim());
-    return {
-      from: parts[0] ?? name,
-      to: parts[1] ?? name,
-      value: num(r.value),
-    };
+    const { from, to } = parseRouteLegName(name);
+    return { from, to, value: num(r.value) };
   });
 
   const flagGroups = new Map<string, VesselCard[]>();

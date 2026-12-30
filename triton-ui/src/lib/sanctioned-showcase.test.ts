@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSanctionedShowcase,
   lookupBalticPort,
+  parseRouteLegName,
   sanctionsMapPlot,
   sanctionsMapSvgPoint,
 } from "./sanctioned-showcase";
@@ -45,6 +46,12 @@ describe("sanctioned-showcase", () => {
     expect(v?.lon).toBeCloseTo(21.56, 1);
     expect(lookupBalticPort("gdansk")?.country).toBe("PL");
     expect(lookupBalticPort("Unknown Port")).toBeNull();
+    expect(lookupBalticPort("Tallinn")?.country).toBe("EE");
+  });
+
+  it("parses route leg arrows", () => {
+    expect(parseRouteLegName("Turku → Mariehamn")).toEqual({ from: "Turku", to: "Mariehamn" });
+    expect(parseRouteLegName("Rostock -> Bolderāja").to).toBe("Bolderāja");
   });
 
   it("maps lat/lon into SVG bounds inside padded frame", () => {
