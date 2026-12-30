@@ -62,7 +62,7 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
             {sourceLabel ? ` · ${sourceLabel}` : ""} · Cloudera Triton
           </p>
         </div>
-        <motionKpis view={view} />
+        <MotionKpis view={view} />
       </header>
 
       <MotionOverviewGrid view={view} />
@@ -83,9 +83,10 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
                 <CartesianGrid stroke="#2A3540" strokeDasharray="3 3" />
                 <XAxis
                   type="number"
-                  dataKey="distKm"
+                  dataKey="plotDistKm"
                   name="Dist km"
                   unit=" km"
+                  domain={[0, view.speedScatter.axisMaxKm]}
                   stroke="#8B9CAB"
                   fontSize={10}
                   label={{ value: "Distance to home base (km)", position: "bottom", fill: "#8B9CAB", fontSize: 10 }}
@@ -108,18 +109,40 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
                 <ZAxis type="category" dataKey="category" />
                 <Tooltip
                   {...TOOLTIP}
-                  formatter={(v: number, name: string) => [name === "maxSog" ? `${v.toFixed(1)} kn` : v, name]}
+                  formatter={(v: number, name: string, item) => {
+                    const row = item?.payload as { maxSog?: number; distKm?: number; isDistOutlier?: boolean };
+                    if (name === "Max SOG" || name === "maxSog") {
+                      return [`${(row?.maxSog ?? v).toFixed(1)} kn`, "24h max SOG"];
+                    }
+                    if (row?.isDistOutlier && row.distKm != null) {
+                      return [`${row.distKm.toFixed(0)} km (long-range, off-scale)`, "Distance"];
+                    }
+                    return [`${v.toFixed(0)} km`, "Distance"];
+                  }}
                   labelFormatter={(_, payload) =>
                     payload?.[0]?.payload ? `${payload[0].payload.name} (${payload[0].payload.category})` : ""
                   }
                 />
-                <Scatter data={view.speedPoints} fill="#4FC3F7">
-                  {view.speedPoints.map((p) => (
-                    <Cell key={p.name} fill={p.color} fillOpacity={0.85} />
+                <Scatter data={view.speedScatter.points} fill="#4FC3F7">
+                  {view.speedScatter.points.map((p) => (
+                    <Cell
+                      key={p.name}
+                      fill={p.color}
+                      fillOpacity={p.isDistOutlier ? 1 : 0.85}
+                      stroke={p.isDistOutlier ? "#E6EDF3" : undefined}
+                      strokeWidth={p.isDistOutlier ? 1.2 : 0}
+                    />
                   ))}
                 </Scatter>
               </ScatterChart>
             </ResponsiveContainer>
+            {view.speedScatter.outlierCount > 0 ? (
+              <p className="red-fleet-scatter-footnote mono">
+                {view.speedScatter.outlierCount} unit
+                {view.speedScatter.outlierCount === 1 ? "" : "s"} beyond {view.speedScatter.axisMaxKm} km (shown at
+                axis edge; hover for true distance)
+              </p>
+            ) : null}
           </div>
           <aside className="red-fleet-speed-aside">
             <p className="red-fleet-aside-title">Fleet kinematic summary</p>

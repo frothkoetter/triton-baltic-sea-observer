@@ -1762,6 +1762,12 @@ button.kpi.kpi--link:hover {
   }
 }
 
+.red-fleet-scatter-footnote {
+  margin: 6px 0 0;
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
 .red-fleet-summary-list {
   list-style: none;
   margin: 0 0 12px;

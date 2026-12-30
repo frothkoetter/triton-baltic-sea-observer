@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRedFleetShowcase } from "./red-fleet-showcase";
+import { buildRedFleetShowcase, buildSpeedScatterLayout } from "./red-fleet-showcase";
 
 describe("buildRedFleetShowcase", () => {
   it("aggregates disposition rows", () => {
@@ -39,5 +39,39 @@ describe("buildRedFleetShowcase", () => {
     expect(view.totalCrew).toBe(152);
     expect(view.missionEligible).toBe(1);
     expect(view.deploymentSankey.links01.length).toBeGreaterThan(0);
+  });
+
+  it("caps scatter distance axis when submarines are far from home", () => {
+    const near = Array.from({ length: 8 }, (_, i) => ({
+      name: `Unit ${i}`,
+      category: "corvette",
+      distKm: i * 3,
+      maxSog: 10 + i,
+      avgSog: 8,
+      color: "#4FC3F7",
+    }));
+    const subs = [
+      {
+        name: "U-boat A",
+        category: "submarine",
+        distKm: 1180,
+        maxSog: 22,
+        avgSog: 12,
+        color: "#66BB6A",
+      },
+      {
+        name: "U-boat B",
+        category: "submarine",
+        distKm: 1205,
+        maxSog: 9,
+        avgSog: 6,
+        color: "#66BB6A",
+      },
+    ];
+    const layout = buildSpeedScatterLayout([...near, ...subs]);
+    expect(layout.axisMaxKm).toBeLessThan(200);
+    expect(layout.outlierCount).toBe(2);
+    expect(layout.points.find((p) => p.name === "U-boat A")?.isDistOutlier).toBe(true);
+    expect(layout.points.find((p) => p.name === "Unit 3")?.plotDistKm).toBe(9);
   });
 });

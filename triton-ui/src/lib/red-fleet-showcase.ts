@@ -120,6 +120,19 @@ export type SpeedPoint = {
   color: string;
 };
 
+export type SpeedScatterPoint = SpeedPoint & {
+  /** X position for the scatter chart (true distance or clipped to axis max). */
+  plotDistKm: number;
+  isDistOutlier: boolean;
+};
+
+export type SpeedScatterLayout = {
+  points: SpeedScatterPoint[];
+  /** Upper bound of the distance axis (km). */
+  axisMaxKm: number;
+  outlierCount: number;
+};
+
 export type SogBucket = { label: string; count: number; names: string[] };
 
 export type RedFleetShowcaseView = {
@@ -142,6 +155,7 @@ export type RedFleetShowcaseView = {
   };
   radarSeries: RadarSeries[];
   speedPoints: SpeedPoint[];
+  speedScatter: SpeedScatterLayout;
   sogBuckets: SogBucket[];
   topTransit: { name: string; maxSog: number }[];
   crewByCategory: { category: string; color: string; units: { name: string; crew: number }[] }[];
@@ -194,6 +208,43 @@ function buildSankeyLinks(
     const [source, target] = key.split("\0");
     return { source, target, value };
   });
+}
+
+function quantile(sorted: number[], p: number): number {
+  if (!sorted.length) return 0;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor(p * (sorted.length - 1))));
+  return sorted[idx]!;
+}
+
+/** Distance axis that ignores long-range outliers (e.g. submarines far from home). */
+export function buildSpeedScatterLayout(points: SpeedPoint[]): SpeedScatterLayout {
+  if (!points.length) {
+    return { points: [], axisMaxKm: 100, outlierCount: 0 };
+  }
+  const distances = points.map((p) => p.distKm).sort((a, b) => a - b);
+  const q1 = quantile(distances, 0.25);
+  const q3 = quantile(distances, 0.75);
+  const iqr = q3 - q1 || Math.max(q3, 10);
+  const fence = q3 + 1.5 * iqr;
+  const inBand = distances.filter((d) => d <= fence);
+  const bandMax = inBand.length ? Math.max(...inBand) : q3;
+  const axisMaxKm = Math.max(40, Math.ceil((bandMax * 1.12 + 8) / 10) * 10);
+
+  let outlierSlot = 0;
+  const scatterPoints: SpeedScatterPoint[] = points.map((p) => {
+    const isDistOutlier = p.distKm > axisMaxKm;
+    const plotDistKm = isDistOutlier
+      ? axisMaxKm - 4 - (outlierSlot++ % 4) * 5
+      : p.distKm;
+    return {
+      ...p,
+      plotDistKm,
+      isDistOutlier,
+    };
+  });
+
+  const outlierCount = scatterPoints.filter((p) => p.isDistOutlier).length;
+  return { points: scatterPoints, axisMaxKm, outlierCount };
 }
 
 function sogBuckets(units: RedFleetUnit[]): SogBucket[] {
@@ -306,6 +357,7 @@ export function buildRedFleetShowcase(
     avgSog: u.avgSog24h,
     color: RUS_CATEGORY_COLORS[u.category] ?? RUS_CATEGORY_COLORS.other,
   }));
+  const speedScatter = buildSpeedScatterLayout(speedPoints);
 
   const topTransit = [...units]
     .sort((a, b) => b.maxSog24h - a.maxSog24h)
@@ -344,6 +396,7 @@ export function buildRedFleetShowcase(
     deploymentSankey,
     radarSeries,
     speedPoints,
+    speedScatter,
     sogBuckets: sogBuckets(units),
     topTransit,
     crewByCategory,
