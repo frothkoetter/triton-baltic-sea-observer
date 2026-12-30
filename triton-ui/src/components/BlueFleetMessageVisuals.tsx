@@ -75,14 +75,15 @@ export function BlueFleetChronologicalStream({ rows }: Props) {
   const spanLabel = timeSpanLabel(stream.tMin, stream.tMax);
 
   return (
-    <section className="panel fleet-msg-panel fleet-msg-stream-panel fleet-msg-stream-panel--page-bottom">
+    <section className="panel fleet-msg-panel fleet-msg-stream-panel fleet-msg-stream-panel--page-bottom fleet-msg-stream-panel--dense">
       <header className="fleet-msg-head fleet-msg-head--compact">
         <h2 className="panel-title">Chronological message stream</h2>
         <p className="panel-subtitle">
-          {spanLabel} · {Math.round(stream.spanMinutes)} min · {stream.ratePerMin.toFixed(1)} msg/min
+          n={messages.length} · {spanLabel} · {Math.round(stream.spanMinutes)} min ·{" "}
+          {stream.ratePerMin.toFixed(1)} msg/min
         </p>
       </header>
-      <FleetMessageStream stream={stream} messages={messages} />
+      <FleetMessageStream stream={stream} messages={messages} dense />
     </section>
   );
 }
@@ -350,15 +351,17 @@ function FleetCommMatrix({ matrix }: { matrix: ReturnType<typeof buildCommMatrix
   );
 }
 
-const STREAM_PILL_MIN_PX = 88;
-const STREAM_TRACK_PAD_PX = 32;
-const STREAM_LANE_STEP_PX = 24;
-const STREAM_LABEL_COL_PX = 104;
+const STREAM_PILL_MIN_PX = 68;
+const STREAM_TRACK_PAD_PX = 20;
+const STREAM_LANE_STEP_PX = 16;
+const STREAM_LABEL_COL_PX = 88;
+const STREAM_PX_PER_MIN = 6;
+const STREAM_MAX_TRACK_PX = 720;
 
 function streamTimeTicks(
   tMin: Date | null,
   tMax: Date | null,
-  segments = 6
+  segments = 5
 ): { frac: number; label: string }[] {
   if (!tMin || !tMax || segments < 2) return [];
   const t0 = tMin.getTime();
@@ -372,9 +375,11 @@ function streamTimeTicks(
 function FleetMessageStream({
   stream,
   messages,
+  dense = false,
 }: {
   stream: ReturnType<typeof buildMessageStream>;
   messages: ReturnType<typeof normalizeFleetMessages>;
+  dense?: boolean;
 }) {
   const laneCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -385,10 +390,17 @@ function FleetMessageStream({
   }, [stream.items]);
 
   const trackMinWidth = useMemo(() => {
-    const byTime = Math.round(stream.spanMinutes * 18) + STREAM_TRACK_PAD_PX * 2;
-    const byCount = messages.length * (STREAM_PILL_MIN_PX + 8) + STREAM_TRACK_PAD_PX * 2;
-    return Math.max(640, byTime, byCount);
-  }, [stream.spanMinutes, messages.length]);
+    const byTime = Math.round(stream.spanMinutes * STREAM_PX_PER_MIN) + STREAM_TRACK_PAD_PX * 2;
+    const packByMessages = messages.length * 18 + STREAM_TRACK_PAD_PX * 2 + 96;
+    const sparse = stream.ratePerMin > 0 && stream.ratePerMin < 1.25;
+    let trackCore = byTime;
+    if (dense || sparse) {
+      trackCore = Math.min(byTime, STREAM_MAX_TRACK_PX, Math.max(packByMessages, 280));
+    } else {
+      trackCore = Math.min(byTime, STREAM_MAX_TRACK_PX * 1.6);
+    }
+    return STREAM_LABEL_COL_PX + 8 + Math.max(300, trackCore);
+  }, [stream.spanMinutes, stream.ratePerMin, messages.length, dense]);
 
   const innerWidth = trackMinWidth - STREAM_LABEL_COL_PX - 12;
   const trackSpan = Math.max(innerWidth - STREAM_TRACK_PAD_PX * 2, STREAM_PILL_MIN_PX);
@@ -399,13 +411,16 @@ function FleetMessageStream({
     [stream.tMin, stream.tMax]
   );
 
+  const activeLanes = STREAM_LANES.filter((lane) => (laneCounts.get(lane.id) ?? 0) > 0);
+
   return (
     <div className="fleet-stream-scroll">
       <div className="fleet-stream-inner" style={{ minWidth: trackMinWidth }}>
-        {STREAM_LANES.map((lane) => {
+        {(dense ? activeLanes : STREAM_LANES).map((lane) => {
           const laneItems = stream.items.filter((m) => m.lane === lane.id);
           const count = laneCounts.get(lane.id) ?? 0;
-          const trackHeight = Math.max(40, 8 + count * STREAM_LANE_STEP_PX);
+          if (dense && count === 0) return null;
+          const trackHeight = Math.max(dense ? 22 : 40, 6 + count * STREAM_LANE_STEP_PX);
           return (
             <div key={lane.id} className="fleet-stream-lane">
               <div className="fleet-stream-lane-label">
@@ -425,13 +440,14 @@ function FleetMessageStream({
                   />
                 ))}
                 {laneItems.map((m, idx) => {
-                  const top = 4 + idx * STREAM_LANE_STEP_PX;
+                  const top = 3 + idx * STREAM_LANE_STEP_PX;
                   return (
                     <StreamPill
                       key={`${m.from}-${m.dtgLabel}-${idx}`}
                       m={m}
                       leftPx={xForFrac(m.xFrac)}
                       top={top}
+                      dense={dense}
                     />
                   );
                 })}
@@ -463,25 +479,37 @@ function StreamPill({
   m,
   leftPx,
   top,
+  dense = false,
 }: {
   m: ReturnType<typeof normalizeFleetMessages>[number] & { xFrac: number };
   leftPx: number;
   top: number;
+  dense?: boolean;
 }) {
   const color = SUBJECT_META[m.subject].color;
   const ts = m.ts ? formatZulu(m.ts) : m.dtgLabel.slice(0, 5);
+  const route = `${m.from} → ${m.to}`;
   return (
     <div
-      className="fleet-stream-pill"
+      className={`fleet-stream-pill${dense ? " fleet-stream-pill--dense" : ""}`}
       style={{ left: leftPx, top, borderColor: color, background: `${color}22` }}
-      title={`${m.from} → ${m.to}`}
+      title={route}
     >
-      <span className="fleet-stream-pill-ts mono">{ts}</span>
-      <span className="fleet-stream-pill-subj">{SUBJECT_META[m.subject].short}</span>
-      <span className="fleet-stream-pill-route">
-        {m.from.length > 12 ? `${m.from.slice(0, 10)}…` : m.from} →{" "}
-        {m.to.length > 16 ? `${m.to.slice(0, 14)}…` : m.to}
-      </span>
+      {dense ? (
+        <span className="fleet-stream-pill-line mono">
+          <span className="fleet-stream-pill-ts">{ts}</span>{" "}
+          <span className="fleet-stream-pill-subj">{SUBJECT_META[m.subject].short}</span>
+        </span>
+      ) : (
+        <>
+          <span className="fleet-stream-pill-ts mono">{ts}</span>
+          <span className="fleet-stream-pill-subj">{SUBJECT_META[m.subject].short}</span>
+          <span className="fleet-stream-pill-route">
+            {m.from.length > 12 ? `${m.from.slice(0, 10)}…` : m.from} →{" "}
+            {m.to.length > 16 ? `${m.to.slice(0, 14)}…` : m.to}
+          </span>
+        </>
+      )}
     </div>
   );
 }

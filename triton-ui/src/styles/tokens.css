@@ -1541,6 +1541,56 @@ button.kpi.kpi--link:hover {
   grid-area: matrix;
 }
 
+.fleet-msg-stream-panel--dense {
+  padding: 6px 8px;
+}
+
+.fleet-msg-stream-panel--dense .fleet-stream-inner {
+  gap: 2px;
+}
+
+.fleet-msg-stream-panel--dense .fleet-stream-lane {
+  grid-template-columns: 88px 1fr;
+  gap: 4px;
+}
+
+.fleet-msg-stream-panel--dense .fleet-stream-lane-label {
+  font-size: 7px;
+  padding-top: 4px;
+}
+
+.fleet-msg-stream-panel--dense .fleet-stream-lane-track {
+  min-height: 20px;
+}
+
+.fleet-msg-stream-panel--dense .fleet-stream-axis-track {
+  height: 16px;
+}
+
+.fleet-msg-stream-panel--dense .fleet-stream-axis-tick {
+  font-size: 7px;
+}
+
+.fleet-stream-pill--dense {
+  max-width: 112px;
+  min-width: 52px;
+  padding: 1px 4px;
+  font-size: 6px;
+  line-height: 1.15;
+}
+
+.fleet-stream-pill-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fleet-stream-pill--dense .fleet-stream-pill-subj {
+  display: inline;
+  margin-left: 2px;
+}
+
 .fleet-msg-stream-panel--page-bottom {
   margin-top: 12px;
   width: 100%;
