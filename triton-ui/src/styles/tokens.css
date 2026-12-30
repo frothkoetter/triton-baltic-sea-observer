@@ -1133,15 +1133,81 @@ button.kpi.kpi--link:hover {
   overflow: hidden;
 }
 
+.fleet-msg-sankey-panel,
+.fleet-msg-stream-panel {
+  overflow: visible;
+}
+
 .fleet-msg-head {
   margin-bottom: 8px;
 }
 
+.fleet-sankey-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fleet-sankey-col-headers {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
 .fleet-sankey {
   width: 100%;
-  height: 280px;
+  height: 220px;
   background: linear-gradient(180deg, rgba(20, 27, 34, 0.6), transparent);
   border-radius: 6px;
+}
+
+.fleet-sankey-legend {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.fleet-sankey-legend-col ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 10px;
+  max-height: 140px;
+  overflow: auto;
+}
+
+.fleet-sankey-legend-col li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.fleet-sankey-legend-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.fleet-sankey-legend-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fleet-sankey-legend-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .fleet-comm-matrix-wrap {
@@ -1294,9 +1360,16 @@ button.kpi.kpi--link:hover {
   padding-top: 6px;
 }
 
+.fleet-stream-lane-count {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .fleet-stream-lane-track {
   position: relative;
   min-height: 88px;
+  overflow-x: auto;
+  overflow-y: visible;
   border-left: 1px solid var(--border-subtle);
   background: repeating-linear-gradient(
     90deg,
@@ -1308,7 +1381,9 @@ button.kpi.kpi--link:hover {
 
 .fleet-stream-pill {
   position: absolute;
+  z-index: 1;
   max-width: 220px;
+  min-width: 120px;
   padding: 4px 8px;
   border-radius: 8px;
   border: 1px solid;
