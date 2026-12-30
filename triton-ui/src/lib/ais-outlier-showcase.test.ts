@@ -62,4 +62,41 @@ describe("ais-outlier-showcase", () => {
     expect(p.plotX).toBeGreaterThan(0);
     expect(p.plotY).toBeGreaterThan(0);
   });
+
+  it("pads hourly timeline to 24 buckets", () => {
+    const recent = [
+      {
+        mmsi: "123",
+        ship_name: "A",
+        latitude: 54.2,
+        longitude: 18.1,
+        speed: 12,
+        outlier_type: "Loitering",
+        reason: "dwell",
+        severity_level: 40,
+        event_timestamp: new Date().toISOString(),
+      },
+    ];
+    const view = buildAisOutlierShowcase({ recent });
+    expect(view!.hourly.length).toBe(24);
+  });
+
+  it("parses warehouse row keys case-insensitively", () => {
+    const view = buildAisOutlierShowcase({
+      recent: [
+        {
+          MMSI: 999,
+          SHIP_NAME: "Case Test",
+          LATITUDE: 55,
+          LONGITUDE: 15,
+          SPEED: 44,
+          OUTLIER_TYPE: "Misreported Status",
+          SEVERITY_LEVEL: 80,
+          EVENT_TIMESTAMP: new Date().toISOString(),
+          REASON: "SOG 44 kn vs baseline P99 20 kn",
+        },
+      ],
+    });
+    expect(view?.events[0]?.shipName).toBe("Case Test");
+  });
 });

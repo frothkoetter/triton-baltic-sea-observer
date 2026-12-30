@@ -168,6 +168,18 @@ function str(v: unknown, fallback = "—"): string {
   return String(v);
 }
 
+function pickRow(row: AnalyticsRow, ...keys: string[]): unknown {
+  const norm = new Map<string, unknown>();
+  for (const [k, v] of Object.entries(row)) {
+    norm.set(k.toLowerCase(), v);
+  }
+  for (const key of keys) {
+    const v = norm.get(key.toLowerCase());
+    if (v != null && v !== "") return v;
+  }
+  return undefined;
+}
+
 function parseTs(v: unknown): Date | null {
   if (v == null) return null;
   const t = Date.parse(String(v));
@@ -194,22 +206,27 @@ function parseStsDistanceM(reason: string): number {
 
 export function parseOutlierEvents(recent: AnalyticsRow[] | undefined): AisOutlierEvent[] {
   if (!recent?.length) return [];
-  return recent.map((r) => {
-    const type = str(r.outlier_type, "Unknown");
-    return {
-      mmsi: str(r.mmsi),
-      shipName: str(r.ship_name, str(r.mmsi)),
-      lat: num(r.latitude),
-      lon: num(r.longitude),
-      speed: num(r.speed),
-      status: str(r.status, "—"),
-      type,
-      category: normalizeOutlierCategory(type),
-      severity: num(r.severity_level),
-      reason: str(r.reason, ""),
-      ts: parseTs(r.event_timestamp),
-    };
-  });
+  return recent
+    .map((r) => {
+      const type = str(pickRow(r, "outlier_type"), "Unknown");
+      const mmsi = str(pickRow(r, "mmsi"));
+      const lat = num(pickRow(r, "latitude", "lat"));
+      const lon = num(pickRow(r, "longitude", "lon"));
+      return {
+        mmsi,
+        shipName: str(pickRow(r, "ship_name", "shipname"), mmsi),
+        lat,
+        lon,
+        speed: num(pickRow(r, "speed", "sog")),
+        status: str(pickRow(r, "status"), "—"),
+        type,
+        category: normalizeOutlierCategory(type),
+        severity: num(pickRow(r, "severity_level", "severity")),
+        reason: str(pickRow(r, "reason"), ""),
+        ts: parseTs(pickRow(r, "event_timestamp", "event_time")),
+      };
+    })
+    .filter((e) => e.mmsi && e.mmsi !== "—");
 }
 
 function emptyCategories(): Record<OutlierCategory, number> {
@@ -224,6 +241,19 @@ function emptyCategories(): Record<OutlierCategory, number> {
 
 function buildHourlyStack(events: AisOutlierEvent[]): HourlyStackBucket[] {
   const buckets = new Map<number, HourlyStackBucket>();
+  const anchor = new Date();
+  anchor.setUTCMinutes(0, 0, 0);
+  for (let i = 23; i >= 0; i -= 1) {
+    const h = new Date(anchor.getTime() - i * 3_600_000);
+    const start = h.getTime();
+    buckets.set(start, {
+      hourLabel: h.toISOString().slice(11, 16) + "Z",
+      hourStart: start,
+      total: 0,
+      byCategory: emptyCategories(),
+      highSeverity: 0,
+    });
+  }
   for (const e of events) {
     if (!e.ts) continue;
     const h = new Date(e.ts);

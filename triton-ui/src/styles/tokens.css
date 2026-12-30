@@ -2018,10 +2018,35 @@ button.kpi.kpi--link:hover {
   gap: 10px;
 }
 
+.ais-outlier-chart-wrap {
+  min-height: 200px;
+}
+
 .ais-outlier-svg {
   width: 100%;
   height: auto;
+  min-height: 160px;
   display: block;
+}
+
+.ais-outlier-empty-meta {
+  margin-top: 8px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.ais-outlier-empty-types {
+  margin-top: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.ais-outlier-empty-types li {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 360px;
 }
 
 .ais-outlier-tick {
