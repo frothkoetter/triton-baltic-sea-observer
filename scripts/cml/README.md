@@ -159,6 +159,7 @@ API: `POST /api/v2/projects/{id}/applications` (create + start), or `PATCH` + `P
 
    ```bash
    cp scripts/cml/triton-project.env.example scripts/cml/triton-project.env.local
+   # or SE sandbox: cp scripts/cml/triton-project.env.sample triton-project.env.local
    # edit triton-project.env.local — passwords and API keys
    ```
 
