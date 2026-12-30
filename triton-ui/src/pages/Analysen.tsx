@@ -720,11 +720,6 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
               <ChartBars data={chartRows(rp?.categoryMix?.rows)} />
             </section>
             <section className="panel">
-              <h2 className="panel-title">Heimatbasen</h2>
-              <p className="panel-subtitle">home_base — Registry</p>
-              <ChartBars data={chartRows(rp?.homeBaseMix?.rows)} />
-            </section>
-            <section className="panel">
               <h2 className="panel-title">In Sperrgebieten</h2>
               <p className="panel-subtitle">Tier-A observation_areas — Einheiten pro AOI</p>
               <ChartBars data={chartRows(rp?.restrictedByArea?.rows)} />

@@ -2070,10 +2070,16 @@ button.kpi.kpi--link:hover {
   text-transform: capitalize;
 }
 
+.red-fleet-crew-track-wrap {
+  width: 100%;
+  min-height: 28px;
+}
+
 .red-fleet-crew-track {
   display: flex;
   gap: 2px;
   min-height: 28px;
+  max-width: 100%;
 }
 
 .red-fleet-crew-seg {

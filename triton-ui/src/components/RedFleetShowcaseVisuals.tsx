@@ -189,10 +189,7 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
 
       <section className="panel red-fleet-showcase-panel red-fleet-showcase-wide">
         <h3 className="red-fleet-panel-title">Fleet composition — categories, projects &amp; crew</h3>
-        <div className="red-fleet-composition-grid">
-          <CrewCategoryBars groups={view.crewByCategory} totalCrew={view.totalCrew} />
-          <CommissioningTimeline points={view.commissioning} />
-        </div>
+        <CrewCategoryBars groups={view.crewByCategory} totalCrew={view.totalCrew} />
       </section>
     </div>
   );
@@ -386,15 +383,23 @@ function CrewCategoryBars({
     <div className="red-fleet-crew-bars">
       {groups.map((g) => {
         const crewSum = g.units.reduce((s, u) => s + u.crew, 0);
+        const widthPct =
+          totalCrew > 0 ? Math.max(5, Math.min(100, (crewSum / totalCrew) * 100)) : 0;
+        const sharePct = totalCrew > 0 ? ((crewSum / totalCrew) * 100).toFixed(1) : "0";
         return (
           <div key={g.category} className="red-fleet-crew-row">
             <div className="red-fleet-crew-head">
               <span style={{ color: g.color }}>{g.category}</span>
               <span className="mono">
-                {g.units.length} units · {crewSum} crew
+                {g.units.length} units · {crewSum} crew ({sharePct}%)
               </span>
             </div>
-            <div className="red-fleet-crew-track">
+            <div className="red-fleet-crew-track-wrap">
+              <div
+                className="red-fleet-crew-track"
+                style={{ width: `${widthPct}%` }}
+                title={`${crewSum} crew · ${sharePct}% of fleet`}
+              >
               {g.units.map((u) => (
                 <span
                   key={u.name}
@@ -405,50 +410,12 @@ function CrewCategoryBars({
                   <span className="mono">{u.crew}</span>
                 </span>
               ))}
+              </div>
             </div>
           </div>
         );
       })}
       <p className="red-fleet-panel-sub mono">Total embarked crew: {totalCrew.toLocaleString("en-GB")}</p>
-    </div>
-  );
-}
-
-function CommissioningTimeline({ points }: { points: RedFleetShowcaseView["commissioning"] }) {
-  if (!points.length) return <p className="panel-subtitle">No commissioning years in registry.</p>;
-  const minY = Math.min(...points.map((p) => p.year));
-  const maxY = Math.max(...points.map((p) => p.year));
-  const span = Math.max(maxY - minY, 1);
-  return (
-    <div className="red-fleet-timeline">
-      <p className="red-fleet-panel-title">Fleet commissioning timeline</p>
-      <div className="red-fleet-timeline-axis mono">
-        <span>{minY}</span>
-        <span>{maxY}</span>
-      </div>
-      <div className="red-fleet-timeline-plot">
-        {points.map((p) => (
-          <span
-            key={`${p.year}-${p.name}`}
-            className="red-fleet-timeline-dot"
-            style={{
-              left: `${((p.year - minY) / span) * 92 + 4}%`,
-              background: p.color,
-            }}
-            title={`${p.year} ${p.name}`}
-          />
-        ))}
-      </div>
-      <ul className="red-fleet-timeline-legend mono">
-        {points
-          .filter((_, i) => i % 3 === 0)
-          .slice(0, 12)
-          .map((p) => (
-            <li key={p.name}>
-              {p.year} {p.name}
-            </li>
-          ))}
-      </ul>
     </div>
   );
 }
