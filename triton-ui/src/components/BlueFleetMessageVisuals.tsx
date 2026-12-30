@@ -3,7 +3,6 @@ import type { FleetMessageRow } from "../lib/fleet-message-analytics";
 import {
   SUBJECT_META,
   UNIT_CLASS_COLORS,
-  buildC2Network,
   buildCommMatrix,
   buildMessageStream,
   buildSankeyFlows,
@@ -23,7 +22,6 @@ export function BlueFleetMessageVisuals({ rows }: Props) {
   const matrix = useMemo(() => buildCommMatrix(messages), [messages]);
   const sankey = useMemo(() => buildSankeyFlows(messages), [messages]);
   const stream = useMemo(() => buildMessageStream(messages), [messages]);
-  const c2 = useMemo(() => buildC2Network(messages), [messages]);
 
   if (!messages.length) {
     return (
@@ -53,6 +51,14 @@ export function BlueFleetMessageVisuals({ rows }: Props) {
         />
       </section>
 
+      <section className="panel fleet-msg-panel fleet-msg-matrix-panel">
+        <header className="fleet-msg-head">
+          <h2 className="panel-title">Fleet communication matrix</h2>
+          <p className="panel-subtitle">Message subject by unit class · n={matrix.total}</p>
+        </header>
+        <FleetCommMatrix matrix={matrix} />
+      </section>
+
       <section className="panel fleet-msg-panel fleet-msg-stream-panel">
         <header className="fleet-msg-head">
           <h2 className="panel-title">Chronological message stream</h2>
@@ -62,22 +68,6 @@ export function BlueFleetMessageVisuals({ rows }: Props) {
           </p>
         </header>
         <FleetMessageStream stream={stream} messages={messages} />
-      </section>
-
-      <section className="panel fleet-msg-panel fleet-msg-matrix-panel">
-        <header className="fleet-msg-head">
-          <h2 className="panel-title">Fleet communication matrix</h2>
-          <p className="panel-subtitle">Message subject by unit class · n={matrix.total}</p>
-        </header>
-        <FleetCommMatrix matrix={matrix} />
-      </section>
-
-      <section className="panel fleet-msg-panel fleet-msg-c2-panel">
-        <header className="fleet-msg-head">
-          <h2 className="panel-title">Baltic Sea C2 network</h2>
-          <p className="panel-subtitle">Command cells &amp; fleet message traffic · n={messages.length}</p>
-        </header>
-        <FleetC2Graph nodes={c2.nodes} edges={c2.edges} messages={messages} />
       </section>
     </div>
   );
@@ -349,6 +339,9 @@ function FleetCommMatrix({ matrix }: { matrix: ReturnType<typeof buildCommMatrix
   );
 }
 
+const STREAM_PILL_MIN_PX = 132;
+const STREAM_TRACK_PAD_PX = 48;
+
 function FleetMessageStream({
   stream,
   messages,
@@ -364,48 +357,62 @@ function FleetMessageStream({
     return map;
   }, [stream.items]);
 
+  const trackMinWidth = useMemo(() => {
+    const byTime = Math.round(stream.spanMinutes * 28) + STREAM_TRACK_PAD_PX * 2;
+    const byCount = messages.length * STREAM_PILL_MIN_PX + STREAM_TRACK_PAD_PX * 2;
+    return Math.max(960, byTime, byCount);
+  }, [stream.spanMinutes, messages.length]);
+
   return (
-    <div className="fleet-stream">
-      {STREAM_LANES.map((lane) => {
-        const laneItems = stream.items.filter((m) => m.lane === lane.id);
-        const count = laneCounts.get(lane.id) ?? 0;
-        const trackHeight = Math.max(72, 12 + count * 38);
-        return (
-        <div key={lane.id} className="fleet-stream-lane">
-          <div className="fleet-stream-lane-label">
-            {lane.label}
-            {count > 0 ? <span className="mono fleet-stream-lane-count"> · {count}</span> : null}
-          </div>
-          <div className="fleet-stream-lane-track" style={{ minHeight: trackHeight }}>
-            {laneItems.map((m, idx) => {
-                const top = 6 + idx * 38;
-                return (
-                  <StreamPill
-                    key={`${m.from}-${m.dtgLabel}-${idx}`}
-                    m={m}
-                    leftPct={m.xFrac * 92 + 4}
-                    top={top}
-                  />
-                );
-              })}
-          </div>
-        </div>
-        );
-      })}
-      <p className="fleet-stream-foot mono">
-        Peak density window derived from {messages.length} transmissions · scroll horizontally on narrow viewports
-      </p>
+    <div className="fleet-stream-scroll">
+      <div className="fleet-stream" style={{ minWidth: trackMinWidth }}>
+        {STREAM_LANES.map((lane) => {
+          const laneItems = stream.items.filter((m) => m.lane === lane.id);
+          const count = laneCounts.get(lane.id) ?? 0;
+          const trackHeight = Math.max(72, 12 + count * 38);
+          const innerWidth = trackMinWidth - 148;
+          return (
+            <div key={lane.id} className="fleet-stream-lane">
+              <div className="fleet-stream-lane-label">
+                {lane.label}
+                {count > 0 ? <span className="mono fleet-stream-lane-count"> · {count}</span> : null}
+              </div>
+              <div
+                className="fleet-stream-lane-track"
+                style={{ minHeight: trackHeight, width: innerWidth }}
+              >
+                {laneItems.map((m, idx) => {
+                  const top = 6 + idx * 38;
+                  const leftPx =
+                    STREAM_TRACK_PAD_PX + m.xFrac * Math.max(innerWidth - STREAM_TRACK_PAD_PX * 2, STREAM_PILL_MIN_PX);
+                  return (
+                    <StreamPill
+                      key={`${m.from}-${m.dtgLabel}-${idx}`}
+                      m={m}
+                      leftPx={leftPx}
+                      top={top}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        <p className="fleet-stream-foot mono">
+          {messages.length} transmissions on a scrollable timeline — drag or scroll horizontally
+        </p>
+      </div>
     </div>
   );
 }
 
 function StreamPill({
   m,
-  leftPct,
+  leftPx,
   top,
 }: {
   m: ReturnType<typeof normalizeFleetMessages>[number] & { xFrac: number };
-  leftPct: number;
+  leftPx: number;
   top: number;
 }) {
   const color = SUBJECT_META[m.subject].color;
@@ -413,7 +420,7 @@ function StreamPill({
   return (
     <div
       className="fleet-stream-pill"
-      style={{ left: `${leftPct}%`, top, borderColor: color, background: `${color}22` }}
+      style={{ left: leftPx, top, borderColor: color, background: `${color}22` }}
       title={`${m.from} → ${m.to}`}
     >
       <span className="fleet-stream-pill-ts mono">{ts}</span>
@@ -421,79 +428,6 @@ function StreamPill({
       <span className="fleet-stream-pill-route">
         {m.from} → {m.to.length > 24 ? `${m.to.slice(0, 22)}…` : m.to}
       </span>
-    </div>
-  );
-}
-
-function FleetC2Graph({
-  nodes,
-  edges,
-  messages,
-}: {
-  nodes: ReturnType<typeof buildC2Network>["nodes"];
-  edges: ReturnType<typeof buildC2Network>["edges"];
-  messages: ReturnType<typeof normalizeFleetMessages>;
-}) {
-  const subjects = useMemo(() => {
-    const map = new Map<MessageSubjectCode, number>();
-    for (const m of messages) map.set(m.subject, (map.get(m.subject) ?? 0) + 1);
-    return [...map.entries()].sort((a, b) => b[1] - a[1]);
-  }, [messages]);
-
-  const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  return (
-    <div className="fleet-c2-layout">
-      <svg className="fleet-c2-graph" viewBox="0 0 100 100" role="img" aria-label="C2 network">
-        {edges.map((e, i) => {
-          const a = nodeById.get(e.from);
-          const b = nodeById.get(e.to);
-          if (!a || !b) return null;
-          const color = SUBJECT_META[e.subject].color;
-          return (
-            <line
-              key={`${e.from}-${e.to}-${i}`}
-              x1={a.x}
-              y1={a.y}
-              x2={b.x}
-              y2={b.y}
-              stroke={color}
-              strokeWidth={0.35}
-              strokeOpacity={0.35}
-            />
-          );
-        })}
-        {nodes.map((n) => (
-          <g key={n.id}>
-            <circle
-              cx={n.x}
-              cy={n.y}
-              r={n.kind === "command" ? 3.2 : 2.4}
-              fill={n.kind === "command" ? "#5C6BC0" : UNIT_CLASS_COLORS[n.unitClass ?? ""] ?? "#4DA3FF"}
-              stroke="#E6EDF3"
-              strokeWidth={0.25}
-            />
-            <text x={n.x} y={n.y + 4.5} textAnchor="middle" className="fleet-c2-label">
-              {n.label.length > 14 ? n.label.slice(0, 12) + "…" : n.label}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <aside className="fleet-c2-aside">
-        <p className="fleet-c2-aside-title">Message subject mix</p>
-        <ul className="fleet-c2-subject-list">
-          {subjects.map(([code, n]) => (
-            <li key={code}>
-              <span className="fleet-subject-dot" style={{ background: SUBJECT_META[code].color }} />
-              <span>{SUBJECT_META[code].short}</span>
-              <span className="mono">{n}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="fleet-c2-aside-foot mono">
-          {nodes.filter((n) => n.kind === "command").length} command nodes ·{" "}
-          {nodes.filter((n) => n.kind === "unit").length} fleet senders
-        </p>
-      </aside>
     </div>
   );
 }
