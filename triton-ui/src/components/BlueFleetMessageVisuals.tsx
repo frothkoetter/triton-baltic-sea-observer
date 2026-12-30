@@ -31,7 +31,6 @@ export function BlueFleetMessageVisuals({ rows }: Props) {
     );
   }
 
-  const spanLabel = timeSpanLabel(stream.tMin, stream.tMax);
   const flowSpan =
     stream.tMin && stream.tMax
       ? `${formatZulu(stream.tMin)}–${formatZulu(stream.tMax)} · n=${messages.length}`
@@ -62,17 +61,29 @@ export function BlueFleetMessageVisuals({ rows }: Props) {
         </header>
         <FleetCommMatrix matrix={matrix} />
       </section>
-
-      <section className="panel fleet-msg-panel fleet-msg-stream-panel">
-        <header className="fleet-msg-head fleet-msg-head--compact">
-          <h2 className="panel-title">Chronological message stream</h2>
-          <p className="panel-subtitle">
-            {spanLabel} · {Math.round(stream.spanMinutes)} min · {stream.ratePerMin.toFixed(1)} msg/min
-          </p>
-        </header>
-        <FleetMessageStream stream={stream} messages={messages} />
-      </section>
     </div>
+  );
+}
+
+/** Full-width stream — render at page bottom (below Stammdaten tables) on Analysen. */
+export function BlueFleetChronologicalStream({ rows }: Props) {
+  const messages = useMemo(() => normalizeFleetMessages(rows), [rows]);
+  const stream = useMemo(() => buildMessageStream(messages), [messages]);
+
+  if (!messages.length) return null;
+
+  const spanLabel = timeSpanLabel(stream.tMin, stream.tMax);
+
+  return (
+    <section className="panel fleet-msg-panel fleet-msg-stream-panel fleet-msg-stream-panel--page-bottom">
+      <header className="fleet-msg-head fleet-msg-head--compact">
+        <h2 className="panel-title">Chronological message stream</h2>
+        <p className="panel-subtitle">
+          {spanLabel} · {Math.round(stream.spanMinutes)} min · {stream.ratePerMin.toFixed(1)} msg/min
+        </p>
+      </header>
+      <FleetMessageStream stream={stream} messages={messages} />
+    </section>
   );
 }
 

@@ -1119,8 +1119,7 @@ button.kpi.kpi--link:hover {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-areas:
-    "sankey matrix"
-    "stream stream";
+    "sankey matrix";
   gap: 8px;
   margin-bottom: 12px;
   font-size: 11px;
@@ -1542,8 +1541,9 @@ button.kpi.kpi--link:hover {
   grid-area: matrix;
 }
 
-.fleet-msg-stream-panel {
-  grid-area: stream;
+.fleet-msg-stream-panel--page-bottom {
+  margin-top: 12px;
+  width: 100%;
 }
 
 .socmint-analytics .socmint-gauge-row {
