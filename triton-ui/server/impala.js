@@ -604,14 +604,31 @@ function sampleVesselOutlierAnalytics() {
           "reason",
           "severity_level",
         ],
-        rows: rows.map((r) => ({
-          ...r,
-          ship_name: null,
-        })),
+        rows: rows
+          .slice()
+          .sort((a, b) => String(b.event_timestamp).localeCompare(String(a.event_timestamp)))
+          .slice(0, 200)
+          .map((r) => ({
+            ...r,
+            ship_name: r.ship_name ?? String(r.mmsi),
+          })),
       },
       hourly: {
         columns: ["hour_bucket", "event_count"],
-        rows: [{ hour_bucket: rows[0]?.event_timestamp ?? null, event_count: rows.length }],
+        rows: (() => {
+          const buckets = new Map();
+          for (const r of rows) {
+            const t = Date.parse(String(r.event_timestamp ?? ""));
+            if (!Number.isFinite(t)) continue;
+            const h = new Date(t);
+            h.setUTCMinutes(0, 0, 0);
+            const key = h.toISOString();
+            buckets.set(key, (buckets.get(key) ?? 0) + 1);
+          }
+          return [...buckets.entries()]
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .map(([hour_bucket, event_count]) => ({ hour_bucket, event_count }));
+        })(),
       },
     },
   };

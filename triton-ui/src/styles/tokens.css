@@ -1914,6 +1914,271 @@ button.kpi.kpi--link:hover {
   }
 }
 
+.analyses-outliers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ais-outlier-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ais-outlier-hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+}
+
+.ais-outlier-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ais-outlier-sub {
+  margin: 4px 0 0;
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.ais-outlier-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ais-outlier-kpi {
+  min-width: 88px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.ais-outlier-kpi-val {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ais-outlier-kpi-label {
+  font-size: 8px;
+  color: var(--text-muted);
+}
+
+.ais-outlier-kpi--alert .ais-outlier-kpi-val {
+  color: #ff8a80;
+}
+
+.ais-outlier-kpi--cyan .ais-outlier-kpi-val {
+  color: #4dd0e1;
+}
+
+.ais-outlier-panel {
+  padding: 12px;
+}
+
+.ais-outlier-wide {
+  grid-column: 1 / -1;
+}
+
+.ais-outlier-panel-title {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ais-outlier-panel-sub {
+  margin: 0 0 10px;
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.ais-outlier-temporal-layout,
+.ais-outlier-loiter-layout,
+.ais-outlier-velocity-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+  gap: 14px;
+  align-items: start;
+}
+
+.ais-outlier-duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ais-outlier-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ais-outlier-tick {
+  fill: var(--text-muted);
+  font-size: 8px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.ais-outlier-legend {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 8px;
+  color: var(--text-muted);
+}
+
+.ais-outlier-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+
+.ais-outlier-aside-title {
+  margin: 0 0 6px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ais-outlier-aside-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9px;
+  margin-bottom: 4px;
+}
+
+.ais-outlier-aside-row--hi {
+  color: #4dd0e1;
+}
+
+.ais-outlier-aside-row--alert {
+  color: #ff8a80;
+}
+
+.ais-outlier-map-bg {
+  fill: rgba(12, 18, 28, 0.85);
+  stroke: var(--border-subtle);
+}
+
+.ais-outlier-map-title {
+  fill: #8b9cab;
+  font-size: 9px;
+}
+
+.ais-outlier-tile {
+  fill: rgba(79, 195, 247, 0.12);
+  stroke: #4fc3f7;
+  stroke-width: 0.8;
+}
+
+.ais-outlier-pin-list,
+.ais-outlier-rank {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ais-outlier-pin-list li,
+.ais-outlier-rank li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ais-outlier-velocity-line {
+  filter: drop-shadow(0 0 4px rgba(255, 112, 67, 0.6));
+}
+
+.ais-outlier-bar-label {
+  fill: #e6edf3;
+  font-size: 8px;
+}
+
+.ais-outlier-pipe-line {
+  fill: none;
+  stroke: #ff9800;
+  stroke-width: 4;
+  opacity: 0.85;
+}
+
+.ais-outlier-pipe-line--power {
+  stroke: #ffb74d;
+  stroke-width: 3;
+  stroke-dasharray: 6 4;
+}
+
+.ais-outlier-crossing-badge {
+  fill: rgba(229, 57, 53, 0.25);
+  stroke: #e53935;
+}
+
+.ais-outlier-sts-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ais-outlier-sts-cluster {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.ais-outlier-cluster-title {
+  margin: 0 0 4px;
+  font-size: 8px;
+  color: var(--text-muted);
+}
+
+.ais-outlier-sts-ring {
+  fill: none;
+  stroke: #4dd0e1;
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+}
+
+.ais-outlier-note {
+  margin: 8px 0 0;
+  font-size: 8px;
+  color: var(--text-muted);
+}
+
+.ais-outlier-empty {
+  padding: 12px;
+}
+
+@media (max-width: 960px) {
+  .ais-outlier-temporal-layout,
+  .ais-outlier-loiter-layout,
+  .ais-outlier-velocity-layout,
+  .ais-outlier-duo {
+    grid-template-columns: 1fr;
+  }
+}
+
 .analyses-sanctions {
   display: flex;
   flex-direction: column;

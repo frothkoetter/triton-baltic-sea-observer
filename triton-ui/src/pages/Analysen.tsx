@@ -41,6 +41,7 @@ import {
   BlueFleetMessageVisuals,
 } from "../components/BlueFleetMessageVisuals";
 import { RedFleetShowcaseVisuals } from "../components/RedFleetShowcaseVisuals";
+import { AisOutlierShowcaseVisuals } from "../components/AisOutlierShowcaseVisuals";
 import { SanctionedShowcaseVisuals } from "../components/SanctionedShowcaseVisuals";
 import type { FleetMessageRow } from "../lib/fleet-message-analytics";
 import { BLUE_FLEET_LABEL, RED_FLEET_LABEL, RED_FLEET_STAMMDATEN } from "../lib/fleet-labels";
@@ -530,6 +531,16 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
   };
   const op = outlierAnalytics?.panels;
   const outlierKpi = op?.kpi?.rows?.[0];
+  const outlierShowcaseInput = useMemo(
+    () => ({
+      kpi: outlierKpi,
+      byType: op?.byType?.rows,
+      topMmsi: op?.topMmsi?.rows,
+      recent: op?.recent?.rows,
+      hourly: op?.hourly?.rows,
+    }),
+    [outlierKpi, op?.byType?.rows, op?.topMmsi?.rows, op?.recent?.rows, op?.hourly?.rows]
+  );
   const ap = aisAnalytics?.panels;
   const aisKpi = ap?.kpi?.rows?.[0];
   const filterSummary = [
@@ -829,59 +840,14 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
       {tab === "outliers" && (
         <div className="analyses-outliers">
           <p className="kpi-source-line mono" style={{ marginTop: 0 }}>
-            Trino-Pipeline <code>vessel_outliers</code> (24h, Ostsee-BBox, MMSI &gt; 0) — gleiche Basis wie
-            Lagebild-Layer „Outliers“ (severity ≥ 70 in KPI-Alerts). Job:{" "}
-            <code>cdw-analyse/outlier_detection_trino.sql</code>. Quelle: {outlierAnalytics?.source ?? "…"}
-            {outlierAnalytics?.fallbackReason
-              ? ` — fallback (${outlierAnalytics.fallbackReason})`
-              : ""}
+            Job: <code>cdw-analyse/outlier_detection_trino.sql</code> · Lagebild-Layer „Outliers“ (severity ≥ 70)
           </p>
-          <div className="kpi-row">
-            <div className="kpi">
-              <div className="kpi-value">{Number(outlierKpi?.total_events ?? 0)}</div>
-              <div className="kpi-label">Ereignisse (24h)</div>
-            </div>
-            <div className="kpi">
-              <div className="kpi-value">{Number(outlierKpi?.unique_mmsi ?? 0)}</div>
-              <div className="kpi-label">Betroffene MMSI</div>
-            </div>
-            <div className="kpi">
-              <div className="kpi-value status-alert mono">{Number(outlierKpi?.high_severity ?? 0)}</div>
-              <div className="kpi-label">Severity ≥ 70</div>
-            </div>
-            <div className="kpi">
-              <div className="kpi-value mono">{Number(outlierKpi?.distinct_types ?? 0)}</div>
-              <div className="kpi-label">Outlier-Typen</div>
-            </div>
-          </div>
-          <div className="analyses-grid analyses-ais-grid">
-            <section className="panel">
-              <h2 className="panel-title">Nach Outlier-Typ</h2>
-              <p className="panel-subtitle">Rendezvous, Teleportation, Pipeline …</p>
-              <ChartPie data={chartRows(op?.byType?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Severity</h2>
-              <p className="panel-subtitle">Bänder 0–100</p>
-              <ChartBars data={chartRows(op?.bySeverity?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Ereignisse pro Stunde</h2>
-              <p className="panel-subtitle">Letzte 24h (Trino date_trunc)</p>
-              <ChartBars data={hourlyBars(op?.hourly?.rows)} />
-            </section>
-            <section className="panel">
-              <h2 className="panel-title">Top MMSI</h2>
-              <p className="panel-subtitle">Häufigkeit & max. Severity</p>
-              <ChartBars
-                data={(op?.topMmsi?.rows ?? []).slice(0, 12).map((r) => ({
-                  name: String(r.ship_name ?? r.mmsi ?? "—"),
-                  value: Number(r.event_count ?? 0),
-                }))}
-              />
-            </section>
-          </div>
-          <section className="panel" style={{ marginTop: 8 }}>
+          <AisOutlierShowcaseVisuals
+            {...outlierShowcaseInput}
+            source={outlierAnalytics?.source}
+            fallbackReason={outlierAnalytics?.fallbackReason}
+          />
+          <section className="panel analyses-outliers-table" style={{ marginTop: 8 }}>
             <h2 className="panel-title">Letzte Outlier (24h)</h2>
             <p className="panel-subtitle">
               Spalte <code>reason</code> — voller Regeltext aus der Trino-Detection
@@ -902,7 +868,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
               rows={op?.recent?.rows ?? []}
             />
           </section>
-          <section className="panel" style={{ marginTop: 8 }}>
+          <section className="panel analyses-outliers-table" style={{ marginTop: 8 }}>
             <h2 className="panel-title">Top-MMSI — Detail</h2>
             <DataTable columns={op?.topMmsi?.columns ?? []} rows={op?.topMmsi?.rows ?? []} />
           </section>

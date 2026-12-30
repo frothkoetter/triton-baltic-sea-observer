@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildAisOutlierShowcase,
+  normalizeOutlierCategory,
+  balticPlot,
+} from "./ais-outlier-showcase";
+
+describe("ais-outlier-showcase", () => {
+  it("normalizes Trino outlier types to showcase categories", () => {
+    expect(normalizeOutlierCategory("Rendezvous")).toBe("rendezvous");
+    expect(normalizeOutlierCategory("Pipeline Korridor Crossing")).toBe("pipeline");
+    expect(normalizeOutlierCategory("Loitering")).toBe("loitering");
+    expect(normalizeOutlierCategory("Misreported Status")).toBe("misreported");
+  });
+
+  it("builds showcase sections from recent rows", () => {
+    const recent = [
+      {
+        mmsi: 123,
+        ship_name: "Star Chaser",
+        latitude: 54.2,
+        longitude: 18.1,
+        speed: 52,
+        status: "Under way using engine",
+        outlier_type: "Misreported Status",
+        reason: "SOG 52 kn vs baseline P99 18.2 kn",
+        severity_level: 90,
+        event_timestamp: new Date().toISOString(),
+      },
+      {
+        mmsi: 456,
+        ship_name: "FV Demo",
+        latitude: 54.5,
+        longitude: 13.6,
+        speed: 3,
+        outlier_type: "Rendezvous",
+        reason: "STS candidate: 90 m from partner",
+        severity_level: 75,
+        event_timestamp: new Date().toISOString(),
+      },
+      {
+        mmsi: 789,
+        ship_name: "North Star",
+        latitude: 55.1,
+        longitude: 14.5,
+        speed: 22,
+        outlier_type: "Pipeline Korridor Crossing",
+        reason: "Pipeline corridor crossing #2",
+        severity_level: 68,
+        event_timestamp: new Date().toISOString(),
+      },
+    ];
+    const view = buildAisOutlierShowcase({
+      kpi: { total_events: 3, unique_mmsi: 3, high_severity: 2, distinct_types: 3 },
+      recent,
+    });
+    expect(view).not.toBeNull();
+    expect(view!.velocity.compare[0]?.shipName).toBe("Star Chaser");
+    expect(view!.sts.totalEvents).toBeGreaterThanOrEqual(1);
+    expect(view!.pipeline.totalEvents).toBeGreaterThanOrEqual(1);
+    const p = balticPlot(54.5, 13.6);
+    expect(p.plotX).toBeGreaterThan(0);
+    expect(p.plotY).toBeGreaterThan(0);
+  });
+});
