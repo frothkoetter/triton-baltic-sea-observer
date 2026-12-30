@@ -154,11 +154,23 @@ function FleetSankey({
     return frac;
   };
 
+  const columnLegend = [
+    { title: "Sender unit class", nodes: classNodes, totals: classTotals },
+    { title: "Message subject", nodes: subjectNodes, totals: subjectTotals },
+    { title: "Destination", nodes: destNodes, totals: destTotals },
+  ];
+
   return (
-    <svg
+    <div className="fleet-sankey-wrap">
+      <div className="fleet-sankey-col-headers" aria-hidden>
+        <span>Sender unit class</span>
+        <span>Message subject</span>
+        <span>Destination</span>
+      </div>
+      <svg
       className="fleet-sankey"
       viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="none"
+      preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="Sankey message flow"
     >
@@ -176,7 +188,7 @@ function FleetSankey({
             key={`${l.source}-${l.target}-${fracS}`}
             d={linkPath(x0 + colW, yA, x1, yB, Math.max(thick * 0.85, 1.2))}
             fill={color}
-            fillOpacity={0.45}
+            fillOpacity={0.72}
           />
         );
       })}
@@ -194,7 +206,7 @@ function FleetSankey({
             key={`${l.source}-${l.target}-b-${fracS}`}
             d={linkPath(x1 + colW, yA, x2, yB, Math.max(thick * 0.85, 1.2))}
             fill={color}
-            fillOpacity={0.4}
+            fillOpacity={0.65}
           />
         );
       })}
@@ -218,6 +230,35 @@ function FleetSankey({
         </g>
       ))}
     </svg>
+      <div className="fleet-sankey-legend">
+        {columnLegend.map((col) => (
+          <div key={col.title} className="fleet-sankey-legend-col">
+            <span className="fleet-sankey-legend-title">{col.title}</span>
+            <ul>
+              {[...col.totals.entries()]
+                .sort((a, b) => b[1] - a[1])
+                .map(([id, count]) => (
+                  <li key={id}>
+                    <span
+                      className="fleet-sankey-legend-swatch"
+                      style={{
+                        background:
+                          col.title === "Message subject"
+                            ? SUBJECT_META[id as MessageSubjectCode]?.color
+                            : col.title === "Sender unit class"
+                              ? UNIT_CLASS_COLORS[id]
+                              : "#5C6BC0",
+                      }}
+                    />
+                    <span className="fleet-sankey-legend-label">{id}</span>
+                    <span className="mono">{count}</span>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -315,32 +356,42 @@ function FleetMessageStream({
   stream: ReturnType<typeof buildMessageStream>;
   messages: ReturnType<typeof normalizeFleetMessages>;
 }) {
-  const laneOffsets = new Map<string, number>();
+  const laneCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of stream.items) {
+      map.set(item.lane, (map.get(item.lane) ?? 0) + 1);
+    }
+    return map;
+  }, [stream.items]);
+
   return (
     <div className="fleet-stream">
-      {STREAM_LANES.map((lane) => (
+      {STREAM_LANES.map((lane) => {
+        const laneItems = stream.items.filter((m) => m.lane === lane.id);
+        const count = laneCounts.get(lane.id) ?? 0;
+        const trackHeight = Math.max(72, 12 + count * 38);
+        return (
         <div key={lane.id} className="fleet-stream-lane">
-          <div className="fleet-stream-lane-label">{lane.label}</div>
-          <div className="fleet-stream-lane-track">
-            {stream.items
-              .filter((m) => m.lane === lane.id)
-              .map((m, idx) => {
-                const laneKey = lane.id;
-                const stack = laneOffsets.get(laneKey) ?? 0;
-                laneOffsets.set(laneKey, stack + 1);
-                const top = 8 + stack * 34;
+          <div className="fleet-stream-lane-label">
+            {lane.label}
+            {count > 0 ? <span className="mono fleet-stream-lane-count"> · {count}</span> : null}
+          </div>
+          <div className="fleet-stream-lane-track" style={{ minHeight: trackHeight }}>
+            {laneItems.map((m, idx) => {
+                const top = 6 + idx * 38;
                 return (
-                  <motionPill
+                  <StreamPill
                     key={`${m.from}-${m.dtgLabel}-${idx}`}
                     m={m}
-                    leftPct={m.xFrac * 94 + 2}
+                    leftPct={m.xFrac * 92 + 4}
                     top={top}
                   />
                 );
               })}
           </div>
         </div>
-      ))}
+        );
+      })}
       <p className="fleet-stream-foot mono">
         Peak density window derived from {messages.length} transmissions · scroll horizontally on narrow viewports
       </p>
@@ -348,7 +399,7 @@ function FleetMessageStream({
   );
 }
 
-function motionPill({
+function StreamPill({
   m,
   leftPct,
   top,

@@ -4,6 +4,7 @@ import {
   messageSubjectCode,
   normalizeFleetMessages,
   parseFleetMessageTime,
+  streamLaneForMessage,
 } from "./fleet-message-analytics";
 
 describe("fleet-message-analytics", () => {

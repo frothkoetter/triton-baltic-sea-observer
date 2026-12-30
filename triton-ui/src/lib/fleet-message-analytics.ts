@@ -258,9 +258,7 @@ export type StreamLaneId =
   | "tactical";
 
 export function streamLaneForMessage(m: NormalizedFleetMessage): StreamLaneId {
-  if (m.destBucket === "command" && m.subject !== "LOGREQ" && m.subject !== "INTSNO") {
-    if (m.subject === "MEDREP" || m.subject === "SOCINT") return "command";
-  }
+  if (m.destBucket === "command") return "command";
   if (m.subject === "LOGREQ") return "logreq";
   if (m.subject === "INTSNO") return "intsno";
   if (m.subject === "SITREP" || m.subject === "POSREP") return "situation";
