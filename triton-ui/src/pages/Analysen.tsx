@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
 import {
   Bar,
   BarChart,
@@ -290,6 +298,9 @@ type LoadJob = {
   apply: (r: unknown) => void;
 };
 
+/** Stable fallback so child memoization is not busted on every Analysen re-render. */
+const EMPTY_TABLE_ROWS: Record<string, unknown>[] = [];
+
 async function runAnalysenLoadBatch(
   gen: number,
   loadGen: MutableRefObject<number>,
@@ -500,7 +511,16 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
     sum_altitude: number;
   }[];
   const rp = rusFleetAnalytics?.panels;
-  const rusUnits = rp?.unitDisposition?.rows ?? [];
+  const rusDispositionRows = rp?.unitDisposition?.rows;
+  const rusRegistryRows = rusFleetRegistry?.rows;
+  const rusUnits = useMemo(
+    () => rusDispositionRows ?? EMPTY_TABLE_ROWS,
+    [rusDispositionRows]
+  );
+  const rusShowcaseRegistry = useMemo(
+    () => rusRegistryRows ?? EMPTY_TABLE_ROWS,
+    [rusRegistryRows]
+  );
   const rusKpis = {
     registered: rusUnits.length,
     atHome: rusUnits.filter((u) => u.at_home_port === true || u.at_home_port === "true").length,
@@ -646,7 +666,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
             {rusFleetRegistry?.deduped ? " · Stammdaten dedupliziert (MMSI)" : ""}
           </p>
           <RedFleetShowcaseVisuals
-            registry={rusFleetRegistry?.rows ?? []}
+            registry={rusShowcaseRegistry}
             disposition={rusUnits}
             restrictedCount={rusKpis.inRestricted}
             sourceLabel={rusFleetAnalytics?.source ?? undefined}
