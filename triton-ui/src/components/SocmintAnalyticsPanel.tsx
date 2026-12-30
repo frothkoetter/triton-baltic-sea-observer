@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { pulseSeriesFromRows } from "../lib/socmintPulseSeries";
 import { trustTagColor } from "../lib/socmint";
+import { SocmintCorpusVisuals } from "./SocmintCorpusVisuals";
 
 export type SocmintAnalyticsPayload = {
   ok?: boolean;
@@ -107,6 +108,8 @@ export function SocmintAnalyticsPanel({
           </>
         )}
       </p>
+
+      <SocmintCorpusVisuals data={data} indexTotal={indexTotal ?? data?.openSearchIndexTotal} />
 
       <div className="analyses-grid analyses-ais-grid">
         <section className="panel socmint-panel-hourly">
