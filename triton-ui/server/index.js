@@ -15,6 +15,7 @@ import {
   embedQueryText,
   embeddingPublicConfig,
   probeEmbeddings,
+  warmupEmbeddings,
 } from "./ops-text-embeddings.js";
 import {
   getAis,
@@ -442,8 +443,8 @@ app.get("/api/socmint/opensearch/config", (_req, res) => {
   });
 });
 
-app.get("/api/socmint/opensearch/semantic/probe", (_req, res) => {
-  const result = probeEmbeddings();
+app.get("/api/socmint/opensearch/semantic/probe", async (_req, res) => {
+  const result = await probeEmbeddings();
   res.status(result.ok ? 200 : 503).json(result);
 });
 
@@ -888,4 +889,8 @@ const HOST =
 
 app.listen(PORT, HOST, () => {
   console.log(`Triton API listening on http://${HOST}:${PORT}`);
+  void warmupEmbeddings().then((w) => {
+    if (w.ok) console.log(`SOCMINT embedding warmup done in ${w.warmupMs}ms`);
+    else if (!w.skipped) console.warn("SOCMINT embedding warmup failed:", w.error);
+  });
 });

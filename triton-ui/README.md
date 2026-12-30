@@ -45,6 +45,8 @@ Per [Cloudera AI Applications](https://docs.cloudera.com/machine-learning/cloud/
    | `EMBEDDING_PROVIDER` | `local` (default) — **#socmint** semantic k-NN uses same 768-d mpnet as [`css-analyse/embeddings.py`](../css-analyse/embeddings.py); requires `requirements-cml-app.txt` sentence-transformers |
    | `EMBEDDING_SEMANTIC_SEARCH` | `false` to hide semantic mode without uninstalling deps |
    | `OPENSEARCH_KNN_DLS_K_FACTOR` | `3` (example) when semantic k-NN returns too few hits under Ranger DLS |
+   | `EMBEDDING_WARMUP` | `true` (default) — load mpnet once at app start; persistent worker avoids ~30s reload per query |
+   | Semantic slow? | API returns `embedMs` + `opensearchRoundTripMs`; compare `GET …/semantic/search?q=drohne` vs `…/search?q=drohne` |
    | Knox / DLS / Ranger checklist | [`docs/CSS_AUTH_DLS_RUNBOOK.md`](../docs/CSS_AUTH_DLS_RUNBOOK.md) — Application uses **one** Knox identity for all UI users |
    | `LAGEBILD_DATA_ENGINE` | `auto` (Lagebild AIS uses **Trino** when `TRINO_*` set) |
    | `TRITON_FORCE_SAMPLE_DATA` | `false` |

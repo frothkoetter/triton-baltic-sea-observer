@@ -48,6 +48,26 @@ def cmd_embed(payload: dict) -> dict:
     }
 
 
+def cmd_serve() -> int:
+    """Line-delimited JSON: one request per line in, one response per line out (model loaded once)."""
+    _backend()  # load once at worker start
+    for raw in sys.stdin:
+        line = raw.strip()
+        if not line:
+            continue
+        req_id = None
+        try:
+            payload = json.loads(line)
+            req_id = payload.get("id")
+            out = cmd_embed(payload)
+        except Exception as exc:  # pragma: no cover
+            out = {"ok": False, "error": str(exc)}
+        if req_id is not None:
+            out["id"] = req_id
+        print(json.dumps(out), flush=True)
+    return 0
+
+
 def main() -> int:
     mode = (sys.argv[1] if len(sys.argv) > 1 else "embed").strip().lower()
     try:
@@ -57,6 +77,8 @@ def main() -> int:
             raw = sys.stdin.read()
             payload = json.loads(raw) if raw.strip() else {}
             out = cmd_embed(payload)
+        elif mode == "serve":
+            return cmd_serve()
         else:
             out = {"ok": False, "error": f"unknown mode {mode!r}"}
     except Exception as exc:  # pragma: no cover
