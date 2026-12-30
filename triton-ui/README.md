@@ -44,6 +44,8 @@ Per [Cloudera AI Applications](https://docs.cloudera.com/machine-learning/cloud/
    | `OPENSEARCH_INDEX` | default `triton_ops_text` |
    | `EMBEDDING_PROVIDER` | `local` (default) — **#socmint** semantic k-NN uses same 768-d mpnet as [`css-analyse/embeddings.py`](../css-analyse/embeddings.py); requires `requirements-cml-app.txt` sentence-transformers |
    | `EMBEDDING_SEMANTIC_SEARCH` | `false` to hide semantic mode without uninstalling deps |
+   | `OPENSEARCH_KNN_DLS_K_FACTOR` | `3` (example) when semantic k-NN returns too few hits under Ranger DLS |
+   | Knox / DLS / Ranger checklist | [`docs/CSS_AUTH_DLS_RUNBOOK.md`](../docs/CSS_AUTH_DLS_RUNBOOK.md) — Application uses **one** Knox identity for all UI users |
    | `LAGEBILD_DATA_ENGINE` | `auto` (Lagebild AIS uses **Trino** when `TRINO_*` set) |
    | `TRITON_FORCE_SAMPLE_DATA` | `false` |
    | `CDSW_APP_POLLING_ENDPOINT` | `/healthz` (so status leaves **Starting**; same idea as [Flask sample](https://docs.cloudera.com/machine-learning/cloud/projects/topics/ml-projects-embedded-web-applications-example-flask-application.html)) |

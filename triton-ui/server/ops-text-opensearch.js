@@ -5,6 +5,7 @@
  *   OPENSEARCH_KNOX_URL — cdp-proxy-token or cdp-proxy-api base ending in …/opensearch/
  *   Bearer: OPENSEARCH_KNOX_TOKEN (cdp-proxy-token; JWT expires — refresh periodically)
  *   Basic:  OPENSEARCH_KNOX_USER + OPENSEARCH_KNOX_PASSWORD (cdp-proxy-api; PAM workload user)
+ *   OPENSEARCH_KNN_DLS_K_FACTOR — multiply knn k for semantic search when Ranger DLS post-filters (default 1)
  */
 import https from "node:https";
 import http from "node:http";
@@ -214,6 +215,14 @@ export function buildSocmintIndexFilters({ trustTag, platform } = {}) {
   return filter;
 }
 
+/** k for knn query; raise with OPENSEARCH_KNN_DLS_K_FACTOR when Ranger DLS post-filters neighbors. */
+export function computeSocmintKnnK(sizeN, fromN) {
+  const raw = Number(process.env.OPENSEARCH_KNN_DLS_K_FACTOR);
+  const factor = Number.isFinite(raw) && raw >= 1 ? raw : 1;
+  const base = Math.max(sizeN + fromN, sizeN);
+  return Math.min(Math.max(Math.ceil(base * factor), base), 10_000);
+}
+
 /** OpenSearch k-NN body (768-d vector_embedding, cosinesimil index). */
 export function buildSocmintKnnSearchBody({
   vector,
@@ -227,7 +236,7 @@ export function buildSocmintKnnSearchBody({
   }
   const sizeN = Math.min(Math.max(Number(size) || 50, 1), 200);
   const fromN = Math.max(Number(from) || 0, 0);
-  const knnK = Math.min(Math.max(sizeN + fromN, sizeN), 10_000);
+  const knnK = computeSocmintKnnK(sizeN, fromN);
   return {
     from: fromN,
     size: sizeN,
