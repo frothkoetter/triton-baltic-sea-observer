@@ -189,10 +189,7 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
 
       <section className="panel red-fleet-showcase-panel red-fleet-showcase-wide">
         <h3 className="red-fleet-panel-title">Fleet composition — categories, projects &amp; crew</h3>
-        <div className="red-fleet-composition-grid">
-          <CrewCategoryBars groups={view.crewByCategory} totalCrew={view.totalCrew} />
-          <CommissioningTimeline points={view.commissioning} />
-        </div>
+        <CrewCategoryBars groups={view.crewByCategory} totalCrew={view.totalCrew} />
       </section>
     </div>
   );
@@ -419,45 +416,6 @@ function CrewCategoryBars({
         );
       })}
       <p className="red-fleet-panel-sub mono">Total embarked crew: {totalCrew.toLocaleString("en-GB")}</p>
-    </div>
-  );
-}
-
-function CommissioningTimeline({ points }: { points: RedFleetShowcaseView["commissioning"] }) {
-  if (!points.length) return <p className="panel-subtitle">No commissioning years in registry.</p>;
-  const minY = Math.min(...points.map((p) => p.year));
-  const maxY = Math.max(...points.map((p) => p.year));
-  const span = Math.max(maxY - minY, 1);
-  return (
-    <div className="red-fleet-timeline">
-      <p className="red-fleet-panel-title">Fleet commissioning timeline</p>
-      <div className="red-fleet-timeline-axis mono">
-        <span>{minY}</span>
-        <span>{maxY}</span>
-      </div>
-      <div className="red-fleet-timeline-plot">
-        {points.map((p) => (
-          <span
-            key={`${p.year}-${p.name}`}
-            className="red-fleet-timeline-dot"
-            style={{
-              left: `${((p.year - minY) / span) * 92 + 4}%`,
-              background: p.color,
-            }}
-            title={`${p.year} ${p.name}`}
-          />
-        ))}
-      </div>
-      <ul className="red-fleet-timeline-legend mono">
-        {points
-          .filter((_, i) => i % 3 === 0)
-          .slice(0, 12)
-          .map((p) => (
-            <li key={p.name}>
-              {p.year} {p.name}
-            </li>
-          ))}
-      </ul>
     </div>
   );
 }
