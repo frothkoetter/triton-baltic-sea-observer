@@ -43,6 +43,7 @@ describe("buildRedFleetShowcase", () => {
 
   it("caps scatter distance axis when submarines are far from home", () => {
     const near = Array.from({ length: 8 }, (_, i) => ({
+      mmsi: `RUS${i}`,
       name: `Unit ${i}`,
       category: "corvette",
       distKm: i * 3,
@@ -52,6 +53,7 @@ describe("buildRedFleetShowcase", () => {
     }));
     const subs = [
       {
+        mmsi: "RUS-sub-a",
         name: "U-boat A",
         category: "submarine",
         distKm: 1180,
@@ -60,6 +62,7 @@ describe("buildRedFleetShowcase", () => {
         color: "#66BB6A",
       },
       {
+        mmsi: "RUS-sub-b",
         name: "U-boat B",
         category: "submarine",
         distKm: 1205,

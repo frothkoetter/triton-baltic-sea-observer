@@ -112,6 +112,7 @@ export type RadarSeries = {
 };
 
 export type SpeedPoint = {
+  mmsi: string;
   name: string;
   category: string;
   distKm: number;
@@ -350,6 +351,7 @@ export function buildRedFleetShowcase(
   });
 
   const speedPoints: SpeedPoint[] = units.map((u) => ({
+    mmsi: u.mmsi,
     name: u.name,
     category: u.category,
     distKm: u.distHomeKm,
