@@ -1875,6 +1875,176 @@ button.kpi.kpi--link:hover {
   padding-left: 14px;
 }
 
+.red-fleet-deploy-panel {
+  padding: 14px 16px 16px;
+  background: linear-gradient(165deg, #0b1118 0%, #121a24 55%, #0b0f14 100%);
+}
+
+.red-fleet-deploy-head {
+  margin-bottom: 12px;
+}
+
+.red-fleet-deploy-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.red-fleet-deploy-sub {
+  margin: 6px 0 0;
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.red-fleet-deploy-body {
+  display: grid;
+  grid-template-columns: 1fr minmax(148px, 168px);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .red-fleet-deploy-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.red-fleet-deploy-stages {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 360px;
+}
+
+@media (max-width: 900px) {
+  .red-fleet-deploy-stages {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+}
+
+.red-fleet-deploy-sankey-wrap {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 42px;
+  bottom: 4px;
+  z-index: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.red-fleet-deploy-sankey {
+  width: 100%;
+  max-width: 280px;
+  height: 100%;
+  opacity: 0.92;
+}
+
+.red-fleet-deploy-stage {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.red-fleet-deploy-stage-title {
+  margin: 0;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7ec8e3;
+}
+
+.red-fleet-deploy-stage-meta {
+  margin: 4px 0 8px;
+  font-size: 8px;
+  color: var(--text-muted);
+}
+
+.red-fleet-deploy-node-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.red-fleet-deploy-node {
+  border-left: 3px solid;
+  border-radius: 4px;
+  padding: 8px 10px;
+  background: rgba(20, 27, 34, 0.88);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.35);
+}
+
+.red-fleet-deploy-node-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.red-fleet-deploy-node-label {
+  min-width: 0;
+}
+
+.red-fleet-deploy-node-ships {
+  margin: 6px 0 0;
+  font-size: 8px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.red-fleet-deploy-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.red-fleet-deploy-summary-box {
+  border-radius: 4px;
+  padding: 8px 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.red-fleet-deploy-summary-box--cyan {
+  border-color: rgba(38, 198, 218, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(38, 198, 218, 0.12);
+}
+
+.red-fleet-deploy-summary-box--amber {
+  border-color: rgba(255, 152, 0, 0.45);
+}
+
+.red-fleet-deploy-summary-box--alert {
+  border-color: rgba(229, 57, 53, 0.4);
+}
+
+.red-fleet-deploy-summary-label {
+  display: block;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.red-fleet-deploy-summary-value {
+  font-size: 9px;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
 .red-fleet-composition-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
