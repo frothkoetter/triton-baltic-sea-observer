@@ -239,7 +239,7 @@ function emptyCategories(): Record<OutlierCategory, number> {
   };
 }
 
-function buildHourlyStack(events: AisOutlierEvent[]): HourlyStackBucket[] {
+function rolling24HourBuckets(): Map<number, HourlyStackBucket> {
   const buckets = new Map<number, HourlyStackBucket>();
   const anchor = new Date();
   anchor.setUTCMinutes(0, 0, 0);
@@ -254,26 +254,160 @@ function buildHourlyStack(events: AisOutlierEvent[]): HourlyStackBucket[] {
       highSeverity: 0,
     });
   }
-  for (const e of events) {
-    if (!e.ts) continue;
-    const h = new Date(e.ts);
-    h.setUTCMinutes(0, 0, 0);
-    const start = h.getTime();
-    let b = buckets.get(start);
-    if (!b) {
-      b = {
-        hourLabel: h.toISOString().slice(11, 16) + "Z",
-        hourStart: start,
-        total: 0,
-        byCategory: emptyCategories(),
-        highSeverity: 0,
-      };
-      buckets.set(start, b);
-    }
-    b.total += 1;
-    b.byCategory[e.category] += 1;
-    if (e.severity >= 70) b.highSeverity += 1;
+  return buckets;
+}
+
+function parseHourBucket(raw: unknown): number | null {
+  const d = parseTs(raw);
+  if (!d) return null;
+  d.setUTCMinutes(0, 0, 0);
+  return d.getTime();
+}
+
+function globalCategoryWeights(byTypeRows: AnalyticsRow[] | undefined): {
+  weights: Record<OutlierCategory, number>;
+  sum: number;
+} {
+  const weights = emptyCategories();
+  let sum = 0;
+  for (const r of byTypeRows ?? []) {
+    const cat = normalizeOutlierCategory(str(pickRow(r, "name"), "Unknown"));
+    const v = num(pickRow(r, "value"));
+    weights[cat] += v;
+    sum += v;
   }
+  return { weights, sum };
+}
+
+/** Spread counts across categories using global mix when hour-level detail is missing. */
+function fillCategoriesFromWeights(
+  b: HourlyStackBucket,
+  targetTotal: number,
+  weights: Record<OutlierCategory, number>,
+  weightSum: number
+): void {
+  if (targetTotal <= 0) return;
+  const cats = Object.keys(weights) as OutlierCategory[];
+  if (weightSum <= 0) {
+    b.byCategory.maneuvering = targetTotal;
+    return;
+  }
+  let allocated = 0;
+  let maxCat: OutlierCategory = cats[0]!;
+  let maxN = 0;
+  for (const c of cats) {
+    const n = Math.round((weights[c] / weightSum) * targetTotal);
+    b.byCategory[c] = n;
+    allocated += n;
+    if (n >= maxN) {
+      maxN = n;
+      maxCat = c;
+    }
+  }
+  const drift = targetTotal - allocated;
+  if (drift !== 0) b.byCategory[maxCat] += drift;
+}
+
+function scaleHourCategoriesToTotal(b: HourlyStackBucket, targetTotal: number): void {
+  const cats = Object.keys(b.byCategory) as OutlierCategory[];
+  const catSum = cats.reduce((acc, c) => acc + b.byCategory[c], 0);
+  if (catSum <= 0 || catSum === targetTotal) return;
+  let allocated = 0;
+  let maxCat: OutlierCategory = cats[0]!;
+  let maxN = 0;
+  const scale = targetTotal / catSum;
+  for (const c of cats) {
+    const n = Math.round(b.byCategory[c] * scale);
+    b.byCategory[c] = n;
+    allocated += n;
+    if (n >= maxN) {
+      maxN = n;
+      maxCat = c;
+    }
+  }
+  const drift = targetTotal - allocated;
+  if (drift !== 0) b.byCategory[maxCat] += drift;
+}
+
+function hourlyRowsAreTyped(hourlyRows: AnalyticsRow[] | undefined): boolean {
+  return Boolean(
+    hourlyRows?.some((r) => pickRow(r, "outlier_type", "Outlier_Type") != null && pickRow(r, "outlier_type", "Outlier_Type") !== "")
+  );
+}
+
+/**
+ * Warehouse `hourly` panel holds full 24h counts; `recent` is capped (~200 rows, newest first).
+ * Prefer hourly aggregates for the timeline; use recent rows only when hourly is absent.
+ */
+function buildHourlyStack(
+  events: AisOutlierEvent[],
+  hourlyRows?: AnalyticsRow[],
+  byTypeRows?: AnalyticsRow[]
+): HourlyStackBucket[] {
+  const buckets = rolling24HourBuckets();
+  const { weights, sum: weightSum } = globalCategoryWeights(byTypeRows);
+
+  const applyEventsToBuckets = () => {
+    for (const e of events) {
+      if (!e.ts) continue;
+      const start = parseHourBucket(e.ts);
+      if (start == null) continue;
+      const b = buckets.get(start);
+      if (!b) continue;
+      b.byCategory[e.category] += 1;
+      b.total += 1;
+      if (e.severity >= 70) b.highSeverity += 1;
+    }
+  };
+
+  if (hourlyRows?.length) {
+    if (hourlyRowsAreTyped(hourlyRows)) {
+      for (const r of hourlyRows) {
+        const start = parseHourBucket(pickRow(r, "hour_bucket", "Hour_Bucket"));
+        if (start == null) continue;
+        const b = buckets.get(start);
+        if (!b) continue;
+        const type = str(pickRow(r, "outlier_type", "Outlier_Type"), "Unknown");
+        const count = num(pickRow(r, "event_count"));
+        const hs = num(pickRow(r, "high_severity"));
+        const cat = normalizeOutlierCategory(type);
+        b.byCategory[cat] += count;
+        b.total += count;
+        b.highSeverity += hs;
+      }
+    } else {
+      applyEventsToBuckets();
+      for (const r of hourlyRows) {
+        const start = parseHourBucket(pickRow(r, "hour_bucket", "Hour_Bucket"));
+        if (start == null) continue;
+        const b = buckets.get(start);
+        if (!b) continue;
+        const total = num(pickRow(r, "event_count"));
+        const eventCatSum = (Object.keys(b.byCategory) as OutlierCategory[]).reduce(
+          (acc, c) => acc + b.byCategory[c],
+          0
+        );
+        b.total = total;
+        if (eventCatSum > 0) {
+          scaleHourCategoriesToTotal(b, total);
+          if (eventCatSum > 0 && b.highSeverity > 0 && total !== eventCatSum) {
+            b.highSeverity = Math.round(b.highSeverity * (total / eventCatSum));
+          }
+        } else if (total > 0) {
+          fillCategoriesFromWeights(b, total, weights, weightSum);
+        }
+      }
+    }
+  } else {
+    applyEventsToBuckets();
+  }
+
+  for (const b of buckets.values()) {
+    if (b.total === 0) {
+      b.total = (Object.keys(b.byCategory) as OutlierCategory[]).reduce((acc, c) => acc + b.byCategory[c], 0);
+    }
+  }
+
   return [...buckets.values()].sort((a, b) => a.hourStart - b.hourStart);
 }
 
@@ -485,7 +619,7 @@ export function buildAisOutlierShowcase(input: AisOutlierShowcaseInput): AisOutl
     events.filter((e) => e.severity >= 70).length
   );
 
-  const hourly = buildHourlyStack(events);
+  const hourly = buildHourlyStack(events, input.hourly, input.byType);
   const peakHour =
     hourly.length > 0
       ? hourly.reduce((best, h) => (h.total > best.count ? { label: h.hourLabel, count: h.total } : best), {

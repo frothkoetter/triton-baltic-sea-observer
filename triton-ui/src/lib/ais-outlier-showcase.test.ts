@@ -63,6 +63,45 @@ describe("ais-outlier-showcase", () => {
     expect(p.plotY).toBeGreaterThan(0);
   });
 
+  it("fills timeline from warehouse hourly, not truncated recent", () => {
+    const anchor = new Date();
+    anchor.setUTCMinutes(0, 0, 0);
+    const oldHour = new Date(anchor.getTime() - 20 * 3_600_000);
+    oldHour.setUTCMinutes(0, 0, 0);
+    const recentHour = new Date(anchor.getTime() - 2 * 3_600_000);
+    recentHour.setUTCMinutes(0, 0, 0);
+    const hourly = [
+      {
+        hour_bucket: oldHour.toISOString(),
+        outlier_type: "Loitering",
+        event_count: 42,
+        high_severity: 3,
+      },
+      {
+        hour_bucket: recentHour.toISOString(),
+        outlier_type: "Rendezvous",
+        event_count: 8,
+        high_severity: 1,
+      },
+    ];
+    const recent = Array.from({ length: 100 }, (_, i) => ({
+      mmsi: String(900_000 + i),
+      latitude: 55,
+      longitude: 15,
+      speed: 6,
+      outlier_type: "Rendezvous",
+      severity_level: 55,
+      event_timestamp: recentHour.toISOString(),
+    }));
+    const view = buildAisOutlierShowcase({ recent, hourly });
+    const oldBucket = view!.hourly.find((h) => h.hourStart === oldHour.getTime());
+    const recentBucket = view!.hourly.find((h) => h.hourStart === recentHour.getTime());
+    expect(oldBucket?.total).toBe(42);
+    expect(oldBucket?.byCategory.loitering).toBe(42);
+    expect(recentBucket?.total).toBe(8);
+    expect(recentBucket?.byCategory.rendezvous).toBe(8);
+  });
+
   it("pads hourly timeline to 24 buckets", () => {
     const recent = [
       {
