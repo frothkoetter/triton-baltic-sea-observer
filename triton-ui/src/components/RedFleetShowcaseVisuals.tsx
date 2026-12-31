@@ -20,9 +20,11 @@ import {
 } from "recharts";
 import {
   buildRedFleetShowcase,
+  titleCategory,
   type RedFleetShowcaseView,
   type RusRegistryRow,
   type RusUnitRow,
+  type SpeedScatterPoint,
   RUS_BASE_COLORS,
   RUS_CATEGORY_COLORS,
 } from "../lib/red-fleet-showcase";
@@ -38,6 +40,39 @@ const CHART_CONTAINER_PROPS = { debounce: 80, minWidth: 0, minHeight: 0 } as con
 function finiteNum(v: unknown, fallback = 0): number {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : fallback;
+}
+
+function SpeedScatterTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: SpeedScatterPoint }>;
+}) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  const vessel = row.vesselName || row.name || "—";
+  const distLabel = row.isDistOutlier
+    ? `${finiteNum(row.distKm).toFixed(0)} km (long-range, off-scale)`
+    : `${finiteNum(row.distKm).toFixed(0)} km`;
+  return (
+    <div className="red-fleet-scatter-tip" style={TOOLTIP.contentStyle}>
+      <p className="red-fleet-scatter-tip-vessel">{vessel}</p>
+      <p className="red-fleet-scatter-tip-sub mono">
+        {row.mmsi ? `MMSI ${row.mmsi}` : "MMSI —"}
+        {row.unitClass ? ` · ${row.unitClass}` : ""}
+        {` · ${titleCategory(row.category)}`}
+      </p>
+      <p className="mono red-fleet-scatter-tip-line">Distance from home: {distLabel}</p>
+      <p className="mono red-fleet-scatter-tip-line">
+        24h max SOG: {finiteNum(row.maxSog).toFixed(1)} kn
+      </p>
+      <p className="mono red-fleet-scatter-tip-line">
+        24h avg SOG: {finiteNum(row.avgSog).toFixed(1)} kn
+      </p>
+    </div>
+  );
 }
 
 type Props = {
@@ -114,29 +149,7 @@ export function RedFleetShowcaseVisuals({ registry, disposition, restrictedCount
                   }}
                 />
                 <ZAxis type="category" dataKey="category" />
-                <Tooltip
-                  {...TOOLTIP}
-                  formatter={(v: number, name: string, item) => {
-                    const row = item?.payload as {
-                      maxSog?: number;
-                      distKm?: number;
-                      isDistOutlier?: boolean;
-                    };
-                    if (name === "Max SOG" || name === "maxSog") {
-                      return [`${finiteNum(row?.maxSog ?? v).toFixed(1)} kn`, "24h max SOG"];
-                    }
-                    if (row?.isDistOutlier && row.distKm != null) {
-                      return [
-                        `${finiteNum(row.distKm).toFixed(0)} km (long-range, off-scale)`,
-                        "Distance",
-                      ];
-                    }
-                    return [`${finiteNum(v).toFixed(0)} km`, "Distance"];
-                  }}
-                  labelFormatter={(_, payload) =>
-                    payload?.[0]?.payload ? `${payload[0].payload.name} (${payload[0].payload.category})` : ""
-                  }
-                />
+                <Tooltip {...TOOLTIP} content={<SpeedScatterTooltip />} />
                 <Scatter data={view.speedScatter.points} fill="#4FC3F7">
                   {view.speedScatter.points.map((p) => (
                     <Cell

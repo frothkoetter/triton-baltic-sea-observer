@@ -5,7 +5,9 @@ export type RusUnitRow = Record<string, unknown>;
 
 export type RedFleetUnit = {
   mmsi: string;
+  /** Display name (rus_fleet.name / unit_name / ship_name). */
   name: string;
+  vesselName: string;
   unitClass: string;
   homeBase: string;
   category: string;
@@ -69,7 +71,10 @@ export function mergeRedFleetUnits(
   return rows.map((d) => {
     const mmsi = str(d.mmsi ?? d.MMSI);
     const reg = byMmsi.get(mmsi);
-    const name = str(d.unit_name ?? d.name ?? reg?.name);
+    const vesselName = str(
+      d.ship_name ?? d.unit_name ?? reg?.name ?? d.name ?? reg?.ship_name
+    );
+    const name = vesselName;
     const unitClass = str(d.unit_class ?? d.class ?? reg?.class);
     const homeBase = str(d.home_base ?? reg?.home_base, "—");
     const category = normalizeRusCategory(str(d.vessel_category ?? reg?.vessel_category, "other"));
@@ -80,6 +85,7 @@ export function mergeRedFleetUnits(
     return {
       mmsi,
       name,
+      vesselName,
       unitClass,
       homeBase,
       category,
@@ -141,6 +147,8 @@ export type RadarSeries = {
 export type SpeedPoint = {
   mmsi: string;
   name: string;
+  vesselName: string;
+  unitClass: string;
   category: string;
   distKm: number;
   maxSog: number;
@@ -492,6 +500,8 @@ export function buildRedFleetShowcase(
   const speedPoints: SpeedPoint[] = units.map((u) => ({
     mmsi: u.mmsi,
     name: u.name,
+    vesselName: u.vesselName,
+    unitClass: u.unitClass,
     category: u.category,
     distKm: u.distHomeKm,
     maxSog: u.maxSog24h,
