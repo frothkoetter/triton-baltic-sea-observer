@@ -529,6 +529,7 @@ const VESSEL_OUTLIER_ANALYTICS_KEYS = [
   ["topMmsi", "vesselOutlierAnalyticsTopMmsi"],
   ["recent", "vesselOutlierAnalyticsRecent"],
   ["hourly", "vesselOutlierAnalyticsHourly"],
+  ["velocity", "vesselOutlierAnalyticsVelocity"],
 ];
 
 function sampleVesselOutlierAnalytics() {
@@ -641,6 +642,43 @@ function sampleVesselOutlierAnalytics() {
               String(a.outlier_type).localeCompare(String(b.outlier_type))
           );
         })(),
+      },
+      velocity: {
+        columns: [
+          "mmsi",
+          "ship_name",
+          "event_timestamp",
+          "latitude",
+          "longitude",
+          "speed",
+          "course",
+          "status",
+          "outlier_type",
+          "reason",
+          "severity_level",
+        ],
+        rows: rows
+          .filter((r) => {
+            const type = String(r.outlier_type ?? "").toLowerCase();
+            const speed = Number(r.speed ?? 0);
+            return (
+              type.includes("misreported") ||
+              type.includes("maneuver") ||
+              type.includes("teleport") ||
+              speed >= 28
+            );
+          })
+          .slice()
+          .sort(
+            (a, b) =>
+              Number(b.speed ?? 0) - Number(a.speed ?? 0) ||
+              String(b.event_timestamp).localeCompare(String(a.event_timestamp))
+          )
+          .slice(0, 400)
+          .map((r) => ({
+            ...r,
+            ship_name: r.ship_name ?? String(r.mmsi),
+          })),
       },
     },
   };

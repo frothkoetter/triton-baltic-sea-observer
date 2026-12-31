@@ -16,10 +16,19 @@ type Props = AisOutlierShowcaseInput & {
   fallbackReason?: string;
 };
 
-export function AisOutlierShowcaseVisuals({ kpi, byType, topMmsi, recent, hourly, source, fallbackReason }: Props) {
+export function AisOutlierShowcaseVisuals({
+  kpi,
+  byType,
+  topMmsi,
+  recent,
+  hourly,
+  velocity,
+  source,
+  fallbackReason,
+}: Props) {
   const view = useMemo(
-    () => buildAisOutlierShowcase({ kpi, byType, topMmsi, recent, hourly }),
-    [kpi, byType, topMmsi, recent, hourly]
+    () => buildAisOutlierShowcase({ kpi, byType, topMmsi, recent, hourly, velocity }),
+    [kpi, byType, topMmsi, recent, hourly, velocity]
   );
   if (!view) {
     const total = kpi?.total_events != null ? String(kpi.total_events) : "0";
@@ -139,7 +148,8 @@ export function AisOutlierShowcaseVisuals({ kpi, byType, topMmsi, recent, hourly
       <section className="panel ais-outlier-panel ais-outlier-wide">
         <h3 className="ais-outlier-panel-title">Extreme velocity &amp; misreported status outliers</h3>
         <p className="ais-outlier-panel-sub mono">
-          {view.velocity.focusName} (MMSI {view.velocity.focusMmsi}) · extreme &gt;40 kn: {view.velocity.extremeOver40}
+          {view.velocity.focusName} (MMSI {view.velocity.focusMmsi}) · {view.velocity.compare.length} vessels · extreme ≥
+          {view.velocity.extremeThresholdKn} kn: {view.velocity.extremeOverThreshold}
         </p>
         <VelocityPanel view={view} />
       </section>
@@ -247,11 +257,13 @@ function LoiteringMap({ view }: { view: AisOutlierShowcaseView }) {
 
 function VelocityPanel({ view }: { view: AisOutlierShowcaseView }) {
   const pts = view.velocity.points;
+  const compareN = view.velocity.compare.length;
+  const compareExtra = Math.max(0, compareN) * 22;
   const w = 520;
   const h = 160;
   return (
     <div className="ais-outlier-velocity-layout">
-      <svg viewBox={`0 0 ${w} ${h + 120}`} className="ais-outlier-svg">
+      <svg viewBox={`0 0 ${w} ${h + 80 + compareExtra}`} className="ais-outlier-svg">
         <text x={16} y={16} className="ais-outlier-map-title">
           High-speed transit corridor
         </text>
@@ -303,7 +315,11 @@ function VelocityPanel({ view }: { view: AisOutlierShowcaseView }) {
       </svg>
       <aside className="ais-outlier-aside">
         <AsideBlock title="Velocity outlier analytics">
-          <AsideRow label="Extreme SOG (&gt;40 kn)" value={String(view.velocity.extremeOver40)} alert />
+          <AsideRow
+            label={`Extreme SOG (≥${view.velocity.extremeThresholdKn} kn)`}
+            value={String(view.velocity.extremeOverThreshold)}
+            alert
+          />
           <AsideRow label="P99 exceedances" value={String(view.velocity.baselineExceedances)} />
           <p className="ais-outlier-note">Physical feasibility: flag spoofing / transponder faults when SOG exceeds class envelope.</p>
         </AsideBlock>
