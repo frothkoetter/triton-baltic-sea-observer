@@ -3,6 +3,8 @@ import {
   buildAisOutlierShowcase,
   normalizeOutlierCategory,
   balticPlot,
+  loiterMapSvgFromLatLon,
+  loiterMapSvgPoint,
 } from "./ais-outlier-showcase";
 
 describe("ais-outlier-showcase", () => {
@@ -61,6 +63,10 @@ describe("ais-outlier-showcase", () => {
     const p = balticPlot(54.5, 13.6);
     expect(p.plotX).toBeGreaterThan(0);
     expect(p.plotY).toBeGreaterThan(0);
+    const svg = loiterMapSvgFromLatLon(54.5, 13.6);
+    const fromPlot = loiterMapSvgPoint(p.plotX, p.plotY);
+    expect(svg.x).toBeCloseTo(fromPlot.x, 5);
+    expect(svg.y).toBeCloseTo(fromPlot.y, 5);
   });
 
   it("pads hourly timeline to 24 buckets", () => {
