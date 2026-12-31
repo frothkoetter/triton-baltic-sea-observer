@@ -91,7 +91,37 @@ export type PipelineVessel = {
   events: number;
   crossings: number;
   minSog: number;
+  maxSeverity: number;
+  lat: number;
+  lon: number;
+  /** SVG schematic position (Corridor crossing density chart). */
+  schematicX: number;
+  schematicY: number;
 };
+
+const PIPE_SCHEMATIC = { xMin: 50, xSpan: 300, yMid: 108 };
+
+export function pipelineSchematicPoint(lat: number, lon: number): { x: number; y: number } {
+  const lonFrac = Math.min(1, Math.max(0, (lon - BALTIC.lonMin) / (BALTIC.lonMax - BALTIC.lonMin)));
+  const latFrac = Math.min(1, Math.max(0, (lat - BALTIC.latMin) / (BALTIC.latMax - BALTIC.latMin)));
+  return {
+    x: PIPE_SCHEMATIC.xMin + lonFrac * PIPE_SCHEMATIC.xSpan,
+    y: PIPE_SCHEMATIC.yMid - (latFrac - 0.5) * 36,
+  };
+}
+
+export function pipelineVesselTooltipLines(v: PipelineVessel): string[] {
+  return [
+    v.shipName,
+    `MMSI ${v.mmsi}`,
+    `${v.crossings} corridor crossing${v.crossings === 1 ? "" : "s"} · ${v.events} event${v.events === 1 ? "" : "s"}`,
+    `Min SOG ${v.minSog.toFixed(1)} kn · max severity ${v.maxSeverity}`,
+    `${v.lat.toFixed(2)}°N ${v.lon.toFixed(2)}°E`,
+  ];
+}
+
+export const PIPELINE_CORRIDOR_AGENDA =
+  "Marks AIS tracks against Baltic gas (solid) and submarine power cable (dashed) corridor buffers from Trino pipeline-korridor rules. Badges show crossing counts per vessel hotspot — hover for ship, SOG, and severity.";
 
 export type StsCluster = {
   id: string;
@@ -541,9 +571,42 @@ function buildVelocity(events: AisOutlierEvent[]) {
   };
 }
 
+function finalizePipelineVessel(
+  base: Omit<PipelineVessel, "schematicX" | "schematicY"> & { latSum: number; lonSum: number; n: number }
+): PipelineVessel {
+  const lat = base.n > 0 ? base.latSum / base.n : 55;
+  const lon = base.n > 0 ? base.lonSum / base.n : 16;
+  const { x: schematicX, y: schematicY } = pipelineSchematicPoint(lat, lon);
+  return {
+    shipName: base.shipName,
+    mmsi: base.mmsi,
+    events: base.events,
+    crossings: base.crossings,
+    minSog: base.minSog,
+    maxSeverity: base.maxSeverity,
+    lat,
+    lon,
+    schematicX,
+    schematicY,
+  };
+}
+
 function buildPipeline(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined) {
   const pipe = events.filter((e) => e.category === "pipeline");
-  const byShip = new Map<string, PipelineVessel>();
+  const byShip = new Map<
+    string,
+    {
+      shipName: string;
+      mmsi: string;
+      events: number;
+      crossings: number;
+      minSog: number;
+      maxSeverity: number;
+      latSum: number;
+      lonSum: number;
+      n: number;
+    }
+  >();
   for (const e of pipe) {
     const key = e.mmsi;
     const cur = byShip.get(key) ?? {
@@ -552,21 +615,42 @@ function buildPipeline(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | unde
       events: 0,
       crossings: 0,
       minSog: e.speed,
+      maxSeverity: 0,
+      latSum: 0,
+      lonSum: 0,
+      n: 0,
     };
     cur.events += 1;
     if (e.type.toLowerCase().includes("crossing")) cur.crossings += 1;
     cur.minSog = Math.min(cur.minSog, e.speed);
+    cur.maxSeverity = Math.max(cur.maxSeverity, e.severity);
+    cur.latSum += e.lat;
+    cur.lonSum += e.lon;
+    cur.n += 1;
     byShip.set(key, cur);
   }
-  let vessels = [...byShip.values()].sort((a, b) => b.events - a.events).slice(0, 5);
+  let vessels = [...byShip.values()]
+    .map(finalizePipelineVessel)
+    .sort((a, b) => b.crossings - a.crossings || b.events - a.events)
+    .slice(0, 5);
   if (!vessels.length && topMmsi?.length) {
-    vessels = topMmsi.slice(0, 4).map((r) => ({
-      shipName: str(r.ship_name),
-      mmsi: str(r.mmsi),
-      events: num(r.event_count),
-      crossings: Math.min(6, Math.ceil(num(r.event_count) / 2)),
-      minSog: 8,
-    }));
+    vessels = topMmsi.slice(0, 4).map((r) => {
+      const lat = 55;
+      const lon = 16;
+      const { x: schematicX, y: schematicY } = pipelineSchematicPoint(lat, lon);
+      return {
+        shipName: str(r.ship_name),
+        mmsi: str(r.mmsi),
+        events: num(r.event_count),
+        crossings: Math.min(6, Math.ceil(num(r.event_count) / 2)),
+        minSog: 8,
+        maxSeverity: num(r.max_severity),
+        lat,
+        lon,
+        schematicX,
+        schematicY,
+      };
+    });
   }
   return {
     totalEvents: pipe.length,

@@ -66,6 +66,31 @@ describe("ais-outlier-showcase", () => {
     expect(VELOCITY_EXTREME_SOG_KN).toBeLessThan(40);
   });
 
+  it("builds pipeline vessel tooltips and schematic positions", () => {
+    const view = buildAisOutlierShowcase({
+      recent: [
+        {
+          mmsi: "999",
+          ship_name: "Swift Wind",
+          latitude: 55.2,
+          longitude: 14.1,
+          speed: 21.8,
+          outlier_type: "Pipeline Korridor Crossing",
+          reason: "Pipeline corridor crossing #1",
+          severity_level: 55,
+          event_timestamp: new Date().toISOString(),
+        },
+      ],
+    });
+    const v = view!.pipeline.vessels[0];
+    expect(v?.shipName).toBe("Swift Wind");
+    expect(v?.crossings).toBe(1);
+    expect(v?.schematicX).toBeGreaterThan(50);
+    const lines = pipelineVesselTooltipLines(v!);
+    expect(lines.join(" ")).toMatch(/Swift Wind/);
+    expect(lines.join(" ")).toMatch(/21\.8 kn/);
+  });
+
   it("builds showcase sections from recent rows", () => {
     const recent = [
       {
