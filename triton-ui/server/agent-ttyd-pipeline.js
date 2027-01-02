@@ -15,6 +15,7 @@ import { tryComposeDynamicSql } from "./agent-ttyd-compose-sql.js";
 import { validateReadOnlySql } from "./sql-validator.js";
 import { sanitizeForJson } from "./json-safe.js";
 import { getJc3iedmBridge, lookupJc3iedmPhysicalMap } from "./agent-jc3iedm.js";
+import { formatRagCitationsMarkdown, searchTtydRag } from "./agent-ttyd-rag.js";
 
 function jc3iedmGroundingMarkdown(classIds) {
   const bridge = getJc3iedmBridge();
@@ -135,7 +136,7 @@ async function agentAnalytic(mapperOut, queryWarehouse, userText) {
   };
 }
 
-function agentSynthesizer(text, mapperOut, analyticOut, kgCompare) {
+function agentSynthesizer(text, mapperOut, analyticOut, kgCompare, ragHits) {
   const artifacts = [
     "cai-workbench/next-best-action/data/kdm_defense_classes.json",
     "cai-workbench/next-best-action/data/baltic_trino_mapping.json",
@@ -171,6 +172,9 @@ function agentSynthesizer(text, mapperOut, analyticOut, kgCompare) {
   }
   md += jc3iedmGroundingMarkdown(mapperOut.kdm_classes);
   md += `\n**KG↔Plan overlap:** ${kgCompare?.overlap_count ?? 0}\n`;
+  if (ragHits?.length) {
+    md += formatRagCitationsMarkdown(ragHits);
+  }
   const gaps = [...(kgCompare?.tables_plan_only ?? []).map((t) => `KG-Kante fehlt: ${t}`)];
   return {
     agent: "answer_synthesizer",
@@ -219,21 +223,33 @@ export async function runTtydAsk({ text, queryWarehouse }) {
       })
     : null;
   const graph_search = searchSemanticaGraph(trimmed, { limit: 6 });
+  const rag_search = await searchTtydRag(trimmed, {
+    limit: 5,
+    source_id: null,
+  });
   const analytic = await agentAnalytic(mapper, queryWarehouse, trimmed);
   const sql_validation =
     mapper.ok && analytic.sql
       ? validateSqlMapping(analytic.sql, mapper.mapping_plan)
       : { ok: false, warnings: ["no sql"] };
-  const synthesizer = agentSynthesizer(trimmed, mapper, analytic, kgCompare);
+  const synthesizer = agentSynthesizer(
+    trimmed,
+    mapper,
+    analytic,
+    kgCompare,
+    rag_search.hits ?? []
+  );
 
   return sanitizeForJson({
     ok: mapper.ok && synthesizer.ok,
-    schema: "triton-ttyd-ask/2",
+    schema: "triton-ttyd-ask/3",
     user_text: trimmed,
     ontology_bindings,
     semantica_mcp,
     graph_viz,
     graph_search,
+    rag_search,
+    rag_citations: rag_search.hits ?? [],
     sql_validation,
     agents: {
       ontology_mapper: mapper,

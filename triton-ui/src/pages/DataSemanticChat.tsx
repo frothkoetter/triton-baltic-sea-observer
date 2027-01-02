@@ -37,6 +37,20 @@ type TtydAskResponse = {
   };
   sql_validation?: { ok?: boolean; warnings?: string[] };
   kg_compare?: { overlap_count?: number; tables_in_both?: string[] };
+  rag_search?: {
+    ok?: boolean;
+    retrieval_mode?: string;
+    fallback_used?: boolean;
+    hits?: {
+      chunk_id: string;
+      source_id: string;
+      text: string;
+      page_start?: number | null;
+      score?: number;
+      public_url?: string | null;
+    }[];
+  };
+  rag_citations?: NonNullable<TtydAskResponse["rag_search"]>["hits"];
   agents?: {
     ontology_mapper?: {
       kdm_classes?: string[];
@@ -66,6 +80,7 @@ type TtydAskResponse = {
 function AssistantCard({ payload }: { payload: TtydAskResponse }) {
   const mapper = payload.agents?.ontology_mapper;
   const sql = payload.agents?.sql_executor;
+  const ragHits = payload.rag_citations ?? payload.rag_search?.hits ?? [];
   return (
     <div className="dsc-steps">
       <p className="dsc-summary">{payload.summary_de}</p>
@@ -159,6 +174,38 @@ function AssistantCard({ payload }: { payload: TtydAskResponse }) {
           </div>
         ) : (
           <p className="text-muted">Keine Zeilen</p>
+        )}
+      </details>
+      <details open className="dsc-step">
+        <summary>
+          4 · NATO / STANAG (RAG, {payload.rag_search?.retrieval_mode ?? "—"}, {ragHits.length}{" "}
+          Treffer)
+        </summary>
+        <p className="text-muted" style={{ fontSize: 10 }}>
+          Training — keine operative Policy. Index via NiFi → Cloudera Semantic Search (OpenSearch); ohne
+          Index lexical Fallback.
+          {payload.rag_search?.fallback_used ? " (pgvector-Fallback aktiv)" : null}
+        </p>
+        {ragHits.length ? (
+          <ul className="dsc-bindings" style={{ fontSize: 11 }}>
+            {ragHits.map((h) => (
+              <li key={h.chunk_id}>
+                <span className="mono">{h.source_id}</span>
+                {h.page_start != null ? ` p.${h.page_start}` : ""} · score {(h.score ?? 0).toFixed(2)}
+                <div className="text-muted">
+                  {h.text.slice(0, 180)}
+                  {h.text.length > 180 ? "…" : ""}
+                </div>
+                {h.public_url ? (
+                  <a href={h.public_url} target="_blank" rel="noreferrer">
+                    Quelle
+                  </a>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted">Kein passender NATO-Auszug im Index.</p>
         )}
       </details>
     </div>
