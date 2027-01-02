@@ -341,7 +341,7 @@ export function SocmintPage() {
                     placeholder={
                       osSearchMode === "semantic" && osSemanticReady
                         ? "Russische Desinformation Hafen…"
-                        : "Bornholm, Desinformation…"
+                        : "Drohne, Desinformation…"
                     }
                     aria-label={
                       osSearchMode === "semantic" && osSemanticReady

@@ -48,9 +48,9 @@ export const SOCMINT_SEARCH_EXAMPLES: SocmintSearchExample[] = [
     mode: "semantic",
   },
   {
-    id: "ft-bornholm",
-    label: "Bornholm",
-    query: "Bornholm",
+    id: "ft-drohne",
+    label: "Drohne",
+    query: "Drohne",
     mode: "fulltext",
   },
   {
