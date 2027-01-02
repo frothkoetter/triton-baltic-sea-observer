@@ -2084,6 +2084,15 @@ button.kpi.kpi--link:hover {
   align-items: start;
 }
 
+.ais-outlier-loiter-map-wrap {
+  height: 420px;
+  min-height: 420px;
+}
+
+.ais-outlier-loiter-map-wrap .leaflet-container {
+  border-radius: 4px;
+}
+
 .ais-outlier-duo {
   display: grid;
   grid-template-columns: 1fr 1fr;

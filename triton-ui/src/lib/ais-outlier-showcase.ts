@@ -248,6 +248,37 @@ export function loiterMapSvgFromLatLon(lat: number, lon: number): { x: number; y
   return loiterMapSvgPoint(plotX, plotY);
 }
 
+/** Feed Lagebild-style `TacticalMap` outlier layer from loitering analytics events. */
+export function loiteringEventsToMapOutliers(
+  events: AisOutlierEvent[]
+): {
+  mmsi: number;
+  latitude: number;
+  longitude: number;
+  outlier_type: string;
+  reason: string;
+  severity_level: number;
+  speed?: number;
+}[] {
+  return events
+    .filter((e) => e.category === "loitering")
+    .filter((e) => Number.isFinite(e.lat) && Number.isFinite(e.lon))
+    .map((e) => ({
+      mmsi: Number(e.mmsi) || 0,
+      latitude: e.lat,
+      longitude: e.lon,
+      outlier_type: e.type || "Loitering",
+      reason: (() => {
+        if (e.reason) return e.reason;
+        const dwell = parseDwellMin("");
+        return `${e.shipName}: ${dwell} min dwell · ${e.speed.toFixed(1)} kn SOG`;
+      })(),
+      severity_level: e.severity,
+      speed: e.speed,
+    }))
+    .filter((o) => o.mmsi > 0);
+}
+
 function num(v: unknown, fallback = 0): number {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : fallback;

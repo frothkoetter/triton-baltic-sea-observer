@@ -5,14 +5,11 @@ import {
   type OutlierCategory,
   buildAisOutlierShowcase,
   type AisOutlierShowcaseInput,
-  LOITER_MAP_SVG,
-  loiterMapSvgFromLatLon,
-  loiterMapSvgPoint,
   PIPELINE_CORRIDOR_AGENDA,
   pipelineVesselTooltipLines,
   type PipelineVessel,
 } from "../lib/ais-outlier-showcase";
-import { BalticBasinMapLayer } from "./BalticBasinMapLayer";
+import { AisOutlierLoiterMap } from "./AisOutlierLoiterMap";
 import { AisOutlierStsShowcase } from "./AisOutlierStsShowcase";
 
 type Props = AisOutlierShowcaseInput & {
@@ -202,40 +199,9 @@ function AsideRow({ label, value, highlight, alert }: { label: string; value: st
 }
 
 function LoiteringMap({ view }: { view: AisOutlierShowcaseView }) {
-  const { w, h, pad } = LOITER_MAP_SVG;
   return (
     <div className="ais-outlier-loiter-layout">
-      <svg
-        viewBox={`0 0 ${w} ${h}`}
-        className="ais-outlier-svg ais-outlier-map"
-        role="img"
-        aria-label="Baltic loitering dwell hotspots map"
-      >
-        <rect width={w} height={h} className="sanctions-map-bg" />
-        <BalticBasinMapLayer
-          width={w}
-          height={h}
-          pad={pad}
-          idPrefix="ais-loiter"
-          project={loiterMapSvgFromLatLon}
-          lonLines={[12, 16, 20]}
-        />
-        <text x={w / 2} y={22} textAnchor="middle" className="ais-outlier-map-title">
-          Baltic dwell hotspots
-        </text>
-        {view.loitering.pins.map((p) => {
-          const { x, y } = loiterMapSvgPoint(p.plotX, p.plotY);
-          return (
-            <g key={`${p.mmsi}-${p.plotX}-${p.plotY}`} transform={`translate(${x}, ${y})`}>
-              <rect x={-14} y={-14} width={28} height={28} className="ais-outlier-tile" />
-              <circle r={5} fill="#ff9800" fillOpacity={0.9} />
-              <title>
-                {p.shipName}: {p.dwellMin} min, {p.speed.toFixed(1)} kn
-              </title>
-            </g>
-          );
-        })}
-      </svg>
+      <AisOutlierLoiterMap view={view} />
       <aside className="ais-outlier-aside">
         <AsideBlock title="Loitering metrics">
           <AsideRow label="Loitering events" value={String(view.loitering.totalEvents)} />
