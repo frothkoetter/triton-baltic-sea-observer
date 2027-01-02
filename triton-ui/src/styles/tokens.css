@@ -3093,6 +3093,31 @@ button.kpi.kpi--link:hover {
   padding: 2px 0;
 }
 
+.red-fleet-scatter-tip {
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.45;
+  max-width: 280px;
+}
+
+.red-fleet-scatter-tip-vessel {
+  margin: 0 0 4px;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.red-fleet-scatter-tip-sub {
+  margin: 0 0 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.red-fleet-scatter-tip-line {
+  margin: 0;
+  color: var(--text-primary);
+}
+
 .red-fleet-speed-layout {
   display: grid;
   grid-template-columns: 1fr 220px;
