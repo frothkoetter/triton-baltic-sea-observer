@@ -208,7 +208,7 @@ misreported AS (
     WHERE (
         (LOWER(COALESCE(status, '')) LIKE '%moor%' OR LOWER(COALESCE(status, '')) LIKE '%anchor%')
         AND speed > 3.0
-    ) OR speed > 45.0
+    ) OR speed > 36.0
 ),
 loitering AS (
     SELECT

@@ -34,12 +34,19 @@ export type AisOutlierEvent = {
 
 export type AnalyticsRow = Record<string, unknown>;
 
+/** Sidebar + extreme count — below Trino misreported 45 kn but surfaces Baltic kinematic spikes. */
+export const VELOCITY_EXTREME_SOG_KN = 30;
+export const VELOCITY_COMPARE_MAX_VESSELS = 8;
+const VELOCITY_KINEMATIC_MIN_SOG_KN = 22;
+
 export type AisOutlierShowcaseInput = {
   kpi?: AnalyticsRow;
   byType?: AnalyticsRow[];
   topMmsi?: AnalyticsRow[];
   recent?: AnalyticsRow[];
   hourly?: AnalyticsRow[];
+  /** Full 24h velocity / kinematic rows (not capped like recent). */
+  velocity?: AnalyticsRow[];
 };
 
 export type HourlyStackBucket = {
@@ -84,7 +91,37 @@ export type PipelineVessel = {
   events: number;
   crossings: number;
   minSog: number;
+  maxSeverity: number;
+  lat: number;
+  lon: number;
+  /** SVG schematic position (Corridor crossing density chart). */
+  schematicX: number;
+  schematicY: number;
 };
+
+const PIPE_SCHEMATIC = { xMin: 50, xSpan: 300, yMid: 108 };
+
+export function pipelineSchematicPoint(lat: number, lon: number): { x: number; y: number } {
+  const lonFrac = Math.min(1, Math.max(0, (lon - BALTIC.lonMin) / (BALTIC.lonMax - BALTIC.lonMin)));
+  const latFrac = Math.min(1, Math.max(0, (lat - BALTIC.latMin) / (BALTIC.latMax - BALTIC.latMin)));
+  return {
+    x: PIPE_SCHEMATIC.xMin + lonFrac * PIPE_SCHEMATIC.xSpan,
+    y: PIPE_SCHEMATIC.yMid - (latFrac - 0.5) * 36,
+  };
+}
+
+export function pipelineVesselTooltipLines(v: PipelineVessel): string[] {
+  return [
+    v.shipName,
+    `MMSI ${v.mmsi}`,
+    `${v.crossings} corridor crossing${v.crossings === 1 ? "" : "s"} · ${v.events} event${v.events === 1 ? "" : "s"}`,
+    `Min SOG ${v.minSog.toFixed(1)} kn · max severity ${v.maxSeverity}`,
+    `${v.lat.toFixed(2)}°N ${v.lon.toFixed(2)}°E`,
+  ];
+}
+
+export const PIPELINE_CORRIDOR_AGENDA =
+  "Marks AIS tracks against Baltic gas (solid) and submarine power cable (dashed) corridor buffers from Trino pipeline-korridor rules. Badges show crossing counts per vessel hotspot — hover for ship, SOG, and severity.";
 
 export type StsCluster = {
   id: string;
@@ -112,7 +149,8 @@ export type AisOutlierShowcaseView = {
     focusMmsi: string;
     points: VelocityPoint[];
     compare: VelocityCompareRow[];
-    extremeOver40: number;
+    extremeOverThreshold: number;
+    extremeThresholdKn: number;
     baselineExceedances: number;
   };
   pipeline: {
@@ -466,8 +504,17 @@ function buildLoitering(events: AisOutlierEvent[]) {
   };
 }
 
-function buildVelocity(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined) {
-  const velocity = events.filter((e) => e.category === "misreported");
+export function isVelocityOutlierCandidate(e: AisOutlierEvent): boolean {
+  if (e.category === "misreported") return true;
+  if (e.speed >= VELOCITY_EXTREME_SOG_KN) return true;
+  const baseline = parseBaseline(e.reason, e.speed);
+  if (baseline != null && e.speed > baseline) return true;
+  if (e.category === "maneuvering" && e.speed >= VELOCITY_KINEMATIC_MIN_SOG_KN) return true;
+  return false;
+}
+
+function buildVelocity(events: AisOutlierEvent[]) {
+  const velocity = events.filter(isVelocityOutlierCandidate);
   const byMmsi = new Map<string, AisOutlierEvent[]>();
   for (const e of velocity) {
     const list = byMmsi.get(e.mmsi) ?? [];
@@ -509,21 +556,57 @@ function buildVelocity(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | unde
       });
     }
   }
-  let compare = [...compareMap.values()].sort((a, b) => b.sog - a.sog).slice(0, 4);
+  let compare = [...compareMap.values()]
+    .sort((a, b) => b.sog - a.sog || b.exceedance - a.exceedance)
+    .slice(0, VELOCITY_COMPARE_MAX_VESSELS);
 
   return {
     focusName,
     focusMmsi,
     points,
     compare,
-    extremeOver40: velocity.filter((e) => e.speed > 40).length,
+    extremeThresholdKn: VELOCITY_EXTREME_SOG_KN,
+    extremeOverThreshold: velocity.filter((e) => e.speed >= VELOCITY_EXTREME_SOG_KN).length,
     baselineExceedances: velocity.filter((e) => parseBaseline(e.reason, e.speed) != null).length,
+  };
+}
+
+function finalizePipelineVessel(
+  base: Omit<PipelineVessel, "schematicX" | "schematicY"> & { latSum: number; lonSum: number; n: number }
+): PipelineVessel {
+  const lat = base.n > 0 ? base.latSum / base.n : 55;
+  const lon = base.n > 0 ? base.lonSum / base.n : 16;
+  const { x: schematicX, y: schematicY } = pipelineSchematicPoint(lat, lon);
+  return {
+    shipName: base.shipName,
+    mmsi: base.mmsi,
+    events: base.events,
+    crossings: base.crossings,
+    minSog: base.minSog,
+    maxSeverity: base.maxSeverity,
+    lat,
+    lon,
+    schematicX,
+    schematicY,
   };
 }
 
 function buildPipeline(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined) {
   const pipe = events.filter((e) => e.category === "pipeline");
-  const byShip = new Map<string, PipelineVessel>();
+  const byShip = new Map<
+    string,
+    {
+      shipName: string;
+      mmsi: string;
+      events: number;
+      crossings: number;
+      minSog: number;
+      maxSeverity: number;
+      latSum: number;
+      lonSum: number;
+      n: number;
+    }
+  >();
   for (const e of pipe) {
     const key = e.mmsi;
     const cur = byShip.get(key) ?? {
@@ -532,21 +615,42 @@ function buildPipeline(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | unde
       events: 0,
       crossings: 0,
       minSog: e.speed,
+      maxSeverity: 0,
+      latSum: 0,
+      lonSum: 0,
+      n: 0,
     };
     cur.events += 1;
     if (e.type.toLowerCase().includes("crossing")) cur.crossings += 1;
     cur.minSog = Math.min(cur.minSog, e.speed);
+    cur.maxSeverity = Math.max(cur.maxSeverity, e.severity);
+    cur.latSum += e.lat;
+    cur.lonSum += e.lon;
+    cur.n += 1;
     byShip.set(key, cur);
   }
-  let vessels = [...byShip.values()].sort((a, b) => b.events - a.events).slice(0, 5);
+  let vessels = [...byShip.values()]
+    .map(finalizePipelineVessel)
+    .sort((a, b) => b.crossings - a.crossings || b.events - a.events)
+    .slice(0, 5);
   if (!vessels.length && topMmsi?.length) {
-    vessels = topMmsi.slice(0, 4).map((r) => ({
-      shipName: str(r.ship_name),
-      mmsi: str(r.mmsi),
-      events: num(r.event_count),
-      crossings: Math.min(6, Math.ceil(num(r.event_count) / 2)),
-      minSog: 8,
-    }));
+    vessels = topMmsi.slice(0, 4).map((r) => {
+      const lat = 55;
+      const lon = 16;
+      const { x: schematicX, y: schematicY } = pipelineSchematicPoint(lat, lon);
+      return {
+        shipName: str(r.ship_name),
+        mmsi: str(r.mmsi),
+        events: num(r.event_count),
+        crossings: Math.min(6, Math.ceil(num(r.event_count) / 2)),
+        minSog: 8,
+        maxSeverity: num(r.max_severity),
+        lat,
+        lon,
+        schematicX,
+        schematicY,
+      };
+    });
   }
   return {
     totalEvents: pipe.length,
@@ -640,6 +744,12 @@ export function buildAisOutlierShowcase(input: AisOutlierShowcaseInput): AisOutl
     events.filter((e) => e.severity >= 70).length
   );
 
+  const velocityEvents = parseOutlierEvents(input.velocity);
+  const velocitySource =
+    velocityEvents.length > 0
+      ? velocityEvents
+      : events.filter(isVelocityOutlierCandidate);
+
   const hourly = buildHourlyStack(events, input.hourly, input.byType);
   const peakHour =
     hourly.length > 0
@@ -657,7 +767,7 @@ export function buildAisOutlierShowcase(input: AisOutlierShowcaseInput): AisOutl
     hourly,
     peakHour,
     loitering: buildLoitering(events),
-    velocity: buildVelocity(events, input.topMmsi),
+    velocity: buildVelocity(velocitySource),
     pipeline: buildPipeline(events, input.topMmsi),
     sts: buildSts(events, input.topMmsi),
   };

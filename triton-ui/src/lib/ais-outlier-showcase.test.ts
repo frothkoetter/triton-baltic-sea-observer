@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAisOutlierShowcase,
+  isVelocityOutlierCandidate,
   normalizeOutlierCategory,
   balticPlot,
   loiterMapSvgFromLatLon,
   loiterMapSvgPoint,
+  parseOutlierEvents,
+  pipelineVesselTooltipLines,
+  VELOCITY_EXTREME_SOG_KN,
 } from "./ais-outlier-showcase";
 
 describe("ais-outlier-showcase", () => {
@@ -13,6 +17,78 @@ describe("ais-outlier-showcase", () => {
     expect(normalizeOutlierCategory("Pipeline Korridor Crossing")).toBe("pipeline");
     expect(normalizeOutlierCategory("Loitering")).toBe("loitering");
     expect(normalizeOutlierCategory("Misreported Status")).toBe("misreported");
+  });
+
+  it("includes kinematic outliers in velocity compare from velocity panel", () => {
+    const ts = new Date().toISOString();
+    const velocity = [
+      {
+        mmsi: "123456032",
+        ship_name: "Star Chaser",
+        latitude: 54.2,
+        longitude: 18.1,
+        speed: 52,
+        outlier_type: "Misreported Status",
+        reason: "SOG 52 kn vs baseline P99 18 kn",
+        severity_level: 90,
+        event_timestamp: ts,
+      },
+      {
+        mmsi: "211111111",
+        ship_name: "Fast Trader",
+        latitude: 55,
+        longitude: 16,
+        speed: 31,
+        outlier_type: "Inconsistent Maneuvering",
+        reason: "SOG 31.0 kn exceeds baseline P99 22.0 kn in quadkey u123",
+        severity_level: 65,
+        event_timestamp: ts,
+      },
+      {
+        mmsi: "211222222",
+        ship_name: "Baltic Runner",
+        latitude: 56,
+        longitude: 17,
+        speed: 28,
+        outlier_type: "Inconsistent Maneuvering",
+        reason: "SOG 28.0 kn exceeds baseline P99 19.5 kn in quadkey u456",
+        severity_level: 65,
+        event_timestamp: ts,
+      },
+    ];
+    const view = buildAisOutlierShowcase({
+      recent: velocity.slice(0, 1),
+      velocity,
+    });
+    expect(view!.velocity.compare.length).toBeGreaterThanOrEqual(3);
+    expect(view!.velocity.compare.map((r) => r.shipName)).toContain("Fast Trader");
+    expect(isVelocityOutlierCandidate(parseOutlierEvents(velocity)[1]!)).toBe(true);
+    expect(VELOCITY_EXTREME_SOG_KN).toBeLessThan(40);
+  });
+
+  it("builds pipeline vessel tooltips and schematic positions", () => {
+    const view = buildAisOutlierShowcase({
+      recent: [
+        {
+          mmsi: "999",
+          ship_name: "Swift Wind",
+          latitude: 55.2,
+          longitude: 14.1,
+          speed: 21.8,
+          outlier_type: "Pipeline Korridor Crossing",
+          reason: "Pipeline corridor crossing #1",
+          severity_level: 55,
+          event_timestamp: new Date().toISOString(),
+        },
+      ],
+    });
+    const v = view!.pipeline.vessels[0];
+    expect(v?.shipName).toBe("Swift Wind");
+    expect(v?.crossings).toBe(1);
+    expect(v?.schematicX).toBeGreaterThan(50);
+    const lines = pipelineVesselTooltipLines(v!);
+    expect(lines.join(" ")).toMatch(/Swift Wind/);
+    expect(lines.join(" ")).toMatch(/21\.8 kn/);
   });
 
   it("builds showcase sections from recent rows", () => {
