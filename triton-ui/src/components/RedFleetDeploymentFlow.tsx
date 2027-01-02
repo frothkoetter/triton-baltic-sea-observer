@@ -56,6 +56,7 @@ export function RedFleetDeploymentFlow({ flow }: Props) {
             stageTitle="Vessel category & projects"
             nodes={flow.categories}
             total={flow.summary.totalUnits}
+            className="red-fleet-deploy-stage--category"
           />
           <StageColumn
             stageTitle="Default mission state"
@@ -73,13 +74,15 @@ function StageColumn({
   stageTitle,
   nodes,
   total,
+  className,
 }: {
   stageTitle: string;
   nodes: DeploymentFlowNode[];
   total: number;
+  className?: string;
 }) {
   return (
-    <div className="red-fleet-deploy-stage">
+    <div className={["red-fleet-deploy-stage", className].filter(Boolean).join(" ")}>
       <h4 className="red-fleet-deploy-stage-title">{stageTitle}</h4>
       <p className="red-fleet-deploy-stage-meta mono">
         total n={total} ({total ? "100%" : "—"})
@@ -150,11 +153,11 @@ function RedFleetSankeySvg({
   missionColors: Map<string, string>;
 }) {
   const height = 340;
-  const width = 200;
-  const colW = 14;
-  const x0 = 12;
-  const x1 = 88;
-  const x2 = 164;
+  const width = 420;
+  const colW = 16;
+  const x0 = 18;
+  const x1 = 186;
+  const x2 = 354;
 
   const baseNodes = stackNodes(baseTotals, height, baseColors);
   const categoryNodes = stackNodes(categoryTotals, height, categoryColors);
