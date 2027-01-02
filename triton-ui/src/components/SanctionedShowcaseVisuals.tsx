@@ -7,6 +7,7 @@ import {
   type SanctionedShowcaseInput,
   type SanctionedShowcaseView,
 } from "../lib/sanctioned-showcase";
+import { BalticBasinMapLayer } from "./BalticBasinMapLayer";
 
 type Props = SanctionedShowcaseInput & { source?: string; fallbackReason?: string };
 
@@ -94,62 +95,24 @@ const MAP_W = 520;
 const MAP_H = 300;
 const MAP_PAD = { l: 28, t: 28, r: 16, b: 22 };
 
-function BalticBasinMapLayer() {
-  const innerW = MAP_W - MAP_PAD.l - MAP_PAD.r;
-  const innerH = MAP_H - MAP_PAD.t - MAP_PAD.b;
-  const x0 = MAP_PAD.l;
-  const y0 = MAP_PAD.t;
-  const x1 = x0 + innerW;
-  const y1 = y0 + innerH;
-
-  const latLines = [54, 56, 58, 60];
-  const lonLines = [12, 16, 20, 24, 28];
-
+function SanctionsMapBackdrop() {
   return (
-    <g className="sanctions-map-layer" aria-hidden>
+    <>
       <defs>
-        <linearGradient id="sanctions-sea-fill" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#0d2840" />
-          <stop offset="55%" stopColor="#123a55" />
-          <stop offset="100%" stopColor="#0a1f33" />
-        </linearGradient>
         <radialGradient id="sanctions-heat-glow">
           <stop offset="0%" stopColor="#ff9800" stopOpacity={0.55} />
           <stop offset="100%" stopColor="#ff9800" stopOpacity={0} />
         </radialGradient>
       </defs>
-      <rect x={x0} y={y0} width={innerW} height={innerH} className="sanctions-map-sea" fill="url(#sanctions-sea-fill)" />
-      <path
-        className="sanctions-map-land"
-        d={`M ${x0} ${y1} L ${x0 + innerW * 0.42} ${y1} ${x0 + innerW * 0.38} ${y0 + innerH * 0.72} ${x0 + innerW * 0.22} ${y0 + innerH * 0.55} ${x0} ${y0 + innerH * 0.48} Z`}
+      <BalticBasinMapLayer
+        width={MAP_W}
+        height={MAP_H}
+        pad={MAP_PAD}
+        idPrefix="sanctions"
+        project={sanctionsMapSvgPoint}
+        lonLines={[12, 16, 20, 24, 28]}
       />
-      <path
-        className="sanctions-map-land"
-        d={`M ${x0 + innerW * 0.55} ${y0} L ${x1} ${y0} ${x1} ${y0 + innerH * 0.45} ${x0 + innerW * 0.78} ${y0 + innerH * 0.38} ${x0 + innerW * 0.62} ${y0 + innerH * 0.12} Z`}
-      />
-      <path
-        className="sanctions-map-land sanctions-map-land--dim"
-        d={`M ${x0 + innerW * 0.48} ${y0 + innerH * 0.88} L ${x1} ${y1} ${x1} ${y0 + innerH * 0.62} ${x0 + innerW * 0.72} ${y0 + innerH * 0.55} Z`}
-      />
-      {latLines.map((lat) => {
-        const y = sanctionsMapSvgPoint(lat, 18).y;
-        return (
-          <line key={`lat-${lat}`} x1={x0} x2={x1} y1={y} y2={y} className="sanctions-map-grid" />
-        );
-      })}
-      {lonLines.map((lon) => {
-        const x = sanctionsMapSvgPoint(56, lon).x;
-        return (
-          <line key={`lon-${lon}`} x1={x} x2={x} y1={y0} y2={y1} className="sanctions-map-grid" />
-        );
-      })}
-      <text x={x0 + 4} y={y0 + 10} className="sanctions-map-graticule">
-        60°N
-      </text>
-      <text x={x1 - 22} y={y1 - 4} className="sanctions-map-graticule">
-        30°E
-      </text>
-    </g>
+    </>
   );
 }
 
@@ -169,7 +132,7 @@ function GeoMap({ view, maxPort }: { view: SanctionedShowcaseView; maxPort: numb
       </ol>
       <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="sanctions-svg sanctions-map" role="img" aria-label="Baltic sanctions map">
         <rect width={MAP_W} height={MAP_H} className="sanctions-map-bg" />
-        <BalticBasinMapLayer />
+        <SanctionsMapBackdrop />
         <text x={MAP_W / 2} y={18} textAnchor="middle" className="sanctions-map-title">
           Baltic basin — destination heat &amp; last known position
         </text>
@@ -251,7 +214,7 @@ function RouteFlowMap({ view }: { view: SanctionedShowcaseView }) {
     <div className="sanctions-route-layout sanctions-route-layout--map">
       <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="sanctions-svg sanctions-route-map" role="img" aria-label="Baltic port-to-port transit corridors">
         <rect width={MAP_W} height={MAP_H} className="sanctions-map-bg" />
-        <BalticBasinMapLayer />
+        <SanctionsMapBackdrop />
         <text x={MAP_W / 2} y={18} textAnchor="middle" className="sanctions-map-title">
           Observable transit corridors (AIS destination pairs)
         </text>
@@ -364,7 +327,7 @@ function ReportingGrid({ view }: { view: SanctionedShowcaseView }) {
           <div className="sanctions-reporting-mini-map">
             <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="sanctions-svg sanctions-reporting-map" aria-hidden>
               <rect width={MAP_W} height={MAP_H} className="sanctions-map-bg" />
-              <BalticBasinMapLayer />
+              <SanctionsMapBackdrop />
               {view.activeVessels.map((v) => {
                 const lat = v.lat ?? lookupBalticPort(v.destination)?.lat;
                 const lon = v.lon ?? lookupBalticPort(v.destination)?.lon;

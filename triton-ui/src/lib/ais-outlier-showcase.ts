@@ -158,6 +158,27 @@ export function balticPlot(lat: number, lon: number): { plotX: number; plotY: nu
   };
 }
 
+/** Loitering hotspot map (Analysen AIS outliers). */
+export const LOITER_MAP_SVG = {
+  w: 520,
+  h: 280,
+  pad: { l: 28, t: 36, r: 16, b: 22 },
+} as const;
+
+export function loiterMapSvgPoint(plotX: number, plotY: number): { x: number; y: number } {
+  const innerW = LOITER_MAP_SVG.w - LOITER_MAP_SVG.pad.l - LOITER_MAP_SVG.pad.r;
+  const innerH = LOITER_MAP_SVG.h - LOITER_MAP_SVG.pad.t - LOITER_MAP_SVG.pad.b;
+  return {
+    x: LOITER_MAP_SVG.pad.l + (plotX / 100) * innerW,
+    y: LOITER_MAP_SVG.pad.t + (plotY / 100) * innerH,
+  };
+}
+
+export function loiterMapSvgFromLatLon(lat: number, lon: number): { x: number; y: number } {
+  const { plotX, plotY } = balticPlot(lat, lon);
+  return loiterMapSvgPoint(plotX, plotY);
+}
+
 function num(v: unknown, fallback = 0): number {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : fallback;
