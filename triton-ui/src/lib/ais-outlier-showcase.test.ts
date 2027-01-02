@@ -8,6 +8,7 @@ import {
   loiterMapSvgPoint,
   loiteringEventsToMapOutliers,
   parseOutlierEvents,
+  parsePipelineAsset,
   pipelineVesselTooltipLines,
   parseStsDistanceM,
   VELOCITY_EXTREME_SOG_KN,
@@ -91,6 +92,42 @@ describe("ais-outlier-showcase", () => {
     const lines = pipelineVesselTooltipLines(v!);
     expect(lines.join(" ")).toMatch(/Swift Wind/);
     expect(lines.join(" ")).toMatch(/21\.8 kn/);
+    expect(view!.pipeline.tracks.length).toBeGreaterThanOrEqual(0);
+    expect(view!.pipeline.byAsset.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("parses pipeline asset labels and builds crossing tracks", () => {
+    expect(parsePipelineAsset("Nord Stream 2 corridor")).toBe("ns2");
+    expect(parsePipelineAsset("Offshore power cable BSH")).toBe("power");
+    const ts = new Date().toISOString();
+    const view = buildAisOutlierShowcase({
+      recent: [
+        {
+          mmsi: "123456003",
+          ship_name: "North Star",
+          latitude: 55.2,
+          longitude: 14.0,
+          speed: 22.1,
+          outlier_type: "Pipeline Korridor Crossing",
+          reason: "Nord Stream 2 corridor crossing",
+          severity_level: 70,
+          event_timestamp: ts,
+        },
+        {
+          mmsi: "123456003",
+          ship_name: "North Star",
+          latitude: 55.35,
+          longitude: 14.5,
+          speed: 21.4,
+          outlier_type: "Pipeline Korridor Crossing",
+          reason: "Nord Stream 1 corridor crossing",
+          severity_level: 68,
+          event_timestamp: ts,
+        },
+      ],
+    });
+    expect(view!.pipeline.mostCrossedAsset.id).toBe("ns2");
+    expect(view!.pipeline.tracks[0]?.points.length).toBeGreaterThanOrEqual(2);
   });
 
   it("builds showcase sections from recent rows", () => {

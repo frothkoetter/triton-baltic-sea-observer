@@ -87,39 +87,146 @@ export type VelocityCompareRow = {
   exceedance: number;
 };
 
+export type PipelineAssetId = "ns1" | "ns2" | "power" | "other";
+
+export const PIPELINE_ASSET_LABELS: Record<PipelineAssetId, string> = {
+  ns1: "Nord Stream 1",
+  ns2: "Nord Stream 2",
+  power: "Offshore Power Cables",
+  other: "Pipeline corridor",
+};
+
+export type PipelineCorridorDef = {
+  id: PipelineAssetId;
+  label: string;
+  /** Lat/lon waypoints along the Baltic corridor schematic. */
+  points: [number, number][];
+  style: "gas" | "power";
+};
+
+export type PipelineMapPoint = { x: number; y: number; sog?: number };
+
+export type PipelineVesselTrack = {
+  mmsi: string;
+  shipName: string;
+  points: PipelineMapPoint[];
+  crossings: number;
+  maxSeverity: number;
+};
+
 export type PipelineVessel = {
   shipName: string;
   mmsi: string;
   events: number;
   crossings: number;
   minSog: number;
+  maxSog: number;
   maxSeverity: number;
   lat: number;
   lon: number;
-  /** SVG schematic position (Corridor crossing density chart). */
+  primaryAsset: PipelineAssetId;
+  assetCrossings: Partial<Record<PipelineAssetId, number>>;
+  /** SVG map position (pipeline crossing chart). */
   schematicX: number;
   schematicY: number;
 };
 
-const PIPE_SCHEMATIC = { xMin: 50, xSpan: 300, yMid: 108 };
+export const PIPELINE_MAP_SVG = {
+  w: 560,
+  h: 320,
+  pad: { l: 32, t: 44, r: 20, b: 28 },
+} as const;
 
-export function pipelineSchematicPoint(lat: number, lon: number): { x: number; y: number } {
-  const lonFrac = Math.min(1, Math.max(0, (lon - BALTIC.lonMin) / (BALTIC.lonMax - BALTIC.lonMin)));
-  const latFrac = Math.min(1, Math.max(0, (lat - BALTIC.latMin) / (BALTIC.latMax - BALTIC.latMin)));
+/** Baltic gas / power corridors (schematic; aligned to map projection). */
+export const PIPELINE_CORRIDOR_ROUTES: PipelineCorridorDef[] = [
+  {
+    id: "ns2",
+    label: "NORD STREAM 2 (Gas)",
+    points: [
+      [54.15, 11.0],
+      [54.9, 14.4],
+      [55.65, 17.6],
+    ],
+    style: "gas",
+  },
+  {
+    id: "ns1",
+    label: "NORD STREAM 1 (Gas)",
+    points: [
+      [54.35, 11.3],
+      [55.1, 14.8],
+      [55.85, 18.0],
+    ],
+    style: "gas",
+  },
+  {
+    id: "power",
+    label: "Offshore Power Cable (BSH/CONTIS) — Segment 1 (Power)",
+    points: [
+      [54.55, 12.2],
+      [55.35, 15.5],
+      [56.1, 19.2],
+    ],
+    style: "power",
+  },
+];
+
+export function pipelineMapPoint(lat: number, lon: number): PipelineMapPoint {
+  const { plotX, plotY } = balticPlot(lat, lon);
+  const innerW = PIPELINE_MAP_SVG.w - PIPELINE_MAP_SVG.pad.l - PIPELINE_MAP_SVG.pad.r;
+  const innerH = PIPELINE_MAP_SVG.h - PIPELINE_MAP_SVG.pad.t - PIPELINE_MAP_SVG.pad.b;
   return {
-    x: PIPE_SCHEMATIC.xMin + lonFrac * PIPE_SCHEMATIC.xSpan,
-    y: PIPE_SCHEMATIC.yMid - (latFrac - 0.5) * 36,
+    x: PIPELINE_MAP_SVG.pad.l + (plotX / 100) * innerW,
+    y: PIPELINE_MAP_SVG.pad.t + (plotY / 100) * innerH,
   };
 }
 
+export function pipelineMapFromLatLon(lat: number, lon: number): { x: number; y: number } {
+  const p = pipelineMapPoint(lat, lon);
+  return { x: p.x, y: p.y };
+}
+
+export function parsePipelineAsset(reason: string, outlierType = ""): PipelineAssetId {
+  const r = `${reason} ${outlierType}`.toLowerCase();
+  if (r.includes("nord stream 2") || r.includes("ns2") || r.includes("stream 2")) return "ns2";
+  if (r.includes("nord stream 1") || r.includes("ns1") || r.includes("stream 1")) return "ns1";
+  if (
+    r.includes("power") ||
+    r.includes("cable") ||
+    r.includes("contis") ||
+    r.includes("bsh") ||
+    r.includes("seekabel")
+  ) {
+    return "power";
+  }
+  if (r.includes("nord stream")) return "ns2";
+  return "other";
+}
+
+export function pipelineSchematicPoint(lat: number, lon: number): { x: number; y: number } {
+  return pipelineMapFromLatLon(lat, lon);
+}
+
 export function pipelineVesselTooltipLines(v: PipelineVessel): string[] {
-  return [
+  const assetBits = (Object.entries(v.assetCrossings) as [PipelineAssetId, number][])
+    .filter(([, n]) => n > 0)
+    .map(([id, n]) => `${PIPELINE_ASSET_LABELS[id]}: ${n}`)
+    .join(" · ");
+  const sogLine =
+    v.maxSog > v.minSog + 0.4
+      ? `SOG ${v.minSog.toFixed(1)}–${v.maxSog.toFixed(1)} kn`
+      : v.minSog <= 12
+        ? `Slow-speed anomaly: min SOG ${v.minSog.toFixed(1)} kn`
+        : `Min SOG ${v.minSog.toFixed(1)} kn`;
+  const lines = [
     v.shipName,
     `MMSI ${v.mmsi}`,
     `${v.crossings} corridor crossing${v.crossings === 1 ? "" : "s"} · ${v.events} event${v.events === 1 ? "" : "s"}`,
-    `Min SOG ${v.minSog.toFixed(1)} kn · max severity ${v.maxSeverity}`,
-    `${v.lat.toFixed(2)}°N ${v.lon.toFixed(2)}°E`,
+    sogLine,
   ];
+  if (assetBits) lines.push(assetBits);
+  lines.push(`Max severity ${v.maxSeverity}`, `${v.lat.toFixed(2)}°N ${v.lon.toFixed(2)}°E`);
+  return lines;
 }
 
 export const PIPELINE_CORRIDOR_AGENDA =
@@ -183,7 +290,12 @@ export type AisOutlierShowcaseView = {
   pipeline: {
     totalEvents: number;
     highSeverity: number;
+    sharePct: number;
+    mostCrossedAsset: { id: PipelineAssetId; label: string; events: number };
+    byAsset: { id: PipelineAssetId; label: string; events: number }[];
     vessels: PipelineVessel[];
+    tracks: PipelineVesselTrack[];
+    corridors: PipelineCorridorDef[];
   };
   sts: {
     totalEvents: number;
@@ -669,68 +781,134 @@ function buildVelocity(events: AisOutlierEvent[]) {
   };
 }
 
-function finalizePipelineVessel(
-  base: Omit<PipelineVessel, "schematicX" | "schematicY"> & { latSum: number; lonSum: number; n: number }
-): PipelineVessel {
+type PipelineShipAcc = {
+  shipName: string;
+  mmsi: string;
+  events: number;
+  crossings: number;
+  minSog: number;
+  maxSog: number;
+  maxSeverity: number;
+  latSum: number;
+  lonSum: number;
+  n: number;
+  assetCrossings: Partial<Record<PipelineAssetId, number>>;
+};
+
+function finalizePipelineVessel(base: PipelineShipAcc): PipelineVessel {
   const lat = base.n > 0 ? base.latSum / base.n : 55;
   const lon = base.n > 0 ? base.lonSum / base.n : 16;
   const { x: schematicX, y: schematicY } = pipelineSchematicPoint(lat, lon);
+  const primaryAsset =
+    (Object.entries(base.assetCrossings) as [PipelineAssetId, number][])
+      .sort((a, b) => b[1] - a[1])[0]?.[0] ?? "other";
   return {
     shipName: base.shipName,
     mmsi: base.mmsi,
     events: base.events,
     crossings: base.crossings,
     minSog: base.minSog,
+    maxSog: base.maxSog,
     maxSeverity: base.maxSeverity,
     lat,
     lon,
+    primaryAsset,
+    assetCrossings: base.assetCrossings,
     schematicX,
     schematicY,
   };
 }
 
-function buildPipeline(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined) {
-  const pipe = events.filter((e) => e.category === "pipeline");
-  const byShip = new Map<
-    string,
-    {
-      shipName: string;
-      mmsi: string;
-      events: number;
-      crossings: number;
-      minSog: number;
-      maxSeverity: number;
-      latSum: number;
-      lonSum: number;
-      n: number;
-    }
-  >();
+function buildPipelineTracks(pipe: AisOutlierEvent[], focusMmsi: ReadonlySet<string>): PipelineVesselTrack[] {
+  const byMmsi = new Map<string, AisOutlierEvent[]>();
   for (const e of pipe) {
+    if (!focusMmsi.has(e.mmsi)) continue;
+    const list = byMmsi.get(e.mmsi) ?? [];
+    list.push(e);
+    byMmsi.set(e.mmsi, list);
+  }
+  const tracks: PipelineVesselTrack[] = [];
+  for (const [mmsi, list] of byMmsi) {
+    const sorted = list
+      .slice()
+      .sort((a, b) => (a.ts?.getTime() ?? 0) - (b.ts?.getTime() ?? 0))
+      .slice(-12);
+    const points = sorted.map((e) => ({
+      ...pipelineMapPoint(e.lat, e.lon),
+      sog: e.speed,
+    }));
+    if (points.length < 2) {
+      if (points.length === 1) {
+        const p0 = points[0]!;
+        points.push({ x: p0.x + 14, y: p0.y - 8, sog: p0.sog });
+      } else continue;
+    }
+    tracks.push({
+      mmsi,
+      shipName: sorted[0]!.shipName,
+      points,
+      crossings: sorted.filter((e) => e.type.toLowerCase().includes("crossing")).length,
+      maxSeverity: Math.max(...sorted.map((e) => e.severity)),
+    });
+  }
+  return tracks.sort((a, b) => b.crossings - a.crossings || b.maxSeverity - a.maxSeverity);
+}
+
+function buildPipeline(
+  events: AisOutlierEvent[],
+  topMmsi: AnalyticsRow[] | undefined,
+  allEventCount: number
+) {
+  const pipe = events.filter((e) => e.category === "pipeline");
+  const assetTotals = new Map<PipelineAssetId, number>();
+  for (const e of pipe) {
+    const asset = parsePipelineAsset(e.reason, e.type);
+    assetTotals.set(asset, (assetTotals.get(asset) ?? 0) + 1);
+  }
+  const byAsset = (["ns2", "power", "ns1", "other"] as PipelineAssetId[])
+    .map((id) => ({
+      id,
+      label: PIPELINE_ASSET_LABELS[id],
+      events: assetTotals.get(id) ?? 0,
+    }))
+    .filter((a) => a.events > 0)
+    .sort((a, b) => b.events - a.events);
+  const topAsset = byAsset[0] ?? { id: "ns2" as PipelineAssetId, label: PIPELINE_ASSET_LABELS.ns2, events: 0 };
+
+  const byShip = new Map<string, PipelineShipAcc>();
+  for (const e of pipe) {
+    const asset = parsePipelineAsset(e.reason, e.type);
     const key = e.mmsi;
-    const cur = byShip.get(key) ?? {
-      shipName: e.shipName,
-      mmsi: e.mmsi,
-      events: 0,
-      crossings: 0,
-      minSog: e.speed,
-      maxSeverity: 0,
-      latSum: 0,
-      lonSum: 0,
-      n: 0,
-    };
+    const cur: PipelineShipAcc =
+      byShip.get(key) ??
+      ({
+        shipName: e.shipName,
+        mmsi: e.mmsi,
+        events: 0,
+        crossings: 0,
+        minSog: e.speed,
+        maxSog: e.speed,
+        maxSeverity: 0,
+        latSum: 0,
+        lonSum: 0,
+        n: 0,
+        assetCrossings: {},
+      } satisfies PipelineShipAcc);
     cur.events += 1;
     if (e.type.toLowerCase().includes("crossing")) cur.crossings += 1;
     cur.minSog = Math.min(cur.minSog, e.speed);
+    cur.maxSog = Math.max(cur.maxSog, e.speed);
     cur.maxSeverity = Math.max(cur.maxSeverity, e.severity);
     cur.latSum += e.lat;
     cur.lonSum += e.lon;
     cur.n += 1;
+    cur.assetCrossings[asset] = (cur.assetCrossings[asset] ?? 0) + 1;
     byShip.set(key, cur);
   }
   let vessels = [...byShip.values()]
     .map(finalizePipelineVessel)
     .sort((a, b) => b.crossings - a.crossings || b.events - a.events)
-    .slice(0, 5);
+    .slice(0, 6);
   if (!vessels.length && topMmsi?.length) {
     vessels = topMmsi.slice(0, 4).map((r) => {
       const lat = 55;
@@ -742,18 +920,29 @@ function buildPipeline(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | unde
         events: num(r.event_count),
         crossings: Math.min(6, Math.ceil(num(r.event_count) / 2)),
         minSog: 8,
+        maxSog: 14,
         maxSeverity: num(r.max_severity),
         lat,
         lon,
+        primaryAsset: "ns2" as PipelineAssetId,
+        assetCrossings: { ns2: num(r.event_count) },
         schematicX,
         schematicY,
       };
     });
   }
+  const focusMmsi = new Set(vessels.map((v) => v.mmsi));
+  const tracks = buildPipelineTracks(pipe, focusMmsi);
+
   return {
     totalEvents: pipe.length,
     highSeverity: pipe.filter((e) => e.severity >= 70).length,
+    sharePct: allEventCount > 0 ? Math.round((pipe.length / allEventCount) * 1000) / 10 : 0,
+    mostCrossedAsset: { id: topAsset.id, label: topAsset.label, events: topAsset.events },
+    byAsset,
     vessels,
+    tracks,
+    corridors: PIPELINE_CORRIDOR_ROUTES,
   };
 }
 
@@ -945,7 +1134,7 @@ export function buildAisOutlierShowcase(input: AisOutlierShowcaseInput): AisOutl
     peakHour,
     loitering: buildLoitering(events),
     velocity: buildVelocity(velocitySource),
-    pipeline: buildPipeline(events, input.topMmsi),
+    pipeline: buildPipeline(events, input.topMmsi, totalEvents),
     sts: buildSts(stsSource, input.topMmsi, totalEvents),
   };
 }
