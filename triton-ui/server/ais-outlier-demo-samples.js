@@ -142,7 +142,12 @@ export function demoVesselOutlierRows() {
         longitude: 14.5 + c * 0.35,
         speed: v.sog,
         outlier_type: c % 2 ? "Pipeline Korridor Crossing" : "Pipeline Korridor Loitering",
-        reason: `Pipeline corridor crossing #${c + 1} — Nord Stream / power cable segment`,
+        reason:
+          c % 3 === 0
+            ? `Nord Stream 1 corridor crossing #${c + 1}`
+            : c % 3 === 1
+              ? `Nord Stream 2 corridor — crossing #${c + 1}`
+              : `Offshore power cable (BSH/CONTIS) segment — crossing #${c + 1}`,
         severity_level: c >= 3 ? 72 : 58,
         event_timestamp: isoHoursAgo(3, c * 8),
       });

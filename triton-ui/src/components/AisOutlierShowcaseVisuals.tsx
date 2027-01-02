@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState, type MouseEvent } from "react";
+import { type ReactNode, useMemo } from "react";
 import {
   OUTLIER_CATEGORY_META,
   type AisOutlierShowcaseView,
@@ -8,10 +8,8 @@ import {
   LOITER_MAP_SVG,
   loiterMapSvgFromLatLon,
   loiterMapSvgPoint,
-  PIPELINE_CORRIDOR_AGENDA,
-  pipelineVesselTooltipLines,
-  type PipelineVessel,
 } from "../lib/ais-outlier-showcase";
+import { AisOutlierPipelineShowcase } from "./AisOutlierPipelineShowcase";
 import { BalticBasinMapLayer } from "./BalticBasinMapLayer";
 
 type Props = AisOutlierShowcaseInput & {
@@ -157,21 +155,18 @@ export function AisOutlierShowcaseVisuals({
         <VelocityPanel view={view} />
       </section>
 
-      <div className="ais-outlier-duo">
-        <section className="panel ais-outlier-panel">
-          <h3 className="ais-outlier-panel-title">Pipeline &amp; cable corridor crossings</h3>
-          <p className="ais-outlier-panel-sub mono">n={view.pipeline.totalEvents} · critical ≥70: {view.pipeline.highSeverity}</p>
-          <p className="ais-outlier-pipe-agenda">{PIPELINE_CORRIDOR_AGENDA}</p>
-          <PipelineSchematic view={view} />
-        </section>
-        <section className="panel ais-outlier-panel">
-          <h3 className="ais-outlier-panel-title">Ship-to-ship rendezvous clusters</h3>
-          <p className="ais-outlier-panel-sub mono">
-            Closest encounter {view.sts.closestM} m · n={view.sts.totalEvents}
-          </p>
-          <StsClusters view={view} />
-        </section>
-      </div>
+      <section className="panel ais-outlier-panel ais-outlier-wide ais-outlier-pipe-panel">
+        <h3 className="ais-outlier-panel-title">Pipeline &amp; power cable corridor crossing anomalies</h3>
+        <AisOutlierPipelineShowcase view={view} />
+      </section>
+
+      <section className="panel ais-outlier-panel ais-outlier-wide">
+        <h3 className="ais-outlier-panel-title">Ship-to-ship rendezvous clusters</h3>
+        <p className="ais-outlier-panel-sub mono">
+          Closest encounter {view.sts.closestM} m · n={view.sts.totalEvents}
+        </p>
+        <StsClusters view={view} />
+      </section>
     </div>
   );
 }
@@ -328,109 +323,6 @@ function VelocityPanel({ view }: { view: AisOutlierShowcaseView }) {
           <p className="ais-outlier-note">Physical feasibility: flag spoofing / transponder faults when SOG exceeds class envelope.</p>
         </AsideBlock>
       </aside>
-    </div>
-  );
-}
-
-function PipelineSchematic({ view }: { view: AisOutlierShowcaseView }) {
-  const vessels = view.pipeline.vessels;
-  const [tip, setTip] = useState<{ x: number; y: number; vessel: PipelineVessel } | null>(null);
-
-  const showTip = (vessel: PipelineVessel, e: React.MouseEvent) => {
-    const root = (e.currentTarget as SVGGraphicsElement).closest(".ais-outlier-pipe-layout");
-    const box = root?.getBoundingClientRect();
-    if (!box) return;
-    setTip({
-      x: e.clientX - box.left + 12,
-      y: e.clientY - box.top + 12,
-      vessel,
-    });
-  };
-
-  return (
-    <div className="ais-outlier-pipe-layout" onMouseLeave={() => setTip(null)}>
-      <svg
-        viewBox="0 0 400 220"
-        className="ais-outlier-svg"
-        role="img"
-        aria-label="Pipeline and cable corridor crossing density by vessel hotspot"
-      >
-        <path
-          d="M 20 120 Q 120 40 200 100 T 380 80"
-          className="ais-outlier-pipe-line"
-          aria-hidden
-        />
-        <path
-          d="M 20 150 Q 140 130 220 140 T 380 160"
-          className="ais-outlier-pipe-line ais-outlier-pipe-line--power"
-          aria-hidden
-        />
-        <text x={200} y={24} textAnchor="middle" className="ais-outlier-map-title">
-          Corridor crossing density
-        </text>
-        <text x={52} y={200} className="ais-outlier-pipe-legend">
-          Gas corridor
-        </text>
-        <text x={52} y={212} className="ais-outlier-pipe-legend ais-outlier-pipe-legend--power">
-          Power cable
-        </text>
-        {vessels.length === 0 ? (
-          <text x={200} y={115} textAnchor="middle" className="ais-outlier-tick">
-            No pipeline crossings in 24h window
-          </text>
-        ) : (
-          vessels.map((v) => {
-            const title = pipelineVesselTooltipLines(v).join(" · ");
-            return (
-              <g
-                key={v.mmsi}
-                transform={`translate(${v.schematicX - 18}, ${v.schematicY - 11})`}
-                className="ais-outlier-crossing-hit"
-                tabIndex={0}
-                role="button"
-                aria-label={title}
-                onMouseEnter={(e) => showTip(v, e)}
-                onMouseMove={(e) => showTip(v, e)}
-                onFocus={(e) => showTip(v, e as unknown as MouseEvent)}
-                onBlur={() => setTip(null)}
-              >
-                <title>{title}</title>
-                <rect width={36} height={22} rx={3} className="ais-outlier-crossing-badge" />
-                <text x={18} y={15} textAnchor="middle" className="ais-outlier-tick">
-                  ×{Math.max(1, v.crossings)}
-                </text>
-              </g>
-            );
-          })
-        )}
-      </svg>
-      {tip ? (
-        <div
-          className="ais-outlier-pipe-tooltip"
-          style={{ left: tip.x, top: tip.y }}
-          role="tooltip"
-        >
-          <p className="ais-outlier-pipe-tooltip-vessel">{tip.vessel.shipName}</p>
-          <ul className="ais-outlier-pipe-tooltip-lines mono">
-            {pipelineVesselTooltipLines(tip.vessel).slice(1).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      <ul className="ais-outlier-rank">
-        {vessels.map((v) => {
-          const title = pipelineVesselTooltipLines(v).join(" · ");
-          return (
-            <li key={v.mmsi} title={title}>
-              <strong>{v.shipName}</strong>
-              <span className="mono">
-                {v.events} ev · {v.crossings} crossings · min {v.minSog.toFixed(1)} kn
-              </span>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }
