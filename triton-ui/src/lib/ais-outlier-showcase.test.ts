@@ -6,6 +6,7 @@ import {
   balticPlot,
   loiterMapSvgFromLatLon,
   loiterMapSvgPoint,
+  loiteringEventsToMapOutliers,
   parseOutlierEvents,
   pipelineVesselTooltipLines,
   VELOCITY_EXTREME_SOG_KN,
@@ -143,6 +144,27 @@ describe("ais-outlier-showcase", () => {
     const fromPlot = loiterMapSvgPoint(p.plotX, p.plotY);
     expect(svg.x).toBeCloseTo(fromPlot.x, 5);
     expect(svg.y).toBeCloseTo(fromPlot.y, 5);
+  });
+
+  it("maps loitering events for Lagebild TacticalMap outliers", () => {
+    const events = parseOutlierEvents([
+      {
+        mmsi: "211000001",
+        ship_name: "Drifter One",
+        latitude: 54.48,
+        longitude: 12.1,
+        speed: 1.2,
+        status: "Underway",
+        outlier_type: "Loitering",
+        reason: "Dwell 180 min in quadkey",
+        severity_level: 62,
+        event_timestamp: new Date().toISOString(),
+      },
+    ]);
+    const rows = loiteringEventsToMapOutliers(events);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.latitude).toBeCloseTo(54.48);
+    expect(rows[0]!.reason).toMatch(/180/);
   });
 
   it("fills timeline from warehouse hourly, not truncated recent", () => {
