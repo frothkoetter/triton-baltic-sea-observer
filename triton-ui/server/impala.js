@@ -614,7 +614,7 @@ function sampleVesselOutlierAnalytics() {
           })),
       },
       hourly: {
-        columns: ["hour_bucket", "event_count"],
+        columns: ["hour_bucket", "outlier_type", "event_count", "high_severity"],
         rows: (() => {
           const buckets = new Map();
           for (const r of rows) {
@@ -623,11 +623,23 @@ function sampleVesselOutlierAnalytics() {
             const h = new Date(t);
             h.setUTCMinutes(0, 0, 0);
             const key = h.toISOString();
-            buckets.set(key, (buckets.get(key) ?? 0) + 1);
+            const type = String(r.outlier_type ?? "Unknown");
+            const bucketKey = `${key}\0${type}`;
+            const cur = buckets.get(bucketKey) ?? {
+              hour_bucket: key,
+              outlier_type: type,
+              event_count: 0,
+              high_severity: 0,
+            };
+            cur.event_count += 1;
+            if (Number(r.severity_level ?? 0) >= 70) cur.high_severity += 1;
+            buckets.set(bucketKey, cur);
           }
-          return [...buckets.entries()]
-            .sort((a, b) => a[0].localeCompare(b[0]))
-            .map(([hour_bucket, event_count]) => ({ hour_bucket, event_count }));
+          return [...buckets.values()].sort(
+            (a, b) =>
+              String(a.hour_bucket).localeCompare(String(b.hour_bucket)) ||
+              String(a.outlier_type).localeCompare(String(b.outlier_type))
+          );
         })(),
       },
     },

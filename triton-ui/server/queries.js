@@ -1341,15 +1341,17 @@ export const PREDEFINED = {
   vesselOutlierAnalyticsHourly: `
     SELECT
       date_trunc('hour', ${tsParse("event_timestamp")}) AS hour_bucket,
-      COUNT(*) AS event_count
+      outlier_type,
+      COUNT(*) AS event_count,
+      SUM(CASE WHEN severity_level >= 70 THEN 1 ELSE 0 END) AS high_severity
     FROM defense.vessel_outliers
     WHERE mmsi > 0
       AND latitude BETWEEN 53.0 AND 60.5
       AND longitude BETWEEN 10.0 AND 21.0
       AND ${tsParse("event_timestamp")} >= current_timestamp - interval '24' hour
-    GROUP BY 1
-    ORDER BY 1
-    LIMIT 48
+    GROUP BY 1, 2
+    ORDER BY 1, 2
+    LIMIT 500
   `,
   alertsKpi: `
     SELECT COUNT(*) AS cnt
