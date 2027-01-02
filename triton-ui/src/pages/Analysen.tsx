@@ -144,6 +144,7 @@ type VesselOutlierAnalyticsPayload = {
     recent?: AnalyticsPanel;
     hourly?: AnalyticsPanel;
     velocity?: AnalyticsPanel;
+    sts?: AnalyticsPanel;
   };
 };
 
@@ -541,6 +542,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
       recent: op?.recent?.rows,
       hourly: op?.hourly?.rows,
       velocity: op?.velocity?.rows,
+      sts: op?.sts?.rows,
     }),
     [
       outlierKpi,
@@ -549,6 +551,7 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
       op?.recent?.rows,
       op?.hourly?.rows,
       op?.velocity?.rows,
+      op?.sts?.rows,
     ]
   );
   const ap = aisAnalytics?.panels;

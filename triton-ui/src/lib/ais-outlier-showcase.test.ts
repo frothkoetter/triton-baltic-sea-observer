@@ -6,9 +6,11 @@ import {
   balticPlot,
   loiterMapSvgFromLatLon,
   loiterMapSvgPoint,
+  loiteringEventsToMapOutliers,
   parseOutlierEvents,
   parsePipelineAsset,
   pipelineVesselTooltipLines,
+  parseStsDistanceM,
   VELOCITY_EXTREME_SOG_KN,
 } from "./ais-outlier-showcase";
 
@@ -182,6 +184,27 @@ describe("ais-outlier-showcase", () => {
     expect(svg.y).toBeCloseTo(fromPlot.y, 5);
   });
 
+  it("maps loitering events for Lagebild TacticalMap outliers", () => {
+    const events = parseOutlierEvents([
+      {
+        mmsi: "211000001",
+        ship_name: "Drifter One",
+        latitude: 54.48,
+        longitude: 12.1,
+        speed: 1.2,
+        status: "Underway",
+        outlier_type: "Loitering",
+        reason: "Dwell 180 min in quadkey",
+        severity_level: 62,
+        event_timestamp: new Date().toISOString(),
+      },
+    ]);
+    const rows = loiteringEventsToMapOutliers(events);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.latitude).toBeCloseTo(54.48);
+    expect(rows[0]!.reason).toMatch(/180/);
+  });
+
   it("fills timeline from warehouse hourly, not truncated recent", () => {
     const anchor = new Date();
     anchor.setUTCMinutes(0, 0, 0);
@@ -256,5 +279,72 @@ describe("ais-outlier-showcase", () => {
       ],
     });
     expect(view?.events[0]?.shipName).toBe("Case Test");
+  });
+
+  it("ignores zero STS distances and builds named clusters from sts panel", () => {
+    expect(parseStsDistanceM("0 m from partner MMSI")).toBeNull();
+    expect(parseStsDistanceM("STS candidate: 80 m from partner MMSI")).toBe(80);
+    const ts = "2026-01-02T14:20:00.000Z";
+    const sts = [
+      {
+        mmsi: "111",
+        ship_name: "Voyages Glory",
+        latitude: 54.52,
+        longitude: 13.66,
+        speed: 3.1,
+        status: "Underway",
+        outlier_type: "Rendezvous",
+        reason: "STS candidate: 80 m from partner MMSI, SOG < 4 kn (Arkona / Sassnitz)",
+        severity_level: 78,
+        event_timestamp: ts,
+      },
+      {
+        mmsi: "222",
+        ship_name: "FV Arkonasee",
+        latitude: 54.51,
+        longitude: 13.67,
+        speed: 2.2,
+        status: "Underway",
+        outlier_type: "Rendezvous",
+        reason: "STS candidate: 115 m from partner MMSI, SOG < 4 kn (Arkona / Sassnitz)",
+        severity_level: 55,
+        event_timestamp: ts,
+      },
+      {
+        mmsi: "111",
+        ship_name: "Voyages Glory",
+        latitude: 54.52,
+        longitude: 18.54,
+        speed: 0,
+        status: "Moored",
+        outlier_type: "Rendezvous",
+        reason: "STS candidate: 0 m from partner MMSI, SOG < 4 kn (Gulf of Gdansk)",
+        severity_level: 50,
+        event_timestamp: ts,
+      },
+      {
+        mmsi: "333",
+        ship_name: "Scandi Hauler 0123",
+        latitude: 54.52,
+        longitude: 18.54,
+        speed: 0,
+        status: "Moored",
+        outlier_type: "Rendezvous",
+        reason: "STS candidate: 155 m from partner MMSI, SOG < 4 kn (Gulf of Gdansk)",
+        severity_level: 70,
+        event_timestamp: ts,
+      },
+    ];
+    const view = buildAisOutlierShowcase({
+      recent: sts.slice(0, 1),
+      sts,
+      kpi: { total_events: 284 },
+    });
+    expect(view!.sts.totalEvents).toBe(4);
+    expect(view!.sts.closestM).toBe(80);
+    expect(view!.sts.clusters.length).toBe(2);
+    expect(view!.sts.clusters[0]!.title).toMatch(/Arkona \/ Sassnitz/);
+    expect(view!.sts.clusters[0]!.nodes.some((n) => n.isHub && n.mmsi === "111")).toBe(true);
+    expect(view!.sts.clusters[0]!.nodes.find((n) => n.mmsi === "222")?.distanceToHubM).toBe(115);
   });
 });

@@ -1344,6 +1344,29 @@ export const PREDEFINED = {
     ORDER BY v.speed DESC, ${tsParse("v.event_timestamp")} DESC
     LIMIT 400
   `,
+  vesselOutlierAnalyticsSts: `
+    SELECT
+      v.mmsi,
+      COALESCE(s.ship_name, CAST(v.mmsi AS varchar)) AS ship_name,
+      v.event_timestamp,
+      v.latitude,
+      v.longitude,
+      v.speed,
+      v.course,
+      v.status,
+      v.outlier_type,
+      v.reason,
+      v.severity_level
+    FROM defense.vessel_outliers v
+    LEFT JOIN defense.ships s ON v.mmsi = s.mmsi
+    WHERE v.mmsi > 0
+      AND v.latitude BETWEEN 53.0 AND 60.5
+      AND v.longitude BETWEEN 10.0 AND 21.0
+      AND ${tsParse("v.event_timestamp")} >= current_timestamp - interval '24' hour
+      AND LOWER(v.outlier_type) LIKE '%rendezvous%'
+    ORDER BY ${tsParse("v.event_timestamp")} DESC
+    LIMIT 600
+  `,
   vesselOutlierAnalyticsRecent: `
     SELECT
       v.mmsi,
