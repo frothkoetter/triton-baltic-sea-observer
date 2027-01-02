@@ -1,21 +1,37 @@
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState, type MouseEvent } from "react";
 import {
   OUTLIER_CATEGORY_META,
   type AisOutlierShowcaseView,
   type OutlierCategory,
   buildAisOutlierShowcase,
   type AisOutlierShowcaseInput,
+  LOITER_MAP_SVG,
+  loiterMapSvgFromLatLon,
+  loiterMapSvgPoint,
+  PIPELINE_CORRIDOR_AGENDA,
+  pipelineVesselTooltipLines,
+  type PipelineVessel,
 } from "../lib/ais-outlier-showcase";
+import { BalticBasinMapLayer } from "./BalticBasinMapLayer";
 
 type Props = AisOutlierShowcaseInput & {
   source?: string;
   fallbackReason?: string;
 };
 
-export function AisOutlierShowcaseVisuals({ kpi, byType, topMmsi, recent, hourly, source, fallbackReason }: Props) {
+export function AisOutlierShowcaseVisuals({
+  kpi,
+  byType,
+  topMmsi,
+  recent,
+  hourly,
+  velocity,
+  source,
+  fallbackReason,
+}: Props) {
   const view = useMemo(
-    () => buildAisOutlierShowcase({ kpi, byType, topMmsi, recent, hourly }),
-    [kpi, byType, topMmsi, recent, hourly]
+    () => buildAisOutlierShowcase({ kpi, byType, topMmsi, recent, hourly, velocity }),
+    [kpi, byType, topMmsi, recent, hourly, velocity]
   );
   if (!view) {
     const total = kpi?.total_events != null ? String(kpi.total_events) : "0";
@@ -135,7 +151,8 @@ export function AisOutlierShowcaseVisuals({ kpi, byType, topMmsi, recent, hourly
       <section className="panel ais-outlier-panel ais-outlier-wide">
         <h3 className="ais-outlier-panel-title">Extreme velocity &amp; misreported status outliers</h3>
         <p className="ais-outlier-panel-sub mono">
-          {view.velocity.focusName} (MMSI {view.velocity.focusMmsi}) · extreme &gt;40 kn: {view.velocity.extremeOver40}
+          {view.velocity.focusName} (MMSI {view.velocity.focusMmsi}) · {view.velocity.compare.length} vessels · extreme ≥
+          {view.velocity.extremeThresholdKn} kn: {view.velocity.extremeOverThreshold}
         </p>
         <VelocityPanel view={view} />
       </section>
@@ -144,6 +161,7 @@ export function AisOutlierShowcaseVisuals({ kpi, byType, topMmsi, recent, hourly
         <section className="panel ais-outlier-panel">
           <h3 className="ais-outlier-panel-title">Pipeline &amp; cable corridor crossings</h3>
           <p className="ais-outlier-panel-sub mono">n={view.pipeline.totalEvents} · critical ≥70: {view.pipeline.highSeverity}</p>
+          <p className="ais-outlier-pipe-agenda">{PIPELINE_CORRIDOR_AGENDA}</p>
           <PipelineSchematic view={view} />
         </section>
         <section className="panel ais-outlier-panel">
@@ -186,22 +204,39 @@ function AsideRow({ label, value, highlight, alert }: { label: string; value: st
 }
 
 function LoiteringMap({ view }: { view: AisOutlierShowcaseView }) {
+  const { w, h, pad } = LOITER_MAP_SVG;
   return (
     <div className="ais-outlier-loiter-layout">
-      <svg viewBox="0 0 520 280" className="ais-outlier-svg ais-outlier-map" role="img">
-        <rect width="520" height="280" className="ais-outlier-map-bg" />
-        <text x="260" y="20" textAnchor="middle" className="ais-outlier-map-title">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="ais-outlier-svg ais-outlier-map"
+        role="img"
+        aria-label="Baltic loitering dwell hotspots map"
+      >
+        <rect width={w} height={h} className="sanctions-map-bg" />
+        <BalticBasinMapLayer
+          width={w}
+          height={h}
+          pad={pad}
+          idPrefix="ais-loiter"
+          project={loiterMapSvgFromLatLon}
+          lonLines={[12, 16, 20]}
+        />
+        <text x={w / 2} y={22} textAnchor="middle" className="ais-outlier-map-title">
           Baltic dwell hotspots
         </text>
-        {view.loitering.pins.map((p) => (
-          <g key={`${p.mmsi}-${p.plotX}`} transform={`translate(${20 + p.plotX * 4.8}, ${40 + p.plotY * 2})`}>
-            <rect x={-14} y={-14} width={28} height={28} className="ais-outlier-tile" />
-            <circle r={5} fill="#ff9800" fillOpacity={0.9} />
-            <title>
-              {p.shipName}: {p.dwellMin} min, {p.speed.toFixed(1)} kn
-            </title>
-          </g>
-        ))}
+        {view.loitering.pins.map((p) => {
+          const { x, y } = loiterMapSvgPoint(p.plotX, p.plotY);
+          return (
+            <g key={`${p.mmsi}-${p.plotX}-${p.plotY}`} transform={`translate(${x}, ${y})`}>
+              <rect x={-14} y={-14} width={28} height={28} className="ais-outlier-tile" />
+              <circle r={5} fill="#ff9800" fillOpacity={0.9} />
+              <title>
+                {p.shipName}: {p.dwellMin} min, {p.speed.toFixed(1)} kn
+              </title>
+            </g>
+          );
+        })}
       </svg>
       <aside className="ais-outlier-aside">
         <AsideBlock title="Loitering metrics">
@@ -226,11 +261,13 @@ function LoiteringMap({ view }: { view: AisOutlierShowcaseView }) {
 
 function VelocityPanel({ view }: { view: AisOutlierShowcaseView }) {
   const pts = view.velocity.points;
+  const compareN = view.velocity.compare.length;
+  const compareExtra = Math.max(0, compareN) * 22;
   const w = 520;
   const h = 160;
   return (
     <div className="ais-outlier-velocity-layout">
-      <svg viewBox={`0 0 ${w} ${h + 120}`} className="ais-outlier-svg">
+      <svg viewBox={`0 0 ${w} ${h + 80 + compareExtra}`} className="ais-outlier-svg">
         <text x={16} y={16} className="ais-outlier-map-title">
           High-speed transit corridor
         </text>
@@ -282,7 +319,11 @@ function VelocityPanel({ view }: { view: AisOutlierShowcaseView }) {
       </svg>
       <aside className="ais-outlier-aside">
         <AsideBlock title="Velocity outlier analytics">
-          <AsideRow label="Extreme SOG (&gt;40 kn)" value={String(view.velocity.extremeOver40)} alert />
+          <AsideRow
+            label={`Extreme SOG (≥${view.velocity.extremeThresholdKn} kn)`}
+            value={String(view.velocity.extremeOverThreshold)}
+            alert
+          />
           <AsideRow label="P99 exceedances" value={String(view.velocity.baselineExceedances)} />
           <p className="ais-outlier-note">Physical feasibility: flag spoofing / transponder faults when SOG exceeds class envelope.</p>
         </AsideBlock>
@@ -292,32 +333,103 @@ function VelocityPanel({ view }: { view: AisOutlierShowcaseView }) {
 }
 
 function PipelineSchematic({ view }: { view: AisOutlierShowcaseView }) {
+  const vessels = view.pipeline.vessels;
+  const [tip, setTip] = useState<{ x: number; y: number; vessel: PipelineVessel } | null>(null);
+
+  const showTip = (vessel: PipelineVessel, e: React.MouseEvent) => {
+    const root = (e.currentTarget as SVGGraphicsElement).closest(".ais-outlier-pipe-layout");
+    const box = root?.getBoundingClientRect();
+    if (!box) return;
+    setTip({
+      x: e.clientX - box.left + 12,
+      y: e.clientY - box.top + 12,
+      vessel,
+    });
+  };
+
   return (
-    <div className="ais-outlier-pipe-layout">
-      <svg viewBox="0 0 400 220" className="ais-outlier-svg">
-        <path d="M 20 120 Q 120 40 200 100 T 380 80" className="ais-outlier-pipe-line" />
-        <path d="M 20 150 Q 140 130 220 140 T 380 160" className="ais-outlier-pipe-line ais-outlier-pipe-line--power" />
+    <div className="ais-outlier-pipe-layout" onMouseLeave={() => setTip(null)}>
+      <svg
+        viewBox="0 0 400 220"
+        className="ais-outlier-svg"
+        role="img"
+        aria-label="Pipeline and cable corridor crossing density by vessel hotspot"
+      >
+        <path
+          d="M 20 120 Q 120 40 200 100 T 380 80"
+          className="ais-outlier-pipe-line"
+          aria-hidden
+        />
+        <path
+          d="M 20 150 Q 140 130 220 140 T 380 160"
+          className="ais-outlier-pipe-line ais-outlier-pipe-line--power"
+          aria-hidden
+        />
         <text x={200} y={24} textAnchor="middle" className="ais-outlier-map-title">
           Corridor crossing density
         </text>
-        {[0.25, 0.5, 0.72].map((t, i) => (
-          <g key={i} transform={`translate(${40 + t * 300}, ${90 + i * 18})`}>
-            <rect width={36} height={22} className="ais-outlier-crossing-badge" />
-            <text x={18} y={15} textAnchor="middle" className="ais-outlier-tick">
-              ×{(view.pipeline.vessels[i]?.crossings ?? i + 2)}
-            </text>
-          </g>
-        ))}
+        <text x={52} y={200} className="ais-outlier-pipe-legend">
+          Gas corridor
+        </text>
+        <text x={52} y={212} className="ais-outlier-pipe-legend ais-outlier-pipe-legend--power">
+          Power cable
+        </text>
+        {vessels.length === 0 ? (
+          <text x={200} y={115} textAnchor="middle" className="ais-outlier-tick">
+            No pipeline crossings in 24h window
+          </text>
+        ) : (
+          vessels.map((v) => {
+            const title = pipelineVesselTooltipLines(v).join(" · ");
+            return (
+              <g
+                key={v.mmsi}
+                transform={`translate(${v.schematicX - 18}, ${v.schematicY - 11})`}
+                className="ais-outlier-crossing-hit"
+                tabIndex={0}
+                role="button"
+                aria-label={title}
+                onMouseEnter={(e) => showTip(v, e)}
+                onMouseMove={(e) => showTip(v, e)}
+                onFocus={(e) => showTip(v, e as unknown as MouseEvent)}
+                onBlur={() => setTip(null)}
+              >
+                <title>{title}</title>
+                <rect width={36} height={22} rx={3} className="ais-outlier-crossing-badge" />
+                <text x={18} y={15} textAnchor="middle" className="ais-outlier-tick">
+                  ×{Math.max(1, v.crossings)}
+                </text>
+              </g>
+            );
+          })
+        )}
       </svg>
+      {tip ? (
+        <div
+          className="ais-outlier-pipe-tooltip"
+          style={{ left: tip.x, top: tip.y }}
+          role="tooltip"
+        >
+          <p className="ais-outlier-pipe-tooltip-vessel">{tip.vessel.shipName}</p>
+          <ul className="ais-outlier-pipe-tooltip-lines mono">
+            {pipelineVesselTooltipLines(tip.vessel).slice(1).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <ul className="ais-outlier-rank">
-        {view.pipeline.vessels.map((v) => (
-          <li key={v.mmsi}>
-            <strong>{v.shipName}</strong>
-            <span className="mono">
-              {v.events} ev · {v.crossings} crossings · min {v.minSog.toFixed(1)} kn
-            </span>
-          </li>
-        ))}
+        {vessels.map((v) => {
+          const title = pipelineVesselTooltipLines(v).join(" · ");
+          return (
+            <li key={v.mmsi} title={title}>
+              <strong>{v.shipName}</strong>
+              <span className="mono">
+                {v.events} ev · {v.crossings} crossings · min {v.minSog.toFixed(1)} kn
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

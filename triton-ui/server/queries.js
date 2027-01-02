@@ -1316,6 +1316,34 @@ export const PREDEFINED = {
     ORDER BY event_count DESC, max_severity DESC
     LIMIT 30
   `,
+  vesselOutlierAnalyticsVelocity: `
+    SELECT
+      v.mmsi,
+      COALESCE(s.ship_name, CAST(v.mmsi AS varchar)) AS ship_name,
+      v.event_timestamp,
+      v.latitude,
+      v.longitude,
+      v.speed,
+      v.course,
+      v.status,
+      v.outlier_type,
+      v.reason,
+      v.severity_level
+    FROM defense.vessel_outliers v
+    LEFT JOIN defense.ships s ON v.mmsi = s.mmsi
+    WHERE v.mmsi > 0
+      AND v.latitude BETWEEN 53.0 AND 60.5
+      AND v.longitude BETWEEN 10.0 AND 21.0
+      AND ${tsParse("v.event_timestamp")} >= current_timestamp - interval '24' hour
+      AND (
+        LOWER(v.outlier_type) LIKE '%misreported%'
+        OR LOWER(v.outlier_type) LIKE '%maneuver%'
+        OR LOWER(v.outlier_type) LIKE '%teleport%'
+        OR v.speed >= 28
+      )
+    ORDER BY v.speed DESC, ${tsParse("v.event_timestamp")} DESC
+    LIMIT 400
+  `,
   vesselOutlierAnalyticsRecent: `
     SELECT
       v.mmsi,
@@ -1341,15 +1369,17 @@ export const PREDEFINED = {
   vesselOutlierAnalyticsHourly: `
     SELECT
       date_trunc('hour', ${tsParse("event_timestamp")}) AS hour_bucket,
-      COUNT(*) AS event_count
+      outlier_type,
+      COUNT(*) AS event_count,
+      SUM(CASE WHEN severity_level >= 70 THEN 1 ELSE 0 END) AS high_severity
     FROM defense.vessel_outliers
     WHERE mmsi > 0
       AND latitude BETWEEN 53.0 AND 60.5
       AND longitude BETWEEN 10.0 AND 21.0
       AND ${tsParse("event_timestamp")} >= current_timestamp - interval '24' hour
-    GROUP BY 1
-    ORDER BY 1
-    LIMIT 48
+    GROUP BY 1, 2
+    ORDER BY 1, 2
+    LIMIT 500
   `,
   alertsKpi: `
     SELECT COUNT(*) AS cnt

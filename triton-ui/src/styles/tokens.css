@@ -2226,9 +2226,73 @@ button.kpi.kpi--link:hover {
   stroke-dasharray: 6 4;
 }
 
+.ais-outlier-pipe-agenda {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.ais-outlier-pipe-layout {
+  position: relative;
+}
+
+.ais-outlier-pipe-legend {
+  fill: #ff9800;
+  font-size: 7px;
+}
+
+.ais-outlier-pipe-legend--power {
+  fill: #ffb74d;
+}
+
+.ais-outlier-crossing-hit {
+  cursor: help;
+  outline: none;
+}
+
+.ais-outlier-crossing-hit:focus-visible .ais-outlier-crossing-badge {
+  stroke: var(--link);
+  stroke-width: 2;
+}
+
 .ais-outlier-crossing-badge {
   fill: rgba(229, 57, 53, 0.25);
   stroke: #e53935;
+  transition: fill 0.12s ease, stroke 0.12s ease;
+}
+
+.ais-outlier-crossing-hit:hover .ais-outlier-crossing-badge,
+.ais-outlier-crossing-hit:focus-visible .ais-outlier-crossing-badge {
+  fill: rgba(229, 57, 53, 0.45);
+}
+
+.ais-outlier-pipe-tooltip {
+  position: absolute;
+  z-index: 4;
+  max-width: 280px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.ais-outlier-pipe-tooltip-vessel {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ais-outlier-pipe-tooltip-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--text-muted);
 }
 
 .ais-outlier-sts-layout {

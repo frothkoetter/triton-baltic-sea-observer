@@ -143,6 +143,7 @@ type VesselOutlierAnalyticsPayload = {
     topMmsi?: AnalyticsPanel;
     recent?: AnalyticsPanel;
     hourly?: AnalyticsPanel;
+    velocity?: AnalyticsPanel;
   };
 };
 
@@ -539,8 +540,16 @@ export function AnalysenPage({ filters }: AnalysenPageProps) {
       topMmsi: op?.topMmsi?.rows,
       recent: op?.recent?.rows,
       hourly: op?.hourly?.rows,
+      velocity: op?.velocity?.rows,
     }),
-    [outlierKpi, op?.byType?.rows, op?.topMmsi?.rows, op?.recent?.rows, op?.hourly?.rows]
+    [
+      outlierKpi,
+      op?.byType?.rows,
+      op?.topMmsi?.rows,
+      op?.recent?.rows,
+      op?.hourly?.rows,
+      op?.velocity?.rows,
+    ]
   );
   const ap = aisAnalytics?.panels;
   const aisShowcaseInput = useMemo(
