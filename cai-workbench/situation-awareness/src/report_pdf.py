@@ -6,7 +6,7 @@ import html
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from collections.abc import Callable
 from typing import Literal
@@ -72,6 +72,61 @@ def format_dtg(report_time: datetime) -> str:
     mon = MONTHS_ZULU[report_time.month - 1]
     yy = report_time.year % 100
     return f"{report_time.day:02d}{report_time.hour:02d}{report_time.minute:02d}Z {mon} {yy:02d}"
+
+
+def format_adatp_dtg_compact(report_time: datetime) -> str:
+    """Compact DTG for MSGID/ORDOC lines, e.g. ``011200ZDEC26`` (UTC)."""
+    if report_time.tzinfo is None:
+        report_time = report_time.replace(tzinfo=timezone.utc)
+    else:
+        report_time = report_time.astimezone(timezone.utc)
+    mon = MONTHS_ZULU[report_time.month - 1]
+    yy = report_time.year % 100
+    return f"{report_time.day:02d}{report_time.hour:02d}{report_time.minute:02d}Z{mon}{yy:02d}"
+
+
+def _next_sitrep_sequence(artifacts_dir: Path) -> int:
+    index_path = artifacts_dir / "index.json"
+    if index_path.is_file():
+        try:
+            records = json.loads(index_path.read_text(encoding="utf-8"))
+            return max(len(records) + 1, 1)
+        except (json.JSONDecodeError, OSError):
+            pass
+    return 1
+
+
+def build_adatp_message_lines(
+    report_time: datetime,
+    *,
+    classification: str,
+    oper: str,
+    msgid_unit: str,
+    ref: str,
+    sequence: int,
+    gentext_remarks: str | None = None,
+) -> list[str]:
+    """APP-11 style message prologue (plain text)."""
+    if report_time.tzinfo is None:
+        report_time = report_time.replace(tzinfo=timezone.utc)
+    else:
+        report_time = report_time.astimezone(timezone.utc)
+    period_start = report_time - timedelta(hours=1)
+    compact_start = format_adatp_dtg_compact(period_start)
+    compact_end = format_adatp_dtg_compact(report_time)
+    mon_abbr = MONTHS_ZULU[report_time.month - 1]
+    lines = [
+        classification,
+        "",
+        f"OPER/{oper}//",
+        f"MSGID/SITREP/{msgid_unit}/{sequence:03d}/{mon_abbr}//",
+        ref,
+        f"ORDOC/{compact_start}/{compact_end}//",
+        "",
+    ]
+    if gentext_remarks:
+        lines.extend(["", "//", f"GENTEXT/REMARKS/{gentext_remarks}//"])
+    return lines
 
 
 _UNICODE_TO_LATIN: dict[str, str] = {
@@ -258,7 +313,12 @@ def _strip_italic_wrappers(line: str) -> str:
 
 
 def _is_critical_section(title: str) -> bool:
-    return bool(_CRITICAL_SECTION_RE.search(title))
+    upper = title.upper()
+    if _CRITICAL_SECTION_RE.search(title):
+        return True
+    if "INTELLIGENCE" in upper and "ENEMY" in upper:
+        return True
+    return "HIGH-PRIORITY" in upper and "THREAT" in upper
 
 
 def _latin1_encodable(text: str) -> bool:
@@ -485,10 +545,10 @@ def _split_report_sections(report_text: str) -> list[tuple[str, str]]:
     """Map LLM output into labelled SITREP sections when numbered headings exist."""
     lines = report_text.strip().splitlines()
     if not lines:
-        return [("SECTION 1: SITUATION SUMMARY", "(No narrative generated.)")]
+        return [("SECTION 1: INTELLIGENCE / ENEMY SITUATION (J2)", "(No narrative generated.)")]
 
     sections: list[tuple[str, str]] = []
-    current_title = "SECTION 1: SITUATION SUMMARY"
+    current_title = "SECTION 1: INTELLIGENCE / ENEMY SITUATION (J2)"
     current_lines: list[str] = []
 
     for line in lines:
@@ -515,7 +575,7 @@ def _split_report_sections(report_text: str) -> list[tuple[str, str]]:
         sections.append((current_title, "\n".join(current_lines).strip()))
 
     if not sections:
-        return [("SECTION 1: SITUATION SUMMARY", report_text.strip())]
+        return [("SECTION 1: INTELLIGENCE / ENEMY SITUATION (J2)", report_text.strip())]
     return sections
 
 
@@ -564,7 +624,7 @@ class NatoSitrepPDF(FPDF):
         self.cell(
             content_w,
             8,
-            "MARITIME SITUATION REPORT (SITREP)",
+            "JOINT MARITIME SITREP (ADatP-03 / APP-11)",
             align="C",
             new_x="LMARGIN",
             new_y="NEXT",
@@ -599,6 +659,18 @@ class NatoSitrepPDF(FPDF):
         )
         self._header_block_bottom_y = self.get_y()
         self.ln(2)
+
+    def render_adatp_message_block(self, lines: list[str]) -> None:
+        """Monospace APP-11 prologue under the classification banner."""
+        content_w = self.w - self.l_margin - self.r_margin
+        self.set_font("Courier", "", 8)
+        self.set_text_color(30, 30, 30)
+        for line in lines:
+            safe = _sanitize_for_pdf(line)
+            self.multi_cell(content_w, 4.0, safe, new_x="LMARGIN", new_y="NEXT")
+        self.set_font("Helvetica", "", 10)
+        self.set_text_color(0, 0, 0)
+        self.ln(3)
 
     def footer(self) -> None:
         self.set_y(-18)
@@ -1033,6 +1105,94 @@ def load_prior_lagebild_snapshot(
     return None
 
 
+def _embed_lagebild_annex_graphics(
+    pdf: NatoSitrepPDF,
+    settings: Settings,
+    base: str,
+    *,
+    df_used: pd.DataFrame | None,
+    comparison_text: str | None,
+    dataset_summary: str,
+) -> tuple[Path | None, Path | None, Path | None, dict[str, int], dict[str, int]]:
+    """Render map/charts/zebra PNGs as graphic annexes (after J-structure narrative)."""
+    map_path: Path | None = None
+    charts_path: Path | None = None
+    zebra_path: Path | None = None
+    source_counts: dict[str, int] = {}
+    harbour_counts: dict[str, int] = {}
+    if df_used is None or df_used.empty:
+        return map_path, charts_path, zebra_path, source_counts, harbour_counts
+
+    from .lagebild_viz_prep import normalize_lagebild_frame
+
+    df_used = normalize_lagebild_frame(df_used)
+    content_w = pdf.w - pdf.l_margin - pdf.r_margin
+
+    charts_path = settings.artifacts_dir / f"{base}_charts.png"
+    try:
+        from .lagebild_charts import render_lagebild_charts
+
+        render_lagebild_charts(df_used, charts_path, comparison_text=comparison_text)
+        if charts_path.is_file() and charts_path.stat().st_size > 0:
+            pdf.section_heading("ANNEX C — GRAPHIC: DATA VISUALIZATION (J2/J3)")
+            pdf.image(str(charts_path), w=min(content_w, 180))
+            pdf.ln(4)
+        else:
+            charts_path = None
+    except Exception:
+        charts_path = None
+
+    map_path = settings.artifacts_dir / f"{base}_map.png"
+    try:
+        from .lagebild_map import render_lagebild_map
+
+        render_lagebild_map(
+            df_used,
+            map_path,
+            comparison_text=comparison_text,
+            dataset_summary=dataset_summary,
+        )
+        if map_path.is_file() and map_path.stat().st_size > 0:
+            pdf.section_heading("ANNEX D — GRAPHIC: BALTIC SITUATION MAP")
+            pdf.image(str(map_path), w=min(content_w, 180))
+            pdf.ln(4)
+        else:
+            map_path = None
+    except Exception:
+        map_path = None
+
+    prior = load_prior_lagebild_snapshot(settings.artifacts_dir, exclude_base=base)
+    prior_source = (prior or {}).get("source_counts") or {}
+    prior_harbour = (prior or {}).get("harbour_counts") or {}
+    zebra_path = settings.artifacts_dir / f"{base}_zebra.png"
+    try:
+        from .lagebild_zebra import (
+            harbour_counts_from_df,
+            render_lagebild_zebra,
+            source_counts_from_df,
+        )
+
+        source_counts = source_counts_from_df(df_used)
+        harbour_counts = harbour_counts_from_df(df_used)
+        render_lagebild_zebra(
+            df_used,
+            zebra_path,
+            prior_source_counts=dict(prior_source),
+            prior_harbour_counts=dict(prior_harbour),
+            comparison_text=comparison_text,
+        )
+        if zebra_path.is_file() and zebra_path.stat().st_size > 0:
+            pdf.section_heading("ANNEX E — GRAPHIC: ANALYTICS (SOURCE MIX / Δ)")
+            pdf.image(str(zebra_path), w=min(content_w, 180))
+            pdf.ln(4)
+        else:
+            zebra_path = None
+    except Exception:
+        zebra_path = None
+
+    return map_path, charts_path, zebra_path, source_counts, harbour_counts
+
+
 def write_report_pdf(
     report_text: str,
     comparison_text: str | None,
@@ -1050,17 +1210,41 @@ def write_report_pdf(
     meta_path = settings.artifacts_dir / f"{base}.json"
     txt_path = settings.artifacts_dir / f"{base}.txt"
 
-    txt_path.write_text(report_text, encoding="utf-8")
+    import os
 
-    classification = __import__("os").environ.get(
+    classification = os.environ.get(
         "LAGEBILD_CLASSIFICATION", "NATO UNCLASSIFIED // RELEASABLE TO MARCOM"
     )
-    theatre = __import__("os").environ.get("LAGEBILD_THEATRE", "JMOC BALTIC THEATRE")
-    precedence = __import__("os").environ.get("LAGEBILD_PRECEDENCE", "ROUTINE")
+    theatre = os.environ.get("LAGEBILD_THEATRE", "JMOC BALTIC THEATRE")
+    precedence = os.environ.get("LAGEBILD_PRECEDENCE", "ROUTINE")
     if comparison_text and "ESCALATED" in comparison_text.upper():
-        precedence = __import__("os").environ.get(
+        precedence = os.environ.get(
             "LAGEBILD_PRECEDENCE_ESCALATED", "FLASH / IMMEDIATE"
         )
+
+    oper = os.environ.get("LAGEBILD_ADATP_OPER", "BALTIC GUARD 26")
+    msgid_unit = os.environ.get("LAGEBILD_MSGID_UNIT", "JMOC BALTIC")
+    ref = os.environ.get(
+        "LAGEBILD_ADATP_REF", "REF/A/OPORD/JMOC BALTIC/281200ZNOV26//"
+    )
+    seq = _next_sitrep_sequence(settings.artifacts_dir)
+    next_routine = report_time + timedelta(hours=1)
+    gentext = (
+        f"NEXT ROUTINE SITREP AT {format_adatp_dtg_compact(next_routine)}"
+    )
+    adatp_lines = build_adatp_message_lines(
+        report_time,
+        classification=classification,
+        oper=oper,
+        msgid_unit=msgid_unit,
+        ref=ref,
+        sequence=seq,
+        gentext_remarks=gentext,
+    )
+    txt_path.write_text(
+        "\n".join(adatp_lines) + "\n" + report_text.strip() + "\n",
+        encoding="utf-8",
+    )
 
     dtg = format_dtg(report_time)
     hotspot = _primary_hotspot(dataset_summary or report_text)
@@ -1076,92 +1260,13 @@ def write_report_pdf(
     pdf.set_auto_page_break(auto=True, margin=22)
     pdf.set_top_margin(56)
     pdf.add_page()
+    pdf.render_adatp_message_block(adatp_lines)
     pdf.situation_summary_table(
         dtg=dtg,
-        area="BALTIC SEA (GER)",
+        area="BALTIC SEA (GER / ALLIED)",
         observations=observations,
         hotspot=hotspot,
     )
-
-    map_path: Path | None = None
-    charts_path: Path | None = None
-    if df_used is not None and not df_used.empty:
-        from .lagebild_viz_prep import normalize_lagebild_frame
-
-        df_used = normalize_lagebild_frame(df_used)
-        content_w = pdf.w - pdf.l_margin - pdf.r_margin
-        charts_path = settings.artifacts_dir / f"{base}_charts.png"
-        try:
-            from .lagebild_charts import render_lagebild_charts
-
-            render_lagebild_charts(
-                df_used,
-                charts_path,
-                comparison_text=comparison_text,
-            )
-            if charts_path.is_file() and charts_path.stat().st_size > 0:
-                pdf.section_heading("SECTION: DATA VISUALIZATION")
-                pdf.image(str(charts_path), w=min(content_w, 180))
-                pdf.ln(4)
-            else:
-                charts_path = None
-        except Exception:
-            charts_path = None
-
-        map_path = settings.artifacts_dir / f"{base}_map.png"
-        try:
-            from .lagebild_map import render_lagebild_map
-
-            render_lagebild_map(
-                df_used,
-                map_path,
-                comparison_text=comparison_text,
-                dataset_summary=dataset_summary,
-            )
-            if map_path.is_file() and map_path.stat().st_size > 0:
-                pdf.section_heading("SECTION: SITUATION MAP (BALTIC SEA)")
-                pdf.image(str(map_path), w=min(content_w, 180))
-                pdf.ln(4)
-            else:
-                map_path = None
-        except Exception:
-            map_path = None
-
-    source_counts: dict[str, int] = {}
-    harbour_counts: dict[str, int] = {}
-    zebra_path: Path | None = None
-    if df_used is not None and not df_used.empty:
-        prior = load_prior_lagebild_snapshot(
-            settings.artifacts_dir, exclude_base=base
-        )
-        prior_source = (prior or {}).get("source_counts") or {}
-        prior_harbour = (prior or {}).get("harbour_counts") or {}
-        zebra_path = settings.artifacts_dir / f"{base}_zebra.png"
-        try:
-            from .lagebild_zebra import (
-                harbour_counts_from_df,
-                render_lagebild_zebra,
-                source_counts_from_df,
-            )
-
-            source_counts = source_counts_from_df(df_used)
-            harbour_counts = harbour_counts_from_df(df_used)
-            render_lagebild_zebra(
-                df_used,
-                zebra_path,
-                prior_source_counts=dict(prior_source),
-                prior_harbour_counts=dict(prior_harbour),
-                comparison_text=comparison_text,
-            )
-            if zebra_path.is_file() and zebra_path.stat().st_size > 0:
-                pdf.section_heading("SECTION: ANALYTICS (ZEBRA STYLE)")
-                content_w = pdf.w - pdf.l_margin - pdf.r_margin
-                pdf.image(str(zebra_path), w=min(content_w, 180))
-                pdf.ln(4)
-            else:
-                zebra_path = None
-        except Exception:
-            zebra_path = None
 
     for idx, (title, body) in enumerate(_split_report_sections(report_text), start=1):
         if idx > 1 and pdf.get_y() > 220:
@@ -1170,22 +1275,52 @@ def write_report_pdf(
             title = f"SECTION {idx}: {title}"
         pdf.render_sitrep_section(title, body)
 
+    map_path, charts_path, zebra_path, source_counts, harbour_counts = (
+        _embed_lagebild_annex_graphics(
+            pdf,
+            settings,
+            base,
+            df_used=df_used,
+            comparison_text=comparison_text,
+            dataset_summary=dataset_summary,
+        )
+    )
+
     if comparison_text:
         pdf.add_page()
-        pdf.section_heading("SECTION: 24H / 48H DELTA & DIRECTIVES")
+        pdf.section_heading("GENTEXT — 24H / 48H DELTA & RECOMMENDED ACTIONS")
         pdf.render_comparison_body(comparison_text)
+        pdf.ln(2)
+        pdf.set_font("Courier", "", 8)
+        pdf.multi_cell(
+            0,
+            4.0,
+            _sanitize_for_pdf(f"GENTEXT/REMARKS/{gentext}//"),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
 
     pdf.output(str(pdf_path))
 
+    msgid = next(
+        (
+            ln.replace("MSGID/", "").rstrip("/")
+            for ln in adatp_lines
+            if ln.startswith("MSGID/")
+        ),
+        None,
+    )
     meta = {
         "timestamp": report_time.isoformat(),
-        "format": "nato_sitrep",
+        "format": "nato_sitrep_adatp03",
         "pdf": pdf_path.name,
         "text": txt_path.name,
         "map": map_path.name if map_path else None,
         "charts": charts_path.name if charts_path else None,
         "zebra": zebra_path.name if zebra_path else None,
         "dtg": dtg,
+        "msgid": msgid,
+        "adatp_oper": oper,
         "has_comparison": bool(comparison_text),
         "row_count": row_count if row_count is not None else (len(df_used) if df_used is not None else None),
         "source_counts": source_counts,

@@ -49,9 +49,17 @@ Optional flags: `python run_hourly.py --use-sample` (offline), `python run_hourl
 
 Enable SQL persistence: `LAGEBILD_INSERT_SQL=1` (writes to `defense.Situation_Awareness_Summary`).
 
-## PDF (NATO SITREP layout)
+## PDF (NATO SITREP — ADatP-03 / APP-11 Joint Maritime)
 
-Each run writes `artifacts/reports/nato_sitrep_<timestamp>.pdf` using the NATO maritime format: classification banner, DTG, precedence, summary table, and numbered sections. Companion PNGs include a **German Baltic harbour map** (land/sea basemap via **cartopy** when installed, otherwise bundled Natural Earth 110m coast GeoJSON under `data/`), a **data visualization** composite (source mix, harbour counts, severity, deltas or source×harbour), and a **Zebra-style analytics** page (source-mix radar vs prior run plus harbour ΔPY variance). Visual reference: [`templates/nato_sitrep_reference.pdf`](templates/nato_sitrep_reference.pdf).
+Each run writes `artifacts/reports/nato_sitrep_<timestamp>.pdf` in **Combined Joint Task Force** style:
+
+- **APP-11 message prologue** (`OPER/`, `MSGID/SITREP/…`, `REF/`, `ORDOC/`, trailing `GENTEXT/REMARKS/…`) in Courier, plus classification banner, DTG, precedence, and the four-column situation summary table.
+- **J-staff narrative (J2–J6)** from the LLM: enemy situation (maritime / air / assessment / SOCMINT), own operations, logistics, C2/comms (incl. GPS jamming), commander’s assessment, and hotspot/sanctions annex tables.
+- **Graphic annexes** (after narrative): Baltic harbour map, data-visualization composite, and Zebra-style Δ analytics — same Trino `lagebild` data as before.
+
+Companion plain text (`.txt`) repeats the APP-11 prologue plus markdown body. Visual reference: [`templates/nato_sitrep_reference.pdf`](templates/nato_sitrep_reference.pdf).
+
+Optional: `LAGEBILD_ADATP_OPER`, `LAGEBILD_MSGID_UNIT`, `LAGEBILD_ADATP_REF` (see `.env.example`).
 
 **Live Trino column shapes:** `src/lagebild_viz_prep.normalize_lagebild_frame` standardizes harbour/source/timestamp names and infers **severity** from `details` text when Trino omits a severity column. Source labels are rolled up for pies/radar (tail → **Other**; small **SOCMINT** slices may fold into **Other**). On a **first run** with comparison text that is not delta-shaped, chart panel 4 falls back to **Events by data source (stacked)** instead of an empty delta panel.
 
