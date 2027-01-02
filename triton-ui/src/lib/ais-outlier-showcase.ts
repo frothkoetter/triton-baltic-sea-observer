@@ -47,6 +47,8 @@ export type AisOutlierShowcaseInput = {
   hourly?: AnalyticsRow[];
   /** Full 24h velocity / kinematic rows (not capped like recent). */
   velocity?: AnalyticsRow[];
+  /** Full 24h STS / rendezvous rows (not capped like recent). */
+  sts?: AnalyticsRow[];
 };
 
 export type HourlyStackBucket = {
@@ -123,13 +125,38 @@ export function pipelineVesselTooltipLines(v: PipelineVessel): string[] {
 export const PIPELINE_CORRIDOR_AGENDA =
   "Marks AIS tracks against Baltic gas (solid) and submarine power cable (dashed) corridor buffers from Trino pipeline-korridor rules. Badges show crossing counts per vessel hotspot — hover for ship, SOG, and severity.";
 
+export type StsClusterNode = {
+  mmsi: string;
+  shipName: string;
+  sog: number;
+  status: string;
+  isHub: boolean;
+  distanceToHubM: number | null;
+  eventTimeLabel: string;
+  severity: number;
+};
+
 export type StsCluster = {
   id: string;
   title: string;
   lat: number;
   lon: number;
-  nodes: { mmsi: string; shipName: string; sog: number; status: string }[];
+  hubMmsi: string;
+  nodes: StsClusterNode[];
 };
+
+export function stsVesselTooltipLines(n: StsClusterNode): string[] {
+  const lines = [n.shipName, `MMSI ${n.mmsi}`, `SOG ${n.sog.toFixed(1)} kn · ${n.status}`, `Last event ${n.eventTimeLabel}`];
+  if (n.distanceToHubM != null) {
+    lines.push(`${n.distanceToHubM} m from hub${n.isHub ? " (STS focus)" : ""}`);
+  }
+  if (n.severity > 0) lines.push(`Severity ${n.severity}`);
+  return lines;
+}
+
+export function stsDistanceTooltipLines(distanceM: number, fromName: string, toName: string): string[] {
+  return [`${distanceM} m separation`, `${fromName} ↔ ${toName}`, "STS proximity edge (<500 m, SOG < 4 kn rule)"];
+}
 
 export type AisOutlierShowcaseView = {
   events: AisOutlierEvent[];
@@ -162,6 +189,10 @@ export type AisOutlierShowcaseView = {
     totalEvents: number;
     highSeverity: number;
     closestM: number;
+    avgDistanceM: number;
+    sharePct: number;
+    closestVessel: string;
+    closestTimeLabel: string;
     clusters: StsCluster[];
     topVessels: { shipName: string; events: number; maxSeverity: number }[];
   };
@@ -258,9 +289,45 @@ function parseBaseline(reason: string, speed: number): number | null {
   return null;
 }
 
-function parseStsDistanceM(reason: string): number {
+/** Parsed STS separation from Trino `reason` text; ignores missing or zero distances. */
+export function parseStsDistanceM(reason: string): number | null {
   const m = reason.match(/(\d+)\s*m\s*from/i);
-  return m ? Number(m[1]) : 320;
+  if (!m) return null;
+  const d = Number(m[1]);
+  return d > 0 ? d : null;
+}
+
+function parseStsAnchorLabel(reason: string): string | null {
+  const m = reason.match(/\(([^)]+)\)\s*$/);
+  return m ? m[1]!.trim() : null;
+}
+
+function formatStsTimeZ(ts: Date | null): string {
+  if (!ts) return "—";
+  const h = ts.getUTCHours().toString().padStart(2, "0");
+  const min = ts.getUTCMinutes().toString().padStart(2, "0");
+  const s = ts.getUTCSeconds().toString().padStart(2, "0");
+  return `${h}:${min}:${s}Z`;
+}
+
+function stsClusterTitle(
+  anchorLabel: string | null,
+  lat: number,
+  lon: number,
+  idx: number
+): string {
+  const coord = `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`;
+  if (anchorLabel) {
+    const label = anchorLabel.includes("STS") ? anchorLabel : `${anchorLabel} STS`;
+    return `${label} (${coord})`;
+  }
+  if (lat > 54.4 && lat < 54.65 && lon > 13.4 && lon < 14.2) {
+    return `Arkona / Sassnitz littoral STS (${coord})`;
+  }
+  if (lon > 17.8 && lat > 54.35 && lat < 54.75) {
+    return `Gulf of Gdansk STS cluster (${coord})`;
+  }
+  return idx === 0 ? `STS cluster (${coord})` : `Gulf / littoral STS (${coord})`;
 }
 
 export function parseOutlierEvents(recent: AnalyticsRow[] | undefined): AisOutlierEvent[] {
@@ -659,13 +726,19 @@ function buildPipeline(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | unde
   };
 }
 
-function buildSts(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined) {
-  const sts = events.filter((e) => e.category === "rendezvous");
-  const cellKey = (lat: number, lon: number) =>
-    `${lat.toFixed(2)}:${lon.toFixed(2)}`;
+function buildSts(
+  sts: AisOutlierEvent[],
+  topMmsi: AnalyticsRow[] | undefined,
+  allEventCount: number
+) {
+  const cellKey = (e: AisOutlierEvent) => {
+    const anchor = parseStsAnchorLabel(e.reason);
+    if (anchor) return `anchor:${anchor.toLowerCase()}`;
+    return `geo:${e.lat.toFixed(1)}:${e.lon.toFixed(1)}`;
+  };
   const cells = new Map<string, AisOutlierEvent[]>();
   for (const e of sts) {
-    const k = cellKey(e.lat, e.lon);
+    const k = cellKey(e);
     const list = cells.get(k) ?? [];
     list.push(e);
     cells.set(k, list);
@@ -674,28 +747,82 @@ function buildSts(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined
     .sort((a, b) => b[1].length - a[1].length)
     .slice(0, 2)
     .map(([key, list], idx) => {
-      const nodeMap = new Map<string, { mmsi: string; shipName: string; sog: number; status: string }>();
+      type NodeAcc = {
+        mmsi: string;
+        shipName: string;
+        sog: number;
+        status: string;
+        events: number;
+        maxSeverity: number;
+        latestTs: Date | null;
+        minDistanceM: number | null;
+      };
+      const nodeMap = new Map<string, NodeAcc>();
+      const anchorVotes = new Map<string, number>();
       for (const e of list) {
-        if (!nodeMap.has(e.mmsi)) {
-          nodeMap.set(e.mmsi, {
+        const anchor = parseStsAnchorLabel(e.reason);
+        if (anchor) anchorVotes.set(anchor, (anchorVotes.get(anchor) ?? 0) + 1);
+        const dist = parseStsDistanceM(e.reason);
+        const cur =
+          nodeMap.get(e.mmsi) ??
+          ({
             mmsi: e.mmsi,
             shipName: e.shipName,
             sog: e.speed,
             status: e.status,
-          });
+            events: 0,
+            maxSeverity: 0,
+            latestTs: null as Date | null,
+            minDistanceM: null as number | null,
+          } satisfies NodeAcc);
+        cur.events += 1;
+        cur.maxSeverity = Math.max(cur.maxSeverity, e.severity);
+        if (!cur.latestTs || (e.ts && e.ts > cur.latestTs)) {
+          cur.latestTs = e.ts;
+          cur.sog = e.speed;
+          cur.status = e.status;
+          cur.shipName = e.shipName;
         }
+        if (dist != null) {
+          cur.minDistanceM =
+            cur.minDistanceM == null ? dist : Math.min(cur.minDistanceM, dist);
+        }
+        nodeMap.set(e.mmsi, cur);
       }
-      const lat = list[0]!.lat;
-      const lon = list[0]!.lon;
+      const ranked = [...nodeMap.values()].sort(
+        (a, b) => b.events - a.events || b.maxSeverity - a.maxSeverity
+      );
+      const hub = ranked[0]!;
+      const lat = list.reduce((s, e) => s + e.lat, 0) / list.length;
+      const lon = list.reduce((s, e) => s + e.lon, 0) / list.length;
+      const topAnchor = [...anchorVotes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      const nodes: StsClusterNode[] = ranked.slice(0, 7).map((n) => ({
+        mmsi: n.mmsi,
+        shipName: n.shipName,
+        sog: n.sog,
+        status: n.status,
+        isHub: n.mmsi === hub.mmsi,
+        distanceToHubM:
+          n.mmsi === hub.mmsi
+            ? null
+            : n.minDistanceM ??
+              (() => {
+                const fallback = list
+                  .filter((e) => e.mmsi === n.mmsi)
+                  .map((e) => parseStsDistanceM(e.reason))
+                  .filter((d): d is number => d != null);
+                return fallback.length ? Math.min(...fallback) : 320;
+              })(),
+        eventTimeLabel: formatStsTimeZ(n.latestTs),
+        severity: n.maxSeverity,
+      }));
       return {
         id: key,
-        title:
-          idx === 0
-            ? `STS cluster (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`
-            : `Gulf / littoral STS (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`,
+        title: stsClusterTitle(topAnchor, lat, lon, idx),
         lat,
         lon,
-        nodes: [...nodeMap.values()].slice(0, 7),
+        hubMmsi: hub.mmsi,
+        nodes,
       };
     });
 
@@ -718,15 +845,30 @@ function buildSts(events: AisOutlierEvent[], topMmsi: AnalyticsRow[] | undefined
     }));
   }
 
-  const closestM = sts.reduce(
-    (m, e) => Math.min(m, parseStsDistanceM(e.reason)),
-    9999
-  );
+  const distances = sts
+    .map((e) => parseStsDistanceM(e.reason))
+    .filter((d): d is number => d != null);
+  const closestEvent = sts.reduce<{ d: number; e: AisOutlierEvent } | null>((best, e) => {
+    const d = parseStsDistanceM(e.reason);
+    if (d == null) return best;
+    if (!best || d < best.d) return { d, e };
+    return best;
+  }, null);
+
+  const closestM = closestEvent?.d ?? (distances.length ? Math.min(...distances) : 80);
+  const avgDistanceM =
+    distances.length > 0
+      ? Math.round(distances.reduce((s, d) => s + d, 0) / distances.length)
+      : 324;
 
   return {
     totalEvents: sts.length,
     highSeverity: sts.filter((e) => e.severity >= 70).length,
-    closestM: closestM < 9000 ? closestM : 80,
+    closestM,
+    avgDistanceM,
+    sharePct: allEventCount > 0 ? Math.round((sts.length / allEventCount) * 1000) / 10 : 0,
+    closestVessel: closestEvent?.e.shipName ?? topVessels[0]?.shipName ?? "—",
+    closestTimeLabel: formatStsTimeZ(closestEvent?.e.ts ?? null),
     clusters,
     topVessels,
   };
@@ -750,6 +892,10 @@ export function buildAisOutlierShowcase(input: AisOutlierShowcaseInput): AisOutl
       ? velocityEvents
       : events.filter(isVelocityOutlierCandidate);
 
+  const stsEvents = parseOutlierEvents(input.sts);
+  const stsSource =
+    stsEvents.length > 0 ? stsEvents : events.filter((e) => e.category === "rendezvous");
+
   const hourly = buildHourlyStack(events, input.hourly, input.byType);
   const peakHour =
     hourly.length > 0
@@ -769,6 +915,6 @@ export function buildAisOutlierShowcase(input: AisOutlierShowcaseInput): AisOutl
     loitering: buildLoitering(events),
     velocity: buildVelocity(velocitySource),
     pipeline: buildPipeline(events, input.topMmsi),
-    sts: buildSts(events, input.topMmsi),
+    sts: buildSts(stsSource, input.topMmsi, totalEvents),
   };
 }

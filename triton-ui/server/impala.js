@@ -530,6 +530,7 @@ const VESSEL_OUTLIER_ANALYTICS_KEYS = [
   ["recent", "vesselOutlierAnalyticsRecent"],
   ["hourly", "vesselOutlierAnalyticsHourly"],
   ["velocity", "vesselOutlierAnalyticsVelocity"],
+  ["sts", "vesselOutlierAnalyticsSts"],
 ];
 
 function sampleVesselOutlierAnalytics() {
@@ -675,6 +676,30 @@ function sampleVesselOutlierAnalytics() {
               String(b.event_timestamp).localeCompare(String(a.event_timestamp))
           )
           .slice(0, 400)
+          .map((r) => ({
+            ...r,
+            ship_name: r.ship_name ?? String(r.mmsi),
+          })),
+      },
+      sts: {
+        columns: [
+          "mmsi",
+          "ship_name",
+          "event_timestamp",
+          "latitude",
+          "longitude",
+          "speed",
+          "course",
+          "status",
+          "outlier_type",
+          "reason",
+          "severity_level",
+        ],
+        rows: rows
+          .filter((r) => String(r.outlier_type ?? "").toLowerCase().includes("rendezvous"))
+          .slice()
+          .sort((a, b) => String(b.event_timestamp).localeCompare(String(a.event_timestamp)))
+          .slice(0, 600)
           .map((r) => ({
             ...r,
             ship_name: r.ship_name ?? String(r.mmsi),

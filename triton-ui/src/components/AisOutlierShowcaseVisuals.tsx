@@ -13,6 +13,7 @@ import {
   type PipelineVessel,
 } from "../lib/ais-outlier-showcase";
 import { BalticBasinMapLayer } from "./BalticBasinMapLayer";
+import { AisOutlierStsShowcase } from "./AisOutlierStsShowcase";
 
 type Props = AisOutlierShowcaseInput & {
   source?: string;
@@ -26,12 +27,13 @@ export function AisOutlierShowcaseVisuals({
   recent,
   hourly,
   velocity,
+  sts,
   source,
   fallbackReason,
 }: Props) {
   const view = useMemo(
-    () => buildAisOutlierShowcase({ kpi, byType, topMmsi, recent, hourly, velocity }),
-    [kpi, byType, topMmsi, recent, hourly, velocity]
+    () => buildAisOutlierShowcase({ kpi, byType, topMmsi, recent, hourly, velocity, sts }),
+    [kpi, byType, topMmsi, recent, hourly, velocity, sts]
   );
   if (!view) {
     const total = kpi?.total_events != null ? String(kpi.total_events) : "0";
@@ -157,21 +159,17 @@ export function AisOutlierShowcaseVisuals({
         <VelocityPanel view={view} />
       </section>
 
-      <div className="ais-outlier-duo">
-        <section className="panel ais-outlier-panel">
-          <h3 className="ais-outlier-panel-title">Pipeline &amp; cable corridor crossings</h3>
-          <p className="ais-outlier-panel-sub mono">n={view.pipeline.totalEvents} · critical ≥70: {view.pipeline.highSeverity}</p>
-          <p className="ais-outlier-pipe-agenda">{PIPELINE_CORRIDOR_AGENDA}</p>
-          <PipelineSchematic view={view} />
-        </section>
-        <section className="panel ais-outlier-panel">
-          <h3 className="ais-outlier-panel-title">Ship-to-ship rendezvous clusters</h3>
-          <p className="ais-outlier-panel-sub mono">
-            Closest encounter {view.sts.closestM} m · n={view.sts.totalEvents}
-          </p>
-          <StsClusters view={view} />
-        </section>
-      </div>
+      <section className="panel ais-outlier-panel ais-outlier-wide ais-outlier-sts-panel">
+        <h3 className="ais-outlier-panel-title">Ship-to-ship (STS) rendezvous anomaly clusters</h3>
+        <AisOutlierStsShowcase view={view} />
+      </section>
+
+      <section className="panel ais-outlier-panel ais-outlier-wide">
+        <h3 className="ais-outlier-panel-title">Pipeline &amp; cable corridor crossings</h3>
+        <p className="ais-outlier-panel-sub mono">n={view.pipeline.totalEvents} · critical ≥70: {view.pipeline.highSeverity}</p>
+        <p className="ais-outlier-pipe-agenda">{PIPELINE_CORRIDOR_AGENDA}</p>
+        <PipelineSchematic view={view} />
+      </section>
     </div>
   );
 }
@@ -430,45 +428,6 @@ function PipelineSchematic({ view }: { view: AisOutlierShowcaseView }) {
             </li>
           );
         })}
-      </ul>
-    </div>
-  );
-}
-
-function StsClusters({ view }: { view: AisOutlierShowcaseView }) {
-  return (
-    <div className="ais-outlier-sts-layout">
-      {view.sts.clusters.map((cl) => (
-        <div key={cl.id} className="ais-outlier-sts-cluster">
-          <p className="ais-outlier-cluster-title">{cl.title}</p>
-          <svg viewBox="0 0 200 160" className="ais-outlier-svg">
-            <circle cx={100} cy={80} r={70} className="ais-outlier-sts-ring" />
-            {cl.nodes.map((n, i) => {
-              const a = (i / cl.nodes.length) * Math.PI * 2 - Math.PI / 2;
-              const cx = 100 + Math.cos(a) * 52;
-              const cy = 80 + Math.sin(a) * 52;
-              return (
-                <g key={n.mmsi}>
-                  <line x1={100} y1={80} x2={cx} y2={cy} stroke="#4dd0e1" strokeOpacity={0.5} />
-                  <circle cx={cx} cy={cy} r={i === 0 ? 8 : 6} fill={i === 0 ? "#ffd54f" : "#4fc3f7"} />
-                  <title>
-                    {n.shipName} · {n.sog.toFixed(1)} kn
-                  </title>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-      ))}
-      <ul className="ais-outlier-rank">
-        {view.sts.topVessels.slice(0, 5).map((v) => (
-          <li key={v.shipName}>
-            <strong>{v.shipName}</strong>
-            <span className="mono">
-              {v.events} events · max sev {v.maxSeverity}
-            </span>
-          </li>
-        ))}
       </ul>
     </div>
   );
