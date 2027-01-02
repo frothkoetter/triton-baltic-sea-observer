@@ -56,13 +56,14 @@ def local_artifacts_dir() -> Path | None:
     return path if path.is_dir() else None
 
 
-def list_reports(limit: int = 50) -> dict:
+def list_reports(limit: int | None = None) -> dict:
+    lim = limit if limit is not None else int(os.environ.get("SITREP_LIST_LIMIT", "200"))
     loc = local_artifacts_dir()
     if loc:
         index = loc / "index.json"
         if index.is_file():
             rows = json.loads(index.read_text(encoding="utf-8"))
-            return {"ok": True, "source": "local", "rows": rows[:limit]}
+            return {"ok": True, "source": "local", "rows": rows[:lim]}
 
     pref = s3_prefix()
     if not pref:
@@ -72,7 +73,7 @@ def list_reports(limit: int = 50) -> dict:
     key = f"{prefix}index.json"
     obj = client.get_object(Bucket=bucket, Key=key)
     rows = json.loads(obj["Body"].read().decode("utf-8"))
-    return {"ok": True, "source": "s3", "rows": rows[:limit], "index_key": key}
+    return {"ok": True, "source": "s3", "rows": rows[:lim], "index_key": key}
 
 
 def fetch_pdf(pdf_name: str) -> dict:
